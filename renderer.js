@@ -843,6 +843,15 @@ function clearSearchBar() {
     autoResizeSearchBar();
 }
 
+// Leaving the home view abandons an unsent query, as Windows 10 Cortana did.
+function resetSearchInput() {
+    clearTimeout(blurCleanupTimer);
+    hideSearchPanel();
+    clearSearchBar();
+    searchBar.placeholder = 'Type here to search';
+    searchIcon.src = cortanaIcon;
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
     try {
     appContainer = document.getElementById('app-container');
@@ -1463,6 +1472,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             if (!appContainer.classList.contains('visible')) {
                 ipcRenderer.send('hide-window');
                 if (notebookPage === 'day') closeNotebook({ immediate: true });
+                resetSearchInput();
                 setStateIdle();
             }
         };
@@ -1998,8 +2008,7 @@ async function showSettingsUI() {
     closeNotebook({ immediate: true, switching: true });
     _stopSpeechFromOutside?.();
     cancelSpeechOutput();
-    clearTimeout(blurCleanupTimer);
-    hideSearchPanel();
+    resetSearchInput();
     animationContainer.style.display = 'none';
     reminderContainer.classList.remove('visible');
     ipcRenderer.send('set-settings-visibility', true);
@@ -5362,8 +5371,7 @@ function openNotebook(page = 'overview') {
     ++assistantRequestGeneration; searchResultsActive = false;
     _stopSpeechFromOutside?.();
     cancelSpeechOutput();
-    hideSearchPanel();
-    clearTimeout(blurCleanupTimer);
+    resetSearchInput();
     closeSettings(true, { switching: true });
     notebookPreviousFocus = document.activeElement;
     const sidebar = document.getElementById('notebook-sidebar');
@@ -5392,7 +5400,8 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
         ipcRenderer.send('set-settings-visibility', false);
         searchBar.disabled = false;
         searchBar.placeholder = 'Type here to search';
-        if (notebookPage === 'day') setStateIdle();
+        // Opening the Notebook abandons any response, so Cortana must not stay raised.
+        if (notebookPage === 'day' || animationContainer.className !== 'idle') setStateIdle();
         (notebookPreviousFocus && notebookPreviousFocus.isConnected && notebookPreviousFocus !== document.body && !notebookPreviousFocus.closest('[inert]') ? notebookPreviousFocus : document.getElementById('notebook-btn')).focus({ preventScroll: true });
     }
     refreshVisualActivity();
@@ -5414,6 +5423,7 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('navigation-home').onclick = () => {
         if (firstRun?.saving) return;
         firstRun?.suspend(); closeNotebook({ immediate: true, switching: true }); closeSettings(true, { switching: true });
+        resetSearchInput();
         setNavigationPage('home');
         if (firstRunNeeded) void openFirstRun({ resume: true });
         else { ipcRenderer.send('set-settings-visibility', false); searchBar.disabled = false; micBtn.disabled = false; setStateIdle(); }
