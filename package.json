@@ -25,17 +25,17 @@
     "smoke:tour": "electron scripts/first-run-smoke.cjs"
   },
   "dependencies": {
-    "@microsoft/dynwinrt": "0.1.0-preview.23",
+    "@microsoft/dynwinrt": "0.1.0-preview.24",
     "city-timezones": "^1.3.1",
     "gifuct-js": "^2.1.2",
     "node-edge-tts": "1.2.12",
-    "ws": "8.21.1"
+    "ws": "8.23.1"
   },
   "devDependencies": {
-    "@microsoft/dynwinrt-codegen": "0.1.0-preview.23",
-    "@microsoft/winappcli": "0.7.1",
-    "electron": "44.9.1",
-    "electron-builder": "^26.15.7"
+    "@microsoft/dynwinrt-codegen": "0.1.0-preview.24",
+    "@microsoft/winappcli": "0.8.0",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.blueysoft.cortana-electron",
@@ -134,7 +134,7 @@
     }
   },
   "allowScripts": {
-    "@microsoft/winappcli@0.7.1": true,
+    "@microsoft/winappcli@0.8.0": true,
     "electron-winstaller@5.4.0": true
   }
 }
