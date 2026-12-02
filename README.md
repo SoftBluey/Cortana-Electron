@@ -17,13 +17,11 @@ Download the **Setup `.exe` installer** from the [latest release](https://github
 
 Enable **Start with Windows** in Settings to launch quietly in the tray. Turning it off in Windows Startup apps keeps it off when Cortana next opens.
 
-**8.1.0** adds a welcome tour, named lists, repeating reminders, timers that survive a restart, My day, Windows media controls, and smoother animations and startup.
-
-**8.1.1** restores Edge spoken replies, lets you record an assistant shortcut by pressing its keys, and improves timer commands. Online speech recognition remains unreliable on affected Windows 11 systems.
+See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each release.
 
 ### Features
 
-*   **Welcome tour:** See what Cortana can do when you first install her or upgrade from 8.0.0. You can add an optional name and weather city, or skip it. Finishing or skipping is remembered across restarts and preference resets, including upgrades from earlier test builds. Your existing settings, notes, lists and reminders are kept. Replay it from Settings > System > Take a tour.
+*   **Welcome tour:** Get to know Cortana on first launch. You can add an optional name and weather city, or skip the tour. Cortana remembers that choice across restarts and preference resets. Replay it from Settings > System > Take a tour.
 *   **Voice Search:** Use the microphone for voice commands, with an offline mode for built-in commands. Recognition may fail on affected Windows systems; see the known limitations below. Typed commands remain available.
 *   **"Hey Cortana" Wake Word:** Optional, off by default. Opens a slim UI ready for your voice command, even when the app is hidden. Subject to the same recognition limitations as voice search.
 *   **Spoken replies** use Microsoft Edge Neural voices or an offline Windows voice like Zira. In Settings, choose **Speaker** below **Spoken replies** to send Cortana's replies, sound effects, reminders and timers to a headset or another connected output. If it disconnects, Cortana uses Windows default and keeps the saved speaker for when it reconnects. Change the default input in Windows Sound settings to switch microphones.
@@ -120,7 +118,7 @@ If Windows is still loading its voices, a spoken reply waits briefly for them. I
 
 If you run into a speech problem, open **Settings > Troubleshooting > Copy speech diagnostics** and include the details in your report. Diagnostics include the full Windows build, package identity, window focus and speech-detection stages. If Cortana cannot confirm Online speech recognition consent, it explains why the microphone did not open. Windows can report `UserCanceled` even when you did not press Cancel. The diagnostics omit recognized speech, window titles and API keys.
 
-See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for the changes and remaining limitations. Cortana's alert controls cover alerts created in this app. Windows Clock alarms use Windows Clock's own controls. Headset buttons that can send a keyboard shortcut through their device software can use Cortana's assistant shortcut.
+Cortana's alert controls cover alerts created in this app. Windows Clock alarms use Windows Clock's own controls. Headset buttons that can send a keyboard shortcut through their device software can use Cortana's assistant shortcut.
 
 For questions or to reach BlueySoft, join [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). Use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues) for Cortana bug reports and feature requests.
 
