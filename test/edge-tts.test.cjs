@@ -35,7 +35,10 @@ test('Edge connection rejects a failed or prematurely closed handshake', async (
 
 function synthesisFixture() {
   const source = fs.readFileSync(require.resolve('../main.js'), 'utf8');
-  const code = source.slice(source.indexOf('const MAX_TTS_TEXT_LENGTH ='), source.indexOf('  const media=createMedia'));
+  const limit = source.match(/^const MAX_TTS_TEXT_LENGTH = \d+;$/m)[0];
+  const voices = source.slice(source.indexOf('const VALID_TTS_VOICES ='), source.indexOf("ipcMain.handle('synthesize-windows-tts'"));
+  const handler = source.slice(source.indexOf('ipcMain.handle("synthesize-edge-tts"'), source.indexOf('  const media=createMedia'));
+  const code = [limit, voices, handler].join('\n');
   let synthesize, mode = 'success', count = 0, backendCalls = 0;
   const files = new Map(), generated = new Set();
   vm.runInNewContext(code, {

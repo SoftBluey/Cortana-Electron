@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a problem with Cortana Electron
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Cortana and Windows versions
+      description: Find the Cortana version in Settings and your Windows build with winver.
+      placeholder: Cortana 8.1.1, Windows 11 25H2 x64
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What happened?
+      description: List the steps to reproduce it and what you expected Cortana to do.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Screenshots or diagnostics
+      description: For voice problems, use Settings > Troubleshooting > Copy speech diagnostics. Remove any personal details before posting. Please leave out API keys and private files.
+    validations:
+      required: false

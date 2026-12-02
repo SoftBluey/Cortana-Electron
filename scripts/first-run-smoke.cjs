@@ -55,7 +55,9 @@ app.whenReady().then(async()=>{
     await js("document.getElementById('first-run-next').click();document.getElementById('first-run-name').value='Bluey';document.getElementById('first-run-weather').value='Chicago';");
     await run('Optional setup shows flat controls and focuses the name field',"return document.getElementById('first-run-features').hidden&&!document.getElementById('first-run-personal').hidden&&document.activeElement.id==='first-run-name'&&document.getElementById('first-run-next').textContent==='Get started'&&getComputedStyle(document.getElementById('first-run-name')).borderRadius==='0px';");
     await delay(250);fs.writeFileSync(path.join(output,label+'-personal.png'),(await win.webContents.capturePage()).toPNG());
-    await js("document.getElementById('first-run-back').click();document.getElementById('first-run-next').click();");
+    await delay(140);
+    await run('Tour Back slides the previous page in from the left', "document.getElementById('first-run-back').click();const features=document.getElementById('first-run-features');return !features.hidden&&features.getAnimations()[0]?.effect.getKeyframes()[0].transform==='translateX(-40px)';");
+    await js("document.getElementById('first-run-next').click();");
     await run('Back and Next retain the optional entries',"return document.getElementById('first-run-name').value==='Bluey'&&document.getElementById('first-run-weather').value==='Chicago';");
     if(!existing){
       await js("document.getElementById('close-btn').click();");await delay(300);

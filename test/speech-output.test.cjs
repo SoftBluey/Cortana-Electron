@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const policy = require('../lib/voice-policy');
+const { createSpeakerOutput } = require('../lib/audio-device-policy');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
-const speech = source.slice(source.indexOf('let currentEdgeAudio ='), source.indexOf('function onActionFinished()'));
+const speech = source.slice(source.indexOf('let currentSpeechAudio ='), source.indexOf('function onActionFinished()'));
 
 function fixture(voiceTimeout = 2000) {
   const synthesis = new EventTarget(), utterances = [], errors = [], sent = [];
@@ -22,7 +23,7 @@ function fixture(voiceTimeout = 2000) {
     recordSpeechError: text => errors.push(text),
     document: { getElementById: id => id === 'speech-feedback' ? feedback : message },
     ipcRenderer: { send: (...args) => sent.push(args), invoke: async () => ({ success: true }) },
-    console,
+    speakerOutput: createSpeakerOutput(), console,
   });
   vm.runInContext(speech, context);
   return { context, synthesis, utterances, errors, sent, feedback, message,

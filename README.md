@@ -26,13 +26,14 @@ Enable **Start with Windows** in Settings to launch quietly in the tray. Turning
 *   **Welcome tour:** See what Cortana can do when you first install her or upgrade from 8.0.0. You can add an optional name and weather city, or skip it. Finishing or skipping is remembered across restarts and preference resets, including upgrades from earlier test builds. Your existing settings, notes, lists and reminders are kept. Replay it from Settings > System > Take a tour.
 *   **Voice Search:** Use the microphone for voice commands, with an offline mode for built-in commands. Recognition may fail on affected Windows systems; see the known limitations below. Typed commands remain available.
 *   **"Hey Cortana" Wake Word:** Optional, off by default. Opens a slim UI ready for your voice command, even when the app is hidden. Subject to the same recognition limitations as voice search.
-*   **Edge Neural Text-to-Speech:** High-quality Microsoft Edge Neural voices for natural-sounding responses. System TTS (like Windows Zira) is also available as a fallback.
+*   **Spoken replies** use Microsoft Edge Neural voices or an offline Windows voice like Zira. In Settings, choose **Speaker** below **Spoken replies** to send Cortana's replies, sound effects, reminders and timers to a headset or another connected output. If it disconnects, Cortana uses Windows default and keeps the saved speaker for when it reconnects. Change the default input in Windows Sound settings to switch microphones.
 *   **Embedded Web Search:** DuckDuckGo results appear inside Cortana. The browser search engine in Settings controls searches opened in your browser.
 *   **Optional AI replies:** Connect to an OpenAI-compatible provider with your own API key and model, or run a local server such as Ollama or LM Studio. Local servers do not need an API key unless you set one up. You can edit the model and reply instructions for any provider in Settings. Online providers receive questions that do not match a built-in command.
 *   **Notebook:** Keep local notes and named lists. Try "create a shopping list", "add milk to my shopping list", "read my shopping list", or "mark milk as done on my shopping list". Existing tasks are kept in Tasks. Duplicate item names require choosing the item in the Notebook.
 *   **My day:** Ask "my day" or open it in the Notebook for today's reminders, unfinished list items and running timers. "Call me Bluey" saves a local nickname for the summary, reminder notifications and "what is my name". The name is not added to online AI requests.
 *   **Media and volume:** "Pause music" and "play music" request the intended playback state from players that expose Windows media controls. "Mute" and "unmute" are explicit; "set volume to 30 percent" sets the default playback device. "Volume status" reads its current level.
 *   **Assistant Shortcut:** Select the shortcut button in Settings and press a combination such as Ctrl+Shift+C to record it. Choose Clear shortcut to remove it. The shortcut can optionally start voice recognition. Compatible hardware buttons can be mapped to it through device software.
+*   **Alert controls** let you dismiss or snooze Cortana's own timers and reminders. Choose **Keep alerts ringing** under Settings > Notifications to repeat the chime. Use the alert buttons, type “stop” or “snooze for 10 minutes,” or say the same commands when speech recognition is available. The assistant shortcut quiets a ringing alert. Snoozing a repeating reminder adds a one-time alert and keeps its regular schedule.
 *   **Background Preference:** Keep Cortana in the notification area for reminders and timers, or choose to quit when dismissed. They alert while Cortana runs. On restart, overdue timers alert once and recurring reminders deliver one overdue alert and advance to their next occurrence.
 *   **Built-in Skills:**
     *   **Weather:** Ask "weather in Chicago" for current conditions, or save a weather city in Settings and ask "my weather". Weather needs an internet connection.
@@ -62,7 +63,7 @@ Use Windows and [Node.js](https://nodejs.org/) 22.12 or newer. The tested enviro
 
 Edge TTS (the default voice engine) works out of the box with an internet connection. If you prefer offline speech, choose Windows (offline) under Settings > Spoken replies and make sure you have at least one speech language installed in Windows.
 
-When a selected Edge voice fails to generate or play, Cortana explains that it is using your Windows voice for that reply. Your saved engine and voice choices stay in place. Regular Microsoft Zira is the local default, with Zira Desktop as a fallback when needed. Cortana keeps an unavailable Eva preference so it can use that voice when Windows exposes it again. Updates preserve existing voice assets.
+When a selected Edge voice fails to generate or play, Cortana explains that it is using your Windows voice for that reply. Your saved engine and voice choices stay in place. Regular Microsoft Zira is the local default, with Zira Desktop as a fallback when needed. When Eva Mobile is available, it follows the same speaker setting as other Windows voices. Cortana keeps an unavailable Eva preference so it can use that voice when Windows exposes it again. Updates preserve existing voice assets.
 
 #### Installation & Running
 
@@ -119,6 +120,8 @@ If Windows is still loading its voices, a spoken reply waits briefly for them. I
 
 If you run into a speech problem, open **Settings > Troubleshooting > Copy speech diagnostics** and include the details in your report. Diagnostics include the full Windows build, package identity, window focus and speech-detection stages. If Cortana cannot confirm Online speech recognition consent, it explains why the microphone did not open. Windows can report `UserCanceled` even when you did not press Cancel. The diagnostics omit recognized speech, window titles and API keys.
 
-See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for the changes and remaining limitations.
+See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for the changes and remaining limitations. Cortana's alert controls cover alerts created in this app. Windows Clock alarms use Windows Clock's own controls. Headset buttons that can send a keyboard shortcut through their device software can use Cortana's assistant shortcut.
+
+For questions or to reach BlueySoft, join [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). Use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues) for Cortana bug reports and feature requests.
 
 ### This project is licensed under the GNU General Public License v3.0, see the LICENSE file for details.

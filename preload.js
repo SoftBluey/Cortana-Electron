@@ -9,6 +9,8 @@ const api = { assetRoot, presentation,
  fileUrl: filename => pathToFileURL(filename).href,
  copyDiagnostics: value => { if (typeof value !== 'string' || value.length > 100000) throw new Error('Invalid diagnostic text'); clipboard.writeText(value); },
 };
+api.actOnAlert = request => ipcRenderer.invoke('act-on-alert', request);
+api.alertChimeFinished = id => ipcRenderer.send('alert-chime-finished', id);
 api.askOpenai = (...args) => ipcRenderer.invoke('ask-openai',...args);
 api.cancelTimer = (...args) => ipcRenderer.invoke('cancel-timer',...args);
 api.checkEverything = (...args) => ipcRenderer.invoke('check-everything',...args);
@@ -47,6 +49,7 @@ api.showOpenDialog = (...args) => ipcRenderer.invoke('show-open-dialog',...args)
 api.speechDiagnostics = (...args) => ipcRenderer.invoke('speech-diagnostics',...args);
 api.startTimer = (...args) => ipcRenderer.invoke('start-timer',...args);
 api.synthesizeEdgeTts = (...args) => ipcRenderer.invoke('synthesize-edge-tts',...args);
+api.synthesizeWindowsTts = request => ipcRenderer.invoke('synthesize-windows-tts', request);
 api.ttsBegin = (...args) => ipcRenderer.invoke('tts-begin',...args);
 api.wikipediaLookup = (...args) => ipcRenderer.invoke('wikipedia-lookup',...args);
 api.closeApp = (...args) => ipcRenderer.send('close-app',...args);
@@ -70,7 +73,7 @@ api.onAssistantShortcutReused = callback => { const listener = () => callback();
 api.onCommandFailed = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('command-failed',listener); return () => ipcRenderer.removeListener('command-failed',listener); };
 api.onGoIdleAndClose = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('go-idle-and-close',listener); return () => ipcRenderer.removeListener('go-idle-and-close',listener); };
 api.onOnlineSpeechStatus = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('online-speech-status',listener); return () => ipcRenderer.removeListener('online-speech-status',listener); };
-api.onPlayReminderSound = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('play-reminder-sound',listener); return () => ipcRenderer.removeListener('play-reminder-sound',listener); };
+api.onAlertState = callback => { const listener = (_event, state) => callback(state); ipcRenderer.on('alert-state', listener); return () => ipcRenderer.removeListener('alert-state', listener); };
 api.onSettingsForceClose = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('settings-force-close',listener); return () => ipcRenderer.removeListener('settings-force-close',listener); };
 api.onShowSettingsUi = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('show-settings-ui',listener); return () => ipcRenderer.removeListener('show-settings-ui',listener); };
 api.onSpeechError = callback => { const listener = (_event,...args) => callback(...args); ipcRenderer.on('speech-error',listener); return () => ipcRenderer.removeListener('speech-error',listener); };

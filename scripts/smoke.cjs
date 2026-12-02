@@ -148,7 +148,8 @@ app.whenReady().then(async () => {
       const originalSend = win.webContents.send.bind(win.webContents);
       let delivered = 0;
       win.webContents.send = (channel, ...args) => {
-        if (channel === 'play-reminder-sound') { delivered++; return; }
+        if (channel === 'alert-state' && args[0]?.alert?.kind === 'reminder' &&
+            args[0].alert.label === 'Due during failed delete' && !args[0].alert.played) delivered++;
         return originalSend(channel, ...args);
       };
       const notification = require('electron').Notification;
@@ -403,6 +404,56 @@ app.whenReady().then(async () => {
         const diagnostics = await ipcRenderer.invoke('speech-diagnostics');
         closeSettings();
         return diagnostics.environment.arch === 'x64' && !!document.getElementById('close-to-tray-toggle');
+      `);
+      await run('Ringing timers queue, type to snooze, and dismiss with the visible control', `
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
+        const wait = async predicate => {
+          for (let step = 0; step < 90; step++) {
+            if (predicate()) return true;
+            await new Promise(resolve => setTimeout(resolve, 30));
+          }
+          return false;
+        };
+        try {
+          await showSettingsUI();
+          const ring = document.getElementById('ring-until-dismissed');
+          ring.click();
+          if (!await wait(() => !ring.disabled) || !(await cortana.getSettings()).ringUntilDismissed) return 'setting';
+          closeSettings();
+          if (activeAlert) await actOnAlert({ action: 'dismiss' });
+          const first = await cortana.startTimer({ label: 'Tea for smoke test', ms: 140 });
+          const second = await cortana.startTimer({ label: 'Cake for smoke test', ms: 330 });
+          if (!first.success || !second.success || !await wait(() => document.getElementById('cortana-alert-queue').textContent === '1 more alert')) return 'queue';
+          if (activeAlert.label !== 'Tea for smoke test' || !alertAudio?.loop || document.getElementById('cortana-alert').hidden) return { check: 'loop state', label: activeAlert?.label, loop: alertAudio?.loop, alertListening };
+          const original = alertAudio;
+          searchBar.value = 'snooze for two minutes';
+          searchBar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+          if (!await wait(() => activeAlert?.label === 'Cake for smoke test' && !alertActionPending)) return 'advance';
+          const saved = (await cortana.getTimers()).find(timer => timer.label === 'Tea for smoke test');
+          if (!original.paused || saved?.durationMs !== 120000 || !document.getElementById('cortana-alert-confirmation-text').textContent.includes('2 minutes')) return 'durable snooze';
+          await cortana.cancelTimer(saved.id);
+          document.getElementById('alert-dismiss').focus();
+          document.getElementById('alert-dismiss').click();
+          if (!await wait(() => !activeAlert && document.getElementById('cortana-alert').hidden) || alertAudio) return 'dismiss';
+
+          const recurring = await cortana.setReminder({ reminder: 'Water the smoke test plants',
+            reminderTime: new Date(Date.now() + 700).toISOString(), recurrence: 'daily' });
+          if (!recurring.success || !await wait(() => activeAlert?.label === 'Water the smoke test plants')) return 'reminder';
+          document.getElementById('alert-snooze').click();
+          if (!await wait(() => !activeAlert && !alertActionPending)) return 'reminder snooze';
+          const reminders = (await cortana.getReminders()).filter(reminder => reminder.text === 'Water the smoke test plants');
+          const regular = reminders.find(reminder => reminder.id === recurring.reminder.id);
+          const snoozed = reminders.find(reminder => reminder.id !== recurring.reminder.id);
+          const remaining = Date.parse(snoozed?.time) - Date.now();
+          for (const reminder of reminders) await cortana.removeReminder(reminder.id);
+          return reminders.length === 2 && regular?.recurrence === 'daily' && !snoozed?.recurrence &&
+            remaining >= 295000 && remaining <= 300000;
+        } finally {
+          HTMLMediaElement.prototype.play = play;
+          await cortana.setSetting({ key:'ringUntilDismissed', value:false });
+          document.getElementById('ring-until-dismissed').checked = false;
+        }
       `);
       await run('Notebook task deletion', `openNotebook('todos'); document.querySelector('#todo-list .notebook-delete').click(); await persistNotebook(); closeNotebook(); return notebookData.todos.length === 0;`);
       await run('Notebook contains only working pages and retains nickname preferences', `

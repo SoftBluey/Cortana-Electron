@@ -38,9 +38,12 @@ redistribution rights for Microsoft's artwork or voices.
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
+| `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory, and default playback-device volume/mute control, respectively. Speech recognition itself runs through WinRT in JavaScript. |
+| `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
+| `build/installer.nsh` | NSIS hook for the installed launch target and the managed Start Menu shortcut during upgrades. |
 | `package.json`, `package-lock.json`, `winapp.yaml`, `Package.appxmanifest` | Runtime/dependencies, Electron Builder packaging and Windows binding/identity inputs. |
 | `test/`, `scripts/` | Node unit/regression tests, syntax checks, real Electron workflow checks, packaging prerequisites and optional native diagnostics. |
 
@@ -250,7 +253,7 @@ intentional migration is part of the task.
 
 Inspect `package.json`'s explicit `build.files` and `extraResources` whenever
 adding runtime files: the packaged app needs `lib/**`, `.winapp/bindings/**`,
-assets, `speech.ps1` and `media.ps1` in the expected locations. Source development
+assets, `speech.ps1`, `media.ps1` and `synthesize-speech.ps1` in the expected locations. Source development
 success does not establish that packaged asset resolution or native loading works.
 Inspect the actual `app.asar`/resources, launch the packaged app with isolated
 data, and verify relevant installer/upgrade behaviour without touching a user's

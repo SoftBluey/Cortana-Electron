@@ -181,6 +181,14 @@
                       <option value="edge" selected>Edge (online)</option>
                     </select>
                   </div>
+                  <div class="setting-item">
+                    <label for="speaker-select">Speaker</label>
+                    <select id="speaker-select" aria-describedby="speaker-hint speaker-status">
+                      <option value="">Windows default</option>
+                    </select>
+                  </div>
+                  <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
+                  <p id="speaker-status" class="setting-hint" role="status" hidden></p>
                   <div class="setting-item" id="edge-voice-container" style="display:none">
                     <label for="edge-voice-select">Edge voice</label>
                     <select id="edge-voice-select"></select>
@@ -306,7 +314,7 @@
                     </div>
                   </div>
 
-                  <p class="setting-hint">These settings control what Cortana hears. Spoken replies use the voice selected above. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
+                  <p class="setting-hint">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
@@ -445,6 +453,14 @@
                 <div class="settings-section">
                   <h2>Notifications</h2>
                   <div class="setting-item">
+                    <label for="ring-until-dismissed">Keep alerts ringing</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ring-until-dismissed" aria-describedby="ring-until-dismissed-hint" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <p id="ring-until-dismissed-hint" class="setting-hint">Repeat the sound for new reminders and timers until you dismiss or snooze them.</p>
+                  <div class="setting-item">
                     <label for="reminder-sound-setting">Reminder Sound</label>
                     <div class="sound-setting-container">
                       <input
@@ -505,6 +521,11 @@
                     <label class="toggle-switch"><input type="checkbox" id="hotkey-listen-toggle" /><span class="slider"></span></label>
                   </div>
                   <p class="setting-warning" style="display:block">Select the shortcut button and press your keys together. You can map a headset or keyboard button to the same shortcut in its device software.</p>
+                </div>
+                <div class="settings-section">
+                  <h2>About</h2>
+                  <p class="setting-hint">Cortana Electron is a fan project by BlueySoft.</p>
+                  <button id="community-discord" class="settings-button" type="button">DobiNet Community Discord</button>
                 </div>
                 <details id="speech-troubleshooting" class="settings-section">
                   <summary>Troubleshooting</summary>
@@ -575,6 +596,25 @@
       </div>
       <div id="search-panel-viewport"><div id="search-panel" class="search-panel" inert></div></div>
       <div class="search-container">
+        <section id="cortana-alert" aria-label="Cortana alert" hidden>
+          <span class="alert-clock" aria-hidden="true">&#xE121;</span>
+          <div class="alert-content">
+            <div class="alert-message" role="status" aria-atomic="true">
+              <p id="cortana-alert-title"></p>
+              <p id="cortana-alert-label" hidden></p>
+              <p id="cortana-alert-queue" hidden></p>
+            </div>
+            <div class="alert-actions">
+              <button id="alert-dismiss" type="button">Dismiss</button>
+              <button id="alert-snooze" type="button">Snooze 5 minutes</button>
+            </div>
+            <p id="cortana-alert-error" role="status" hidden></p>
+          </div>
+        </section>
+        <div id="cortana-alert-confirmation" role="status" hidden>
+          <span class="alert-clock" aria-hidden="true">&#xE121;</span>
+          <span id="cortana-alert-confirmation-text"></span>
+        </div>
         <div id="speech-feedback" role="status" aria-live="polite" hidden>
           <span id="speech-feedback-message"></span>
           <button id="speech-feedback-settings" type="button">Speech settings</button>
@@ -598,6 +638,7 @@
     <script src="lib/shortcuts.js"></script>
     <script src="lib/voice-policy.js"></script>
     <script src="lib/audio-device-policy.js"></script>
+    <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>
     <script src="lib/weather-command.js"></script>

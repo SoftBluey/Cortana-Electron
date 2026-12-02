@@ -18,6 +18,7 @@ const {
 app.commandLine.appendSwitch("disable-features", "FluentScrollbar,FluentOverlayScrollbar");
 
 const path = require("path");
+const { pathToFileURL } = require("node:url");
 const https = require("https");
 const http = require("http");
 const crypto = require("crypto");
@@ -38,9 +39,13 @@ const { validRecurrence, nextOccurrence, validRecurrenceClock } = require('./lib
 const { createMedia } = require('./lib/media');
 const { createTimers } = require('./lib/timers');
 const { createStartup } = require('./lib/startup');
+const { validSpeakerId } = require('./lib/audio-device-policy');
+const { createAlerts } = require('./lib/alerts');
 const APP_ID = 'com.blueysoft.cortana-electron';
 const atomicWriteFile = createWriter();
 const generatedTtsFiles = new Set();
+const MAX_TTS_TEXT_LENGTH = 4096;
+let windowsSynthesis = null;
 const mutateReminders = createMutationQueue();
 let speech = null;
 let appScanInterval = null;
@@ -96,6 +101,7 @@ function registerAssistantHotkey(accelerator) {
         mainWindow.webContents.send('assistant-shortcut-reused');
         return;
       }
+      if (alerts.dismissRinging()) return;
       showWindow();
       if (settings.hotkeyStartsListening) mainWindow.webContents.send('activate-assistant');
     });
@@ -122,6 +128,46 @@ process.stdout.on('error', (err) => {
 });
 
 let mainWindow;
+let rendererReadyForAlerts = false;
+const pendingRendererAlerts = [];
+const alerts = createAlerts({
+  onChange: state => {
+    if (rendererReadyForAlerts && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('alert-state', state);
+    }
+  },
+  snooze: (alert, minutes) => alert.kind === 'timer'
+    ? timers.start({ ms: minutes * 60000, label: alert.label })
+    : createReminder({ text: alert.label, time: new Date(Date.now() + minutes * 60000).toISOString(),
+      sound: alert.sound, recurrence: null, recurrenceClock: null }),
+});
+
+function offerAlert(kind, label, sound) {
+  const loop = settings.ringUntilDismissed;
+  const title = kind === 'timer' ? 'Timer' : 'Reminder';
+  const message = kind === 'timer'
+    ? (label ? label + ": time's up!" : "Time's up!")
+    : (notebook.profile?.name.trim() ? notebook.profile.name.trim() + ', ' : '') + "it's time for: " + label;
+  if (Notification.isSupported()) {
+    const notification = new Notification({
+      title,
+      body: message,
+      icon: path.join(assetsPath, 'cortana.png'),
+      silent: loop || Boolean(settings.speakerDeviceId),
+    });
+    notification.on('click', showWindow);
+    notification.show();
+  }
+  alerts.add({ id: crypto.randomUUID(), kind, label, sound, loop });
+}
+
+function sendRendererAlert(channel, details) {
+  if (rendererReadyForAlerts && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, details);
+  } else {
+    pendingRendererAlerts.push([channel, details]);
+  }
+}
 const winWidth = 360;
 const winHeight = 640;
 let isSettingsVisible = false;
@@ -143,6 +189,7 @@ const DEFAULT_SETTINGS = {
   firstRunRelease: '',
   openAtLogin: true,
   preferredVoice: "Microsoft Zira",
+  speakerDeviceId: "",
   searchEngine: "bing",
   themeColor: "#0078d7",
   useWindowsAccent: false,
@@ -154,6 +201,7 @@ const DEFAULT_SETTINGS = {
   specificIdleGreeting: "What's on your mind?",
   customIdleGreeting: "",
   reminderSound: "notify.wav",
+  ringUntilDismissed: false,
   ttsEngine: "edge",
   edgeVoice: "en-US-JennyNeural",
   timeFormat: "12",
@@ -405,25 +453,7 @@ function fireReminder(reminder) {
   reminders=next;
   if(nextReminder)scheduleReminder(nextReminder);
 
-  if (Notification.isSupported()) {
-    new Notification({
-      title: '⏰ Reminder',
-      body: `${notebook.profile?.name.trim() ? notebook.profile.name.trim()+', ' : ''}it's time for: ${reminder.text}`,
-      icon: path.join(assetsPath, 'cortana.png'),
-    }).show();
-  }
-
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const soundFile =
-      reminder.sound ||
-      settings.reminderSound ||
-      'notify.wav';
-
-    mainWindow.webContents.send(
-      'play-reminder-sound',
-      soundFile
-    );
-  }
+  offerAlert('reminder', reminder.text, reminder.sound || settings.reminderSound || 'notify.wav');
 
   });
 }
@@ -478,6 +508,22 @@ async function saveReminders(snapshot = reminders) {
     console.error("Failed to save reminders:", error);
     throw error;
   }
+}
+
+function createReminder(value) {
+  return mutateReminders(async () => {
+    const reminder = { id: crypto.randomUUID(), ...value };
+    try {
+      const next = [...reminders, reminder];
+      await saveReminders(next);
+      reminders = next;
+      const { id, text, time, sound, recurrence } = reminder;
+      scheduleReminder(reminder);
+      return { success: true, reminder: { id, text, time, sound, recurrence } };
+    } catch (_) {
+      return { success: false, error: 'The reminder could not be saved.' };
+    }
+  });
 }
 
 async function loadReminders() {
@@ -553,6 +599,7 @@ function validateSettingValue(key, value) {
     }
   }
 
+  if (key === 'speakerDeviceId') return validSpeakerId(value);
   if (key === 'preferredVoice' || key === 'edgeVoice') {
     if (typeof value !== 'string') return false;
   }
@@ -795,12 +842,12 @@ if (gotTheLock) {
   app.whenReady().then(async () => {
   app.setAppUserModelId(APP_ID);
   
-  // Clean up old Edge TTS temp files from previous sessions
+  // Clean up generated speech files left by previous sessions.
   try {
     const tempDir = os.tmpdir();
     const files = fssync.readdirSync(tempDir);
     for (const file of files) {
-      if (file.startsWith("cortana-tts-") && file.endsWith(".mp3")) {
+      if (/^cortana-tts-[0-9a-f-]{36}\.(mp3|wav)$/.test(file)) {
         fssync.unlinkSync(path.join(tempDir, file));
       }
     }
@@ -827,8 +874,8 @@ if (gotTheLock) {
   timers=createTimers({read:async()=>JSON.parse(await fs.readFile(timerFile,'utf8')),
     write:values=>atomicWriteFile(timerFile,JSON.stringify(values,null,2)),
     onFire:({id,label})=>{
-      if(Notification.isSupported())new Notification({title:'⏰ Timer',body:label?`${label}: time's up!`:"Time's up!",icon:path.join(assetsPath,'cortana.png')}).show();
-      if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('timer-fired',{id,label});
+      offerAlert('timer', label, 'notify.wav');
+      sendRendererAlert('timer-fired', { id, label, loop: settings.ringUntilDismissed });
     }});
   await timers.load();
   await loadReminders();
@@ -911,7 +958,10 @@ if (gotTheLock) {
   ipcMain.handle('get-speech-capabilities', () => speech.capabilities());
   ipcMain.on('hey-cortana-toggle', (_event, enabled) => speech.setWake(enabled).catch(error => logSpeech('wake-toggle-failed', errorDetails(error))));
   ipcMain.handle('tts-begin', async () => { await speech.setSpeaking(true); return { success: true }; });
-  ipcMain.on('tts-end', () => speech.setSpeaking(false).catch(error => logSpeech('tts-end-failed', errorDetails(error))));
+  ipcMain.on('tts-end', () => {
+    windowsSynthesis?.abort();
+    speech.setSpeaking(false).catch(error => logSpeech('tts-end-failed', errorDetails(error)));
+  });
   ipcMain.on('speech-device-changed', () => {
     logSpeech('default-input-change', {});
     speech.engineChanged().catch(error => logSpeech('device-reset-failed', errorDetails(error)));
@@ -926,6 +976,7 @@ if (gotTheLock) {
   app.on('before-quit', event => {
     app.isQuitting = true;
     globalShortcut.unregisterAll();
+    windowsSynthesis?.abort();
     clearInterval(appScanInterval);
     clearInterval(updateCheckInterval);
     reminders.forEach(clearReminderTimeout);
@@ -1937,40 +1988,20 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     return result;
   });
 
-  ipcMain.handle('set-reminder', (event, payload) => mutateReminders(async () => {
-    try {
-      const validation = validateReminderInput(payload || {});
-      if (!validation.success) return validation;
+  ipcMain.handle('set-reminder', (_event, payload) => {
+    const validation = validateReminderInput(payload || {});
+    return validation.success ? createReminder(validation.value) : validation;
+  });
 
-      const newReminder = {
-        id: crypto.randomUUID(),
-        ...validation.value,
-        timeout: null,
-      };
-
-      const next = [...reminders, newReminder];
-      await saveReminders(next);
-      reminders = next;
-      scheduleReminder(newReminder);
-
-      return {
-        success: true,
-        reminder: {
-          id: newReminder.id,
-          text: newReminder.text,
-          time: newReminder.time,
-          sound: newReminder.sound,
-          recurrence: newReminder.recurrence,
-        },
-      };
-    } catch (error) {
-      console.error('Failed to create reminder:', error);
-      return {
-        success: false,
-        error: 'The reminder could not be saved.',
-      };
+  ipcMain.handle('act-on-alert', (event, payload) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      return { success: false, error: 'Alert controls are unavailable.' };
     }
-  }));
+    return alerts.act(payload || {});
+  });
+  ipcMain.on('alert-chime-finished', (event, id) => {
+    if (event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame) alerts.finishChime(id);
+  });
 
   ipcMain.handle('start-timer', (_event,payload)=>timers.start(payload));
   ipcMain.handle('cancel-timer', (_event,id)=>timers.cancel(id));
@@ -2182,7 +2213,6 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     ];
   });
 
-  const MAX_TTS_TEXT_LENGTH = 4096;
 const VALID_TTS_VOICES = [
   "en-US-JennyNeural",
   "en-US-GuyNeural",
@@ -2201,6 +2231,39 @@ const VALID_TTS_VOICES = [
   "en-IN-NeerjaNeural",
   "en-IN-PrabhatNeural",
 ];
+
+ipcMain.handle('synthesize-windows-tts', async (event, request) => {
+  const { text, voice, language, pitch, rate } = request || {};
+  const valid = event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame &&
+    settings.speakerDeviceId && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
+    typeof voice === 'string' && voice.length > 0 && voice.length <= 256 &&
+    typeof language === 'string' && /^[a-z0-9-]{1,64}$/i.test(language) &&
+    [pitch, rate].every(value => Number.isFinite(value) && value >= 0.1 && value <= 2);
+  if (!valid) return { success: false };
+
+  windowsSynthesis?.abort();
+  const controller = new AbortController();
+  windowsSynthesis = controller;
+  const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
+  const script = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
+  try {
+    await new Promise((resolve, reject) => {
+      const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, filename],
+        { windowsHide: true, timeout: 15000, signal: controller.signal }, error => error ? reject(error) : resolve());
+      child.stdin.on('error', () => {}); // The child can close stdin when a reply is cancelled.
+      child.stdin.end(JSON.stringify({ text, voice, language, pitch, rate }), 'utf8');
+    });
+    const size = (await fs.stat(filename)).size;
+    if (controller.signal.aborted || size <= 44) throw new Error('No speech audio');
+    generatedTtsFiles.add(filename);
+    return { success: true, filePath: filename };
+  } catch (_) {
+    await fs.unlink(filename).catch(() => {});
+    return { success: false };
+  } finally {
+    if (windowsSynthesis === controller) windowsSynthesis = null;
+  }
+});
 
 ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }) => {
     let outFile;
@@ -2490,12 +2553,25 @@ function createWindow() {
   mainWindow.on('focus', () => mainWindow.webContents.send('window-focus', true));
   mainWindow.on('blur', () => mainWindow.webContents.send('window-focus', false));
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    rendererReadyForAlerts = false;
     recordingAssistantShortcut = false;
     logSpeech('renderer-gone', details);
+    windowsSynthesis?.abort();
     speech?.setSpeaking(false).catch(() => {});
     cancelManualSpeech();
   });
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  const page = path.join(__dirname, 'index.html');
+  const pageUrl = pathToFileURL(page).href;
+  const fromCortana = (contents, details) => contents === mainWindow?.webContents &&
+    details.isMainFrame && details.requestingUrl === pageUrl;
+  const { session } = mainWindow.webContents;
+  session.setPermissionCheckHandler((contents, permission, _origin, details) => fromCortana(contents, details) &&
+    (permission === 'speaker-selection' || (permission === 'media' && details.mediaType === 'audio')));
+  // Only local speaker selection is requested here. Actual microphone capture belongs to WinRT.
+  session.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(fromCortana(contents, details) && permission === 'speaker-selection'));
+  mainWindow.webContents.on('did-start-loading', () => { rendererReadyForAlerts = false; });
+  mainWindow.loadFile(page);
   mainWindow.webContents.on('did-finish-load', () => {
     if (settings.useWindowsAccent) {
       try {
@@ -2517,7 +2593,12 @@ function createWindow() {
   };
   const onRendererReady = event => {
     if (event.sender !== mainWindow.webContents) return;
-    rendererReady = true; showWhenReady();
+    rendererReady = true;
+    rendererReadyForAlerts = true;
+    if (isSilentStart && !mainWindow.isVisible()) event.sender.send('window-visibility', false);
+    showWhenReady();
+    event.sender.send('alert-state', alerts.state());
+    for (const [channel, details] of pendingRendererAlerts.splice(0)) sendRendererAlert(channel, details);
   };
   ipcMain.on('renderer-ready', onRendererReady);
   mainWindow.once('closed', () => ipcMain.removeListener('renderer-ready', onRendererReady));

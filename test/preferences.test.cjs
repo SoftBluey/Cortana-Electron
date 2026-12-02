@@ -67,3 +67,81 @@ test('offline local AI eligibility uses parsed loopback hosts, not hostname subs
   for (const url of ['http://localhost:11434', 'http://127.0.0.1:1234', 'http://[::1]:11434']) assert.equal(isLoopback(url), true);
   for (const url of ['https://localhost.evil.test', 'https://openai.com.evil.test', 'invalid']) assert.equal(isLoopback(url), false);
 });
+
+test('selected speaker falls back while disconnected and returns when reconnected', async () => {
+  const { createSpeakerOutput, validSpeakerId, speakersFrom } = require('../lib/audio-device-policy');
+  const selected = 'a'.repeat(64);
+  const speaker = { kind: 'audiooutput', deviceId: selected };
+  assert.equal(validSpeakerId('default'), false);
+  assert.deepEqual(speakersFrom([speaker, { ...speaker, deviceId: 'communications' }, { ...speaker, kind: 'audioinput' }]), [speaker]);
+
+  const output = createSpeakerOutput();
+  const audio = new EventTarget();
+  audio.sinkId = '';
+  audio.setSinkId = async sink => { audio.sinkId = sink; };
+  audio.play = async () => {};
+  output.updateDevices([speaker]);
+  output.select(selected);
+  await output.play(audio);
+  assert.equal(audio.sinkId, selected);
+
+  output.updateDevices([]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(audio.sinkId, '');
+  assert.equal(output.selected, selected);
+
+  output.updateDevices([speaker]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(audio.sinkId, selected);
+});
+
+test('a failed device switch falls back and a cancelled cue cannot play late', async () => {
+  const { createSpeakerOutput } = require('../lib/audio-device-policy');
+  const output = createSpeakerOutput();
+  const unavailable = 'a'.repeat(64), connected = 'b'.repeat(64);
+  const audio = new EventTarget();
+  const played = [];
+  let ready;
+  audio.sinkId = connected;
+  audio.setSinkId = async sink => {
+    if (sink === unavailable) throw Error('Speaker went away');
+    if (sink === connected) await new Promise(resolve => { ready = resolve; });
+    audio.sinkId = sink;
+  };
+  audio.play = async () => played.push(audio.sinkId);
+  audio.pause = () => {};
+  output.select(unavailable);
+  await output.play(audio);
+  assert.deepEqual(played, ['']);
+  output.stop(audio);
+
+  output.select(connected);
+  const delayed = output.play(audio);
+  await new Promise(resolve => setImmediate(resolve));
+  output.stop(audio);
+  ready();
+  await delayed;
+  assert.deepEqual(played, ['']);
+});
+
+test('a paused cue retries when Chromium aborts switching its loaded player', async () => {
+  const { createSpeakerOutput } = require('../lib/audio-device-policy');
+  const output = createSpeakerOutput();
+  const speaker = 'a'.repeat(64);
+  const audio = new EventTarget();
+  audio.sinkId = '';
+  audio.paused = true;
+  audio.readyState = 4;
+  audio.currentTime = 1;
+  audio.load = () => { audio.readyState = 0; audio.currentTime = 0; };
+  audio.setSinkId = async sink => {
+    if (audio.readyState) throw new DOMException('Switch aborted', 'AbortError');
+    audio.sinkId = sink;
+  };
+  audio.play = async () => {
+    assert.equal(audio.sinkId, speaker);
+    assert.equal(audio.currentTime, 1);
+  };
+  output.select(speaker);
+  assert.equal(await output.play(audio), true);
+});

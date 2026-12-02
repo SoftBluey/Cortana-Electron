@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "8.1.1",
+  "version": "8.2.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "author": "BlueySoft",
@@ -63,12 +63,17 @@
       {
         "from": "media.ps1",
         "to": "media.ps1"
+      },
+      {
+        "from": "synthesize-speech.ps1",
+        "to": "synthesize-speech.ps1"
       }
     ],
     "win": {
       "target": "nsis"
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "createStartMenuShortcut": true,
       "shortcutName": "Cortana Electron",
       "deleteAppDataOnUninstall": false

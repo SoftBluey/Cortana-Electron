@@ -79,16 +79,27 @@ const closeIconPng = path.join(appRoot, 'close.png');
 const bingPng = path.join(appRoot, 'bing.png');
 const documentPng = path.join(appRoot, 'document.png');
 const micIconPath = path.join(appRoot, 'Microphone.png');
-const requestSound = new Audio(path.join(appRoot, 'request.wav'));
-const onSound = new Audio(path.join(appRoot, 'on.wav'));
-const offSound = new Audio(path.join(appRoot, 'off.wav'));
-const errorSound = new Audio(path.join(appRoot, 'error.wav'));
-const drumrollSound = new Audio(path.join(appRoot, 'drumroll.mp3'));
+function createCue(filename) {
+    const audio = new Audio();
+    audio.preload = 'none';
+    audio.src = window.cortana.fileUrl(path.join(appRoot, filename));
+    return audio;
+}
+
+const requestSound = createCue('request.wav');
+const onSound = createCue('on.wav');
+const offSound = createCue('off.wav');
+const errorSound = createCue('error.wav');
+const drumrollSound = createCue('drumroll.mp3');
+const speakerOutput = CortanaAudioDevicePolicy.createSpeakerOutput();
+
+function playCue(audio, { rewind = true, isCurrent } = {}) {
+    void speakerOutput.play(audio, { rewind, isCurrent }).catch(() => {});
+}
 
 function playListeningSound(sound) {
     if (!listeningSounds) return;
-    sound.currentTime = 0;
-    sound.play().catch(() => {});
+    playCue(sound);
 }
 
 let isBusy = false;
@@ -948,6 +959,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         finally { checkButton.disabled = false; }
     };
     ipcRenderer.on('update-status', (_event, status) => renderUpdateStatus(status));
+    document.getElementById('community-discord').onclick = () =>
+        ipcRenderer.send('open-external-link', 'https://discord.gg/PenwDkZNtb');
 
     webLinkContainer = document.getElementById('web-link-container');
     webLink = document.getElementById('web-link');
@@ -1096,12 +1109,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     function startSpeechUI() {
+        setAlertListening(true);
         firstRun?.suspend();
         document.getElementById('speech-feedback').hidden = true;
         cancelSpeechOutput();
         clearTimeout(finishSpeakingTimeout);
         finishSpeakingTimeout = null;
-        requestSound.pause();
+        speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
         isBusy = false;
         speechActive = true;
@@ -1139,6 +1153,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     function stopSpeechRecognition() {
         speechActive = false;
+        setAlertListening(false);
         setSpeechDiagnosticStatus('Idle');
         if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
         searchBar.style.color = '';
@@ -1170,6 +1185,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         document.body.classList.remove('slim-mode');
 
         const query = speechFinal.trim();
+        if (handleAlertQuery(query)) { setStateIdle(); return; }
+        setAlertListening(false);
         if (!query) {
             clearSearchBar();
             setStateIdle();
@@ -1280,6 +1297,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     ipcRenderer.on('speech-force-stop', () => {
+        if (speechActive) setAlertListening(false);
         if (speechActive) {
             speechActive = false;
             if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
@@ -1291,7 +1309,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         cancelSpeechOutput();
         clearTimeout(finishSpeakingTimeout);
         finishSpeakingTimeout = null;
-        requestSound.pause();
+        speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
         isBusy = false;
         document.body.classList.remove('slim-mode');
@@ -1346,6 +1364,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     movableToggle.addEventListener('change', onMovableToggleChanged);
     pitchSlider.addEventListener('input', onPitchChanged);
     rateSlider.addEventListener('input', onRateChanged);
+    document.getElementById('speaker-select').addEventListener('change', onSpeakerChanged);
     ttsEngineSelect.addEventListener('change', onTtsEngineChanged);
     edgeVoiceSelect.addEventListener('change', onEdgeVoiceChanged);
     timeFormatSelect.addEventListener('change', onTimeFormatChanged);
@@ -1500,9 +1519,17 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     ipcRenderer.on('show-settings-ui', showSettingsUI);
 
-    ipcRenderer.on('play-reminder-sound', (event, soundFile) => {
-        playReminderSound(soundFile);
-    });
+    ipcRenderer.on('alert-state', (_event, state) => renderAlert(state));
+    document.getElementById('alert-dismiss').onclick = () => void actOnAlert({ action: 'dismiss' });
+    document.getElementById('alert-snooze').onclick = () =>
+        void actOnAlert({ action: 'snooze', minutes: CortanaAlerts.DEFAULT_SNOOZE_MINUTES });
+    document.getElementById('ring-until-dismissed').onchange = async event => {
+        const toggle = event.target;
+        toggle.disabled = true;
+        const result = await saveSetting('ringUntilDismissed', toggle.checked);
+        if (!result.success) toggle.checked = !toggle.checked;
+        toggle.disabled = false;
+    };
 
     ipcRenderer.on('settings-force-close', () => {
         closeNotebook();
@@ -1520,26 +1547,14 @@ window.addEventListener('DOMContentLoaded', async () => {
         applyAccentColor(color);
     });
 
-    ipcRenderer.on('timer-fired', (event, { id, label }) => {
+    ipcRenderer.on('timer-fired', (event, { id, label, loop }) => {
         if (document.getElementById('timer-list')) void showTimersPanel({announce:false});
         const display = id===activeTimerId ? document.getElementById('timer-display') : null;
         if(id===activeTimerId) { clearInterval(timerCountdownInterval);timerCountdownInterval=null;activeTimerId=null;timerEndTime=null;timerDuration=null;activeTimerLabel=null; }
         if(display)display.textContent="Time's up!";
-        // Always play the chime — this works even when media is playing
-        // because we use a short Audio object, not the TTS engine
-        const notifyAudio = new Audio(path.join(appRoot, 'notify.wav'));
-        notifyAudio.play().catch(() => {});
-
-        // If the app is busy (mid-query) or hidden, the Windows notification
-        // (fired in main.js) is enough — do NOT interrupt the current state.
-        // Queue a spoken alert for when the app becomes free.
-        if (isBusy || document.hidden || firstRun?.visible) {
-            // Show a brief text update if the timer display is still on screen
-            if (display) {
-                display.textContent = "⏰ Time's up!";
-            }
-            return;
-        }
+        // The chime and Windows notification cover busy or hidden windows.
+        // Only add spoken output when the visible assistant is idle.
+        if (loop || speechActive || isBusy || !windowVisible || document.hidden || firstRun?.visible) return;
 
         // App is idle and visible — speak the alert
         setStateActive();
@@ -1605,6 +1620,13 @@ async function onSearchInput(event) {
 }
 
 async function generateCategorizedResults(query) {
+    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(query);
+    if (alertCommand) {
+        return [{ name: 'Cortana', items: [{
+            type: 'cortana', title: alertCommand.action === 'dismiss' ? 'Dismiss alert' : 'Snooze alert',
+            icon: PANEL_ICONS.cortana, action: () => handleAlertQuery(query),
+        }] }];
+    }
     const categories = [];
     const lowerQuery = query.toLowerCase();
 
@@ -1624,8 +1646,7 @@ async function generateCategorizedResults(query) {
                     isBusy = true;
                     setStateActive();
                     resultsDisplay.innerHTML = '';
-                    requestSound.currentTime = 0;
-                    requestSound.play();
+                    playCue(requestSound);
                     executeActionSequence(a.actions);
                 }
             });
@@ -1672,8 +1693,7 @@ async function generateCategorizedResults(query) {
             setStateActive();
             anim.goToState(AnimationState.THINKING);
             resultsDisplay.innerHTML = '';
-            requestSound.currentTime = 0;
-            requestSound.play();
+            playCue(requestSound);
             performWebSearch(query);
         }
     });
@@ -1694,8 +1714,7 @@ async function generateCategorizedResults(query) {
                 p.className = 'fade-in-item';
                 p.textContent = 'Thinking...';
                 resultsDisplay.appendChild(p);
-                requestSound.currentTime = 0;
-                requestSound.play();
+                playCue(requestSound);
                 requestAIAnswer(query);
             }
         });
@@ -1768,8 +1787,7 @@ async function generateCategorizedResults(query) {
                     lastQuery = s;
                     isBusy = true;
                     setStateActive();
-                    requestSound.currentTime = 0;
-                    requestSound.play();
+                    playCue(requestSound);
                     performWebSearch(s);
                 }
             }))
@@ -2000,6 +2018,59 @@ async function refreshSpeechDiagnostics() {
     renderSpeechErrors();
 }
 
+let speakerDevices = null;
+let speakerRefresh = 0;
+
+function renderSpeakerOptions() {
+    const select = document.getElementById('speaker-select');
+    const status = document.getElementById('speaker-status');
+    const devices = speakerDevices || [];
+    const selected = speakerOutput.selected;
+    const missing = selected && !devices.some(device => device.deviceId === selected);
+    select.replaceChildren(new Option('Windows default', ''));
+    for (const [index, device] of devices.entries()) {
+        select.add(new Option(device.label || 'Speaker ' + (index + 1), device.deviceId));
+    }
+    if (missing) select.add(new Option('Saved speaker', selected));
+    select.value = selected;
+    status.textContent = speakerDevices === null ? '' :
+        missing ? 'Saved speaker is unavailable. Cortana is using Windows default.' : '';
+    status.hidden = !status.textContent;
+}
+
+function applySpeakerDevices(devices) {
+    speakerDevices = CortanaAudioDevicePolicy.speakersFrom(devices);
+    speakerOutput.updateDevices(speakerDevices);
+    if (settingsContainer.classList.contains('visible')) renderSpeakerOptions();
+}
+
+async function refreshSpeakerDevices() {
+    const generation = ++speakerRefresh;
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        if (generation === speakerRefresh) applySpeakerDevices(devices);
+    } catch (_) {
+        if (generation !== speakerRefresh || speakerDevices !== null) return;
+        const status = document.getElementById('speaker-status');
+        status.textContent = 'Could not read available speakers. Reopen Settings to try again.';
+        status.hidden = false;
+    }
+}
+
+async function onSpeakerChanged(event) {
+    const select = event.target;
+    const id = select.value;
+    const hadFocus = document.activeElement === select;
+    select.disabled = true;
+    const result = await saveSetting('speakerDeviceId', id);
+    if (result.success) speakerOutput.select(id);
+    select.disabled = false;
+    renderSpeakerOptions();
+    if (hadFocus && document.activeElement === document.body && select.getClientRects().length) {
+        select.focus({ preventScroll: true });
+    }
+}
+
 async function showSettingsUI() {
     if (firstRun?.saving) return;
     firstRun?.suspend();
@@ -2027,7 +2098,8 @@ async function showSettingsUI() {
     // Controls already reflect startup settings and their change handlers.
     // Rebuilding them on navigation changed layout during the entrance.
     const startupRevision = startupChangeRevision;
-    await refreshSpeechDiagnostics();
+    renderSpeakerOptions();
+    await Promise.all([refreshSpeechDiagnostics(), refreshSpeakerDevices()]);
     if (!startupToggle.disabled && startupRevision === startupChangeRevision) {
         try { const state = await ipcRenderer.invoke('get-settings');
             if (!startupToggle.disabled && startupRevision === startupChangeRevision) { startupToggle.checked = state.openAtLogin; startupWarning.textContent = state.startupStatus?.error || 'Open Cortana yourself to receive reminders when startup is off.'; startupWarning.style.display = state.openAtLogin && !state.startupStatus?.error ? 'none' : 'block'; }
@@ -2035,12 +2107,12 @@ async function showSettingsUI() {
     }
 }
 
-function closeSettings(silent = false, { switching = false } = {}) {
+function closeSettings(silent = false, { switching = false, immediate = silent } = {}) {
     if (!settingsContainer.classList.contains('visible')) {
-        if (silent) hidePane(settingsContainer, true);
+        if (immediate) hidePane(settingsContainer, true);
         return;
     }
-    hidePane(settingsContainer, silent);
+    hidePane(settingsContainer, immediate);
     if (!switching) {
         ipcRenderer.send('set-settings-visibility', false);
         setNavigationPage('home');
@@ -2173,6 +2245,8 @@ async function loadAndApplySettings() {
     const hotkey = await ipcRenderer.invoke('get-hotkey-status');
     document.getElementById('assistant-hotkey-status').textContent = hotkey.accelerator ? `Active: ${formatShortcut(hotkey.accelerator)}` : hotkey.configured ? 'Configured shortcut could not be registered; choose another.' : 'Shortcut disabled';
     preferredVoiceName = settings.preferredVoice;
+    speakerOutput.select(settings.speakerDeviceId || '');
+    document.getElementById('ring-until-dismissed').checked = settings.ringUntilDismissed === true;
 
     startupToggle.checked = settings.openAtLogin;
     startupToggle.disabled = settings.startupStatus?.supported === false;
@@ -2368,7 +2442,9 @@ function showCustomActionForm(options = {}) {
 function hideCustomActionForm() {
     if (customActionFormContainer.inert) return;
     customActionFormContainer.classList.remove('visible');
-    document.querySelector('.settings-main-content').style.display = 'block';
+    const content = document.querySelector('.settings-main-content');
+    content.style.display = 'block';
+    contentMotion(content, { back: true });
     editingActionIndex = null;
     addCustomActionBtn.focus({ preventScroll: true });
 }
@@ -2791,7 +2867,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
     const output = outputGeneration;
     const current = () => generation === assistantRequestGeneration && output === outputGeneration;
     resultsDisplay.innerHTML = '';
-    requestSound.pause();
+    speakerOutput.stop(requestSound);
     requestSound.currentTime = 0;
 
     const p = document.createElement('p');
@@ -2804,8 +2880,6 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
     }
 
     if (isError) {
-        errorSound.play();
-
         let errorHandled = false;
         const handleErrorEnd = () => {
             if (errorHandled) return;
@@ -2835,6 +2909,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
         };
 
         errorSound.onended = handleErrorEnd;
+        playCue(errorSound, { rewind: false, isCurrent: current });
         setTimeout(handleErrorEnd, 2500);
     } else {
         anim.goToState(AnimationState.SPEAKING_BEGIN);
@@ -2889,8 +2964,8 @@ function setupTTS() {
     populateAndSetVoices();
 }
 
-let currentEdgeAudio = null;
-let currentEdgeFilePath = null;
+let currentSpeechAudio = null;
+let currentSpeechFilePath = null;
 let outputGeneration = 0;
 let outputAbort = new AbortController();
 function removeSpeechFile(filename) {
@@ -2901,14 +2976,14 @@ function cancelSpeechOutput() {
     outputAbort.abort();
     outputAbort = new AbortController();
     window.speechSynthesis.cancel();
-    if (currentEdgeAudio) {
-        currentEdgeAudio.onended = null;
-        currentEdgeAudio.onerror = null;
-        currentEdgeAudio.pause();
-        currentEdgeAudio = null;
+    if (currentSpeechAudio) {
+        currentSpeechAudio.onended = null;
+        currentSpeechAudio.onerror = null;
+        speakerOutput.stop(currentSpeechAudio);
+        currentSpeechAudio = null;
     }
-    removeSpeechFile(currentEdgeFilePath);
-    currentEdgeFilePath = null;
+    removeSpeechFile(currentSpeechFilePath);
+    currentSpeechFilePath = null;
     ipcRenderer.send('tts-end');
 }
 
@@ -2947,12 +3022,19 @@ async function speakEdge(text, finish, generation) {
         showSpeechOutputError('The selected Edge voice is unavailable. Using your Windows voice for this reply.');
         return speakSystem(text, finish, generation);
     }
-    currentEdgeFilePath = result.filePath;
-    const audio = new Audio(window.cortana.fileUrl(result.filePath));
-    currentEdgeAudio = audio;
+    playGeneratedSpeech(result.filePath, finish, generation, () => {
+        showSpeechOutputError('The selected Edge voice could not play. Using your Windows voice for this reply.');
+        void speakSystem(text, finish, generation);
+    });
+}
+
+function playGeneratedSpeech(filename, finish, generation, onFailure) {
+    currentSpeechFilePath = filename;
+    const audio = new Audio(window.cortana.fileUrl(filename));
+    currentSpeechAudio = audio;
     const cleanup = () => {
-        removeSpeechFile(result.filePath);
-        if (currentEdgeAudio === audio) { currentEdgeAudio = null; currentEdgeFilePath = null; }
+        removeSpeechFile(filename);
+        if (currentSpeechAudio === audio) { currentSpeechAudio = null; currentSpeechFilePath = null; }
     };
     audio.onended = () => { cleanup(); finish(); };
     let fallingBack = false;
@@ -2960,13 +3042,12 @@ async function speakEdge(text, finish, generation) {
         if (fallingBack || generation !== outputGeneration) return;
         fallingBack = true;
         audio.onended = audio.onerror = null;
-        audio.pause();
+        speakerOutput.stop(audio);
         cleanup();
-        showSpeechOutputError('The selected Edge voice could not play. Using your Windows voice for this reply.');
-        void speakSystem(text, finish, generation);
+        onFailure();
     };
     audio.onerror = fallback;
-    audio.play().catch(fallback);
+    speakerOutput.play(audio, { isCurrent: () => generation === outputGeneration }).catch(fallback);
 }
 
 function showSpeechOutputError(message) {
@@ -2990,8 +3071,33 @@ async function speakSystem(text, finish, generation = outputGeneration) {
             finish();
             return;
         }
+        const voice = currentVoice;
+        const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
+        if (speakerOutput.selected) {
+            const fallback = () => {
+                showSpeechOutputError('The Windows voice could not play through the selected speaker. Using Windows default for this reply.');
+                useDefault();
+            };
+            const result = await ipcRenderer.invoke('synthesize-windows-tts', {
+                text, voice: voice.name, language: voice.lang, pitch, rate,
+            }).catch(() => ({ success: false }));
+            if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
+            if (result.success) playGeneratedSpeech(result.filePath, finish, generation, fallback);
+            else fallback();
+            return;
+        }
+        useDefault();
+    } catch (_) {
+        if (generation !== outputGeneration) return;
+        showSpeechOutputError('Windows spoken replies are unavailable right now. Check your voice in Settings.');
+        finish();
+    }
+}
+
+function speakWindowsDefault(text, voice, finish, generation) {
+    try {
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice = currentVoice;
+        utterance.voice = voice;
         utterance.pitch = pitch;
         utterance.rate = rate;
         utterance.onend = () => { if (generation === outputGeneration) finish(); };
@@ -3042,9 +3148,9 @@ function setStateIdle() {
 
     clearTimeout(finishSpeakingTimeout);
     cancelSpeechOutput();
-    requestSound.pause();
+    speakerOutput.stop(requestSound);
     requestSound.currentTime = 0;
-    drumrollSound.pause();
+    speakerOutput.stop(drumrollSound);
     drumrollSound.currentTime = 0;
 
     isBusy = false;
@@ -3172,7 +3278,7 @@ async function performWebSearch(query) {
         showWebLink();
 
         anim.goToState(AnimationState.SPEAKING_BEGIN);
-        requestSound.pause();
+        speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
         speak(`I found results for ${query}.`, () => {
             onActionFinished();
@@ -4144,7 +4250,7 @@ const priorityCommands = [
         regex: /^(drum ?roll)(,)?( please)?(!|\.|\?)?$/i,
         handler: () => {
             const playDrumroll = () => {
-                drumrollSound.play();
+                playCue(drumrollSound, { rewind: false });
                 drumrollSound.onended = onActionFinished;
             };
             displayAndSpeak("Here goes nothing!", playDrumroll, {}, false);
@@ -4783,6 +4889,7 @@ function formatUnitLabel(rawResult, unit) {
 
 let assistantRequestGeneration = 0;
 function processQuery(query) {
+    if (handleAlertQuery(query)) return;
     ++assistantRequestGeneration;
     webLinkContainer.style.display = 'none';
     webLinkContainer.style.opacity = '0';
@@ -4844,10 +4951,14 @@ function requestAIAnswer(query) {
 }
 
 function onSearch() {
-    if (isBusy) return;
-
     const query = searchBar.value.trim();
     if (!query) return;
+    if (handleAlertQuery(query)) {
+        clearSearchBar();
+        setStateIdle();
+        return;
+    }
+    if (isBusy) return;
 
     isBusy = true;
     lastQuery = query;
@@ -4858,8 +4969,7 @@ function onSearch() {
     clearSearchBar();
     resultsDisplay.innerHTML = '';
 
-    requestSound.currentTime = 0;
-    requestSound.play();
+    playCue(requestSound);
     processQuery(query);
 }
 
@@ -4887,7 +4997,7 @@ async function executeActionSequence(actions) {
                     break;
                 case 'play_sound':
                     await new Promise((resolve, reject) => {
-                        const audio = new Audio(action.value);
+                        const audio = new Audio(path.isAbsolute(action.value) ? window.cortana.fileUrl(action.value) : action.value);
                         const cleanup = () => {
                             audio.onended = null;
                             audio.onerror = null;
@@ -4900,7 +5010,9 @@ async function executeActionSequence(actions) {
                             cleanup();
                             reject(error);
                         };
-                        audio.play().catch(reject);
+                        speakerOutput.play(audio, { isCurrent: () => generation === assistantRequestGeneration })
+                            .then(played => { if (!played) { cleanup(); resolve(); } })
+                            .catch(error => { cleanup(); reject(error); });
                     });
                     break;
                 case 'run_command':
@@ -5106,34 +5218,166 @@ function removeAction(index) {
     renderActionSequenceUI(actions);
 }
 
-function playReminderSound(soundFile) {
-    let soundPath;
-    let fullFilePath;
-    
-    // Check if soundFile is an absolute path (contains a full path) or just a filename
-    if (path.isAbsolute(soundFile)) {
-        // If it's an absolute path, convert it to a file URL for the Audio constructor
-        fullFilePath = soundFile;
-        soundPath = window.cortana.fileUrl(soundFile);
-    } else {
-        // If it's just a filename, construct the path relative to appRoot (for backward compatibility)
-        fullFilePath = path.join(appRoot, soundFile);
-        soundPath = window.cortana.fileUrl(fullFilePath);
+let activeAlert = null;
+let alertAudio = null;
+let alertListening = false;
+let alertActionPending = false;
+let alertConfirmationTimeout = null;
+const alertPanelExits = new WeakMap();
+let alertPanelRevision = 0;
+
+function showAlertPanel(panel) {
+    alertPanelExits.delete(panel);
+    panel.classList.remove('alert-exiting');
+    panel.hidden = false;
+    panel.inert = false;
+}
+
+function hideAlertPanel(panel, immediate = false) {
+    const finish = () => {
+        alertPanelExits.delete(panel);
+        panel.hidden = true;
+        panel.classList.remove('alert-exiting');
+    };
+    panel.inert = true;
+    if (immediate || panel.hidden) { finish(); return; }
+    const pending = alertPanelExits.get(panel);
+    if (pending) return pending;
+    const current = getComputedStyle(panel);
+    panel.style.setProperty('--alert-exit-transform', current.transform);
+    panel.style.setProperty('--alert-exit-opacity', current.opacity);
+    panel.classList.add('alert-exiting');
+    const animation = panel.getAnimations().find(item => item.animationName === 'alertExit');
+    if (!animation) { finish(); return; }
+    const settle = () => {
+        if (alertPanelExits.get(panel) === exit) finish();
+    };
+    const exit = animation.finished.then(settle, settle);
+    alertPanelExits.set(panel, exit);
+    return exit;
+}
+
+function stopAlertSound() {
+    if (!alertAudio) return;
+    alertAudio.onended = null;
+    speakerOutput.stop(alertAudio);
+    alertAudio = null;
+}
+
+function playAlertSound(alert, sound = alert.sound) {
+    const audio = new Audio();
+    const soundPath = path.isAbsolute(sound) ? sound : path.join(appRoot, sound);
+    audio.preload = 'none';
+    audio.src = window.cortana.fileUrl(soundPath);
+    audio.loop = alert.loop;
+    alertAudio = audio;
+    const isCurrent = () => alertAudio === audio && activeAlert?.id === alert.id && !alertListening;
+    const finish = () => {
+        if (isCurrent()) ipcRenderer.send('alert-chime-finished', alert.id);
+    };
+    const retry = () => {
+        if (!isCurrent()) return;
+        audio.onerror = null;
+        if (sound !== 'notify.wav') {
+            stopAlertSound();
+            playAlertSound(alert, 'notify.wav');
+        } else finish();
+    };
+    audio.onended = finish;
+    audio.onerror = retry;
+    void speakerOutput.play(audio, { isCurrent }).catch(retry);
+}
+
+function setAlertListening(listening) {
+    if (alertListening === listening) return;
+    alertListening = listening;
+    if (listening) stopAlertSound();
+    else if (activeAlert && !activeAlert.played) playAlertSound(activeAlert);
+}
+
+function renderAlert({ alert, waiting }) {
+    const previous = activeAlert;
+    const changed = alert?.id !== previous?.id;
+    activeAlert = alert;
+    const panel = document.getElementById('cortana-alert');
+    const revision = ++alertPanelRevision;
+    if (changed) {
+        stopAlertSound();
+        document.getElementById('cortana-alert-error').hidden = true;
+        void hideAlertPanel(document.getElementById('cortana-alert-confirmation'), true);
     }
-    
-    const audio = new Audio(soundPath);
-    
-    audio.play().catch(error => {
-        console.error(`Failed to play reminder sound ${soundFile}:`, error);
-        // Fallback: try with the default notify.wav if a custom sound fails
-        if (soundFile !== "notify.wav") {
-            const fallbackPath = window.cortana.fileUrl(path.join(appRoot, 'notify.wav'));
-            const fallbackAudio = new Audio(fallbackPath);
-            fallbackAudio.play().catch(fallbackError => {
-                console.error('Failed to play fallback reminder sound:', fallbackError);
-            });
+    if (alert?.played) stopAlertSound();
+    if (!alert) { void hideAlertPanel(panel); return; }
+
+    const paint = () => {
+        if (revision !== alertPanelRevision) return;
+        showAlertPanel(panel);
+        const title = document.getElementById('cortana-alert-title');
+        const label = document.getElementById('cortana-alert-label');
+        const queue = document.getElementById('cortana-alert-queue');
+        if (panel.dataset.alertId !== alert.id) {
+            panel.dataset.alertId = alert.id;
+            title.textContent = alert.kind === 'timer' ? "Time's up" : 'Reminder';
+            label.textContent = alert.label;
+            label.hidden = !alert.label;
         }
-    });
+        const waitingText = waiting ? waiting + (waiting === 1 ? ' more alert' : ' more alerts') : '';
+        if (queue.textContent !== waitingText) queue.textContent = waitingText;
+        queue.hidden = !waiting;
+    };
+    const exit = previous && panel.dataset.alertId !== alert.id && hideAlertPanel(panel);
+    if (exit) void exit.then(paint);
+    else paint();
+    if (!alert.played && !alertAudio && !alertListening) playAlertSound(alert);
+}
+
+async function actOnAlert(command) {
+    if (!activeAlert || alertActionPending) return;
+    const id = activeAlert.id;
+    const error = document.getElementById('cortana-alert-error');
+    const buttons = [document.getElementById('alert-dismiss'), document.getElementById('alert-snooze')];
+    const focused = buttons.includes(document.activeElement);
+    alertActionPending = true;
+    for (const button of buttons) button.disabled = true;
+    error.hidden = true;
+    try {
+        const result = await ipcRenderer.invoke('act-on-alert', { id, ...command });
+        if (!result.success) {
+            if (activeAlert?.id === id) { error.textContent = result.error; error.hidden = false; }
+            return;
+        }
+        await alertPanelExits.get(document.getElementById('cortana-alert'));
+        if (command.action === 'snooze') {
+            const confirmation = document.getElementById('cortana-alert-confirmation');
+            document.getElementById('cortana-alert-confirmation-text').textContent =
+                'Snoozed for ' + command.minutes + (command.minutes === 1 ? ' minute.' : ' minutes.');
+            showAlertPanel(confirmation);
+            clearTimeout(alertConfirmationTimeout);
+            alertConfirmationTimeout = setTimeout(() => void hideAlertPanel(confirmation), 4000);
+        }
+    } catch (_) {
+        if (activeAlert?.id === id) {
+            error.textContent = 'Cortana could not update this alert. Try again.';
+            error.hidden = false;
+        }
+    } finally {
+        alertActionPending = false;
+        for (const button of buttons) button.disabled = false;
+        if (focused && document.activeElement === document.body) {
+            (activeAlert ? buttons[0] : searchBar).focus({ preventScroll: true });
+        }
+    }
+}
+
+function handleAlertQuery(query) {
+    const command = activeAlert && CortanaAlerts.parseAlertCommand(query);
+    if (!command) return false;
+    if (command.action === 'snooze') {
+        const value = command.minutes;
+        command.minutes = /^\d+$/.test(value) ? Number(value) : parseTemporalNumberWords(value);
+    }
+    void actOnAlert(command).finally(() => setAlertListening(false));
+    return true;
 }
 
 function validateAndApplyActionFormState() {
@@ -5170,6 +5414,7 @@ function validateAndApplyActionFormState() {
 
 function setupFirstRun() {
     firstRun = CortanaFirstRun.createTour({
+        animateContent: contentMotion,
         host: document.getElementById('first-run-panel'),
         createRenderer: canvas => new GifRenderer(canvas),
         load: (renderer, file, height) => renderer.load(path.join(appRoot, file), Math.round(height * Math.min(2, window.devicePixelRatio || 1))),
@@ -5235,23 +5480,24 @@ function collapseNavigation() {
     document.getElementById('navigation-toggle').setAttribute('aria-expanded', 'false');
 }
 // Period UWP page transitions keep shared controls and the background fixed.
-// Only the heading and body enter, in two short, ordered regions.
+// Move the heading and body in two short, ordered regions.
 const contentAnimations = new WeakMap();
 const paneAnimations = new WeakMap();
 function cancelContentMotion(element) {
     contentAnimations.get(element)?.cancel();
     contentAnimations.delete(element);
 }
-function contentMotion(element, { leaving = false, delay = 0, distance = 40 } = {}) {
+function contentMotion(element, { leaving = false, back = false, delay = 0 } = {}) {
     const previous = contentAnimations.get(element);
-    const current = previous?.playState === 'running' ? getComputedStyle(element) : null;
+    const current = leaving || previous?.playState === 'running' ? getComputedStyle(element) : null;
     const from = current ? { opacity: current.opacity, transform: current.transform } : null;
     cancelContentMotion(element);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
     const animation = element.animate(leaving
-        ? [from || { opacity: 1, transform: 'none' }, { opacity: 0, transform: from?.transform || 'none' }]
-        : [from || { opacity: 0, transform: `translateX(${distance}px)` }, { opacity: 1, transform: 'translateX(0)' }],
-        { duration: leaving ? 83 : 300, delay: from ? 0 : delay, easing: leaving ? 'linear' : 'cubic-bezier(.1,.9,.2,1)', fill: 'both' });
+        ? [from || { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }]
+        : [from || { opacity: 0, transform: back ? 'translateX(-40px)' : 'translateX(40px)' }, { opacity: 1, transform: 'translateX(0)' }],
+        { duration: leaving ? 160 : 300, delay: from ? 0 : delay,
+            easing: leaving ? 'cubic-bezier(.7,0,1,.5)' : 'cubic-bezier(.1,.9,.2,1)', fill: 'both' });
     contentAnimations.set(element, animation);
     animation.finished.then(() => {
         if (contentAnimations.get(element) === animation) {
@@ -5262,14 +5508,15 @@ function contentMotion(element, { leaving = false, delay = 0, distance = 40 } = 
     return animation;
 }
 function paneRegions(element) {
-    return [element.querySelector('.settings-header h1'), element.querySelector('.notebook-body, .settings-main-content')].filter(Boolean);
+    const body = element.querySelector('#custom-action-form-container.visible') || element.querySelector('.notebook-body, .settings-main-content');
+    return [element.querySelector('.settings-header h1'), body].filter(Boolean);
 }
 function cancelPaneMotion(element) {
     paneAnimations.delete(element);
     for (const region of paneRegions(element)) cancelContentMotion(region);
 }
-function enterPaneContent(element) {
-    paneRegions(element).forEach((region, index) => contentMotion(region, { delay: index * 33 }));
+function enterPaneContent(element, back = false) {
+    paneRegions(element).forEach((region, index) => contentMotion(region, { back, delay: index * 33 }));
 }
 function showPane(element, animate = true) {
     // Keep interrupted region positions; contentMotion continues from that frame.
@@ -5300,7 +5547,7 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     refreshVisualActivity();
     if (page === 'overview' && notebookAnim && !notebookAnim.state) notebookAnim.goToState(AnimationState.IDLE).catch(error => console.warn('Notebook orb could not be loaded:', error.message));
     document.querySelector('.notebook-content').scrollTop = 0;
-    if (animate && changed) enterPaneContent(document.getElementById('notebook-sidebar'));
+    if (animate && changed) enterPaneContent(document.getElementById('notebook-sidebar'), page === 'overview');
     if (focus) document.getElementById('notebook-back').focus({ preventScroll: true });
     if (page === 'reminders') renderNotebookReminders();
 }
@@ -5422,7 +5669,9 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('navigation-home').onclick = () => {
         if (firstRun?.saving) return;
-        firstRun?.suspend(); closeNotebook({ immediate: true, switching: true }); closeSettings(true, { switching: true });
+        firstRun?.suspend();
+        closeNotebook({ switching: true });
+        closeSettings(true, { switching: true, immediate: false });
         resetSearchInput();
         setNavigationPage('home');
         if (firstRunNeeded) void openFirstRun({ resume: true });
@@ -5499,14 +5748,19 @@ async function setupNotebookAndSystemControls() {
     // Chromium reports output/camera changes too. Only a changed input identity
     // should reset capture; debounce bursts from virtual audio endpoints.
     let inputIdentity = null, deviceChangeTimer;
-    const inputs = async () => CortanaAudioDevicePolicy.inputFingerprint(await navigator.mediaDevices.enumerateDevices());
+    const inputs = async (refreshOutputs = false) => {
+        const generation = refreshOutputs ? ++speakerRefresh : speakerRefresh;
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        if (refreshOutputs && generation === speakerRefresh) applySpeakerDevices(devices);
+        return CortanaAudioDevicePolicy.inputFingerprint(devices);
+    };
     if (navigator.mediaDevices) {
         const identityReady = inputs().then(identity => { inputIdentity = identity; }).catch(() => {});
         navigator.mediaDevices.addEventListener('devicechange', () => {
             clearTimeout(deviceChangeTimer);
             deviceChangeTimer = setTimeout(async () => {
                 await identityReady;
-                const next = await inputs().catch(() => null);
+                const next = await inputs(true).catch(() => null);
                 if (next === null || next === inputIdentity) return;
                 const hadIdentity = inputIdentity !== null;
                 inputIdentity = next;
