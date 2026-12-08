@@ -1,0 +1,45 @@
+# Builds the Linux AppImage on a Linux runner; it cannot be built on Windows.
+# Pushing a version tag (v*) attaches the AppImage and its checksum to that tag's release,
+# creating the release if it does not exist. A manual run only keeps them as a workflow artifact.
+name: Linux build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build the AppImage
+        run: npm run dist -- --publish never
+      - name: Write the checksum
+        working-directory: dist
+        run: sha256sum *.AppImage > SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cortana-electron-linux
+          path: |
+            dist/*.AppImage
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" dist/*.AppImage dist/SHA256SUMS-linux.txt --clobber

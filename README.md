@@ -95,7 +95,7 @@ npm run dist
 
 The installer is saved in `dist`. Development runs do not add Electron to Windows startup; **Start with Windows** is available in the installed app.
 
-On Linux the same command builds an AppImage in `dist` instead.
+On Linux the same command builds an AppImage in `dist` instead. The AppImage cannot be built on Windows, so the **Linux build** workflow builds it on GitHub: pushing a version tag such as `v8.2.1` attaches the AppImage and its SHA-256 checksum to that tag's release, and a manual run from the Actions tab keeps them as a downloadable artifact without releasing anything.
 
 ### Cortana on Linux
 

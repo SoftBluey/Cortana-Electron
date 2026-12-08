@@ -295,8 +295,12 @@ release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
-There are no tracked CI workflows in this checkout: local reports remain necessary,
-and adding automation should serve a demonstrated need.
+The only tracked CI workflow is `.github/workflows/linux-build.yml`. It runs the syntax
+check and unit tests and builds the AppImage, which Windows cannot build. A pushed `v*`
+tag attaches the AppImage and `SHA256SUMS-linux.txt` to that tag's release; pushing such
+a tag is therefore a publication and needs the same authorization. A manual run only
+stores a workflow artifact. It does not launch the app, so local reports remain
+necessary, and further automation should serve a demonstrated need.
 
 ## Writing, commits and durable context
 
