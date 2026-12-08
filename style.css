@@ -1,3 +1,11 @@
+/* Segoe MDL2 Assets ships only with Windows. Elsewhere its icons come from a small subset of
+   Microsoft's MIT-licensed Fluent System Icons mapped to the same code points; see
+   scripts/build-icon-font.py. */
+@font-face {
+    font-family: 'Segoe MDL2 Assets';
+    src: local('Segoe MDL2 Assets'), url('fonts/cortana-icons.woff') format('woff');
+}
+
 :root {
     --primary-color: #0078d7;
     --primary-text-color: white;

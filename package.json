@@ -51,6 +51,7 @@
       "index.html",
       "style.css",
       "lib/**",
+      "fonts/**",
       ".winapp/bindings/**",
       "!node_modules/@microsoft/dynwinrt-codegen/**",
       "!node_modules/@microsoft/winappcli/**"
