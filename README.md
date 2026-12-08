@@ -19,6 +19,8 @@ Enable **Start with Windows** in Settings to launch quietly in the tray. Turning
 
 See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each release.
 
+On Linux there is no download yet, but you can build and run Cortana yourself. See [Cortana on Linux](#cortana-on-linux).
+
 ### Features
 
 *   **Welcome tour:** Get to know Cortana on first launch. You can add an optional name and weather city, or skip the tour. Cortana remembers that choice across restarts and preference resets. Replay it from Settings > System > Take a tour.
@@ -46,6 +48,7 @@ See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) 
 
 *   [Electron](https://www.electronjs.org/)
 *   [@microsoft/dynwinrt](https://www.npmjs.com/package/@microsoft/dynwinrt) - Native WinRT speech recognition
+*   [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) - Icons on systems without Segoe MDL2 Assets
 *   [node-edge-tts](https://www.npmjs.com/package/node-edge-tts)
 *   HTML5
 *   CSS3
@@ -57,7 +60,7 @@ See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) 
 
 #### Prerequisites
 
-Use Windows and [Node.js](https://nodejs.org/) 22.12 or newer. The tested environment is Windows 11 x64; Windows 10 and ARM64 still need testing.
+Use Windows or Linux and [Node.js](https://nodejs.org/) 22.12 or newer. The tested environments are Windows 11 x64 and Arch Linux x64 with KDE Plasma; Windows 10, ARM64 and other Linux desktops still need testing.
 
 Edge TTS (the default voice engine) works out of the box with an internet connection. If you prefer offline speech, choose Windows (offline) under Settings > Spoken replies and make sure you have at least one speech language installed in Windows.
 
@@ -92,6 +95,26 @@ npm run dist
 
 The installer is saved in `dist`. Development runs do not add Electron to Windows startup; **Start with Windows** is available in the installed app.
 
+On Linux the same command builds an AppImage in `dist` instead.
+
+### Cortana on Linux
+
+Typed commands, the Notebook, reminders, timers, web search, weather, optional AI replies and Edge spoken replies work the same as on Windows. The desktop features use their Linux counterparts:
+
+*   **Opening apps:** Cortana finds the applications in your desktop's menu. "Open settings", "open calculator", "open notepad", "open task manager", "open command prompt" and "open file explorer" open the matching tool on KDE Plasma, GNOME, Xfce, Cinnamon, MATE or LXQt.
+*   **Volume and media:** Volume and mute need `pactl` (PulseAudio or PipeWire). "Pause music", "next track" and friends reach any player that supports MPRIS, which covers most music players and browsers.
+*   **Lock, shut down, restart and sign out** use `loginctl` and `systemctl`.
+*   **Start at sign-in** is available in the AppImage. Move the AppImage to its permanent place first, because the startup entry points at that file.
+*   **Offline voice:** Install Speech Dispatcher and a voice such as eSpeak NG to use the offline option under Spoken replies. This has not been tested yet.
+
+What does not work yet:
+
+*   **Voice recognition and "Hey Cortana"** rely on Windows speech recognition. The microphone button explains this and typing keeps working.
+*   **Sending an offline voice to a chosen speaker** and **Everything file search** are Windows-only. File search still looks through Documents, Desktop and Downloads.
+*   A few error messages still mention Windows.
+
+On a Wayland session Cortana restarts itself under XWayland, because Wayland does not let an app place its own window in the corner or reliably take a global shortcut. To pick the display backend yourself, start it with `--ozone-platform=wayland` or `--ozone-platform=x11`.
+
 ### Development checks
 
 ```sh
@@ -101,6 +124,8 @@ npm run smoke -- --workflows
 npx --no-install electron scripts/offline-smoke.cjs --label=offline
 npm run checkup -- --live
 ```
+
+On a Wayland session, add `--ozone-platform=x11` to the smoke and checkup commands (for example `npm run smoke -- --workflows --ozone-platform=x11`). Without it the app restarts itself under XWayland and the command loses track of the result.
 
 The smoke test checks interface workflows with a temporary profile and saves its results under `.verification`. It does not change your normal settings or Windows startup registration. Microphone actions are simulated.
 

@@ -9,7 +9,8 @@ code, tests or relevant documentation rather than adding ceremony here.
 ## Project identity
 
 Cortana Electron is a Windows desktop recreation of the classic Cortana assistant,
-built with Electron, vanilla JavaScript, HTML and CSS. It combines typed and voice
+built with Electron, vanilla JavaScript, HTML and CSS. It also runs on Linux, with
+the Windows integrations mapped to Linux counterparts and no voice recognition. It combines typed and voice
 commands, local Notebook data, reminders and timers, Windows integrations, web
 search and optional replies from an OpenAI-compatible provider. Local AI servers
 are supported; an online AI account is not required for built-in commands.
@@ -40,6 +41,8 @@ redistribution rights for Microsoft's artwork or voices.
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
+| `lib/linux.js` | Linux counterparts used by `main.js` when `process.platform` is `linux`: desktop-entry application scan and launch, tool and power command mapping, `pactl` volume, MPRIS media over `dbus-send`, and the XDG autostart entry behind `lib/startup.js`. |
+| `fonts/` | Icon fallback for systems without Segoe MDL2 Assets, rebuilt with `scripts/build-icon-font.py`. Add a glyph there when the UI uses a new icon code point. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory, and default playback-device volume/mute control, respectively. Speech recognition itself runs through WinRT in JavaScript. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
@@ -61,9 +64,18 @@ For significant or destructive changes, establish a suitable backup or recovery
 path first. Fix causes, and include nearby improvements when they directly support
 the task; avoid speculative rewrites and unrelated cleanup.
 
-Use Windows and Node.js **22.12 or newer**, as specified by `package.json` and the
-README. Windows 11 x64 is the documented tested environment; Windows 10 and ARM64
-need their own acceptance evidence. Use the lockfile for reproducible installs.
+Use Windows or Linux and Node.js **22.12 or newer**, as specified by `package.json`
+and the README. Windows 11 x64 and Arch Linux x64 with KDE Plasma are the documented
+tested environments; Windows 10, ARM64 and other Linux desktops need their own
+acceptance evidence. Use the lockfile for reproducible installs.
+
+On Linux the WinRT binding tools are skipped at install and `prestart`. On a Wayland
+session `main.js` relaunches itself with `--ozone-platform=x11`, which detaches from
+the command that started it: pass `--ozone-platform=x11` to smoke, checkup and other
+Electron helpers so they keep their output and exit code. Helpers that simulate
+desktop actions must also intercept the Linux tools (`pactl`, `dbus-send`, launched
+desktop entries); a Windows-only interception changes the real desktop on Linux.
+Asset file names are case-sensitive there.
 
 Run commands from the repository root:
 
@@ -82,7 +94,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Ensure bindings and build the default NSIS Windows installer into `dist/`. Does not publish a release. |
+| `npm run dist` | Ensure bindings and build the default NSIS Windows installer into `dist/`, or an AppImage on Linux. Does not publish a release. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
