@@ -126,3 +126,31 @@ test('media requests without a player explain that nothing is open', async () =>
   assert.equal((await unavailable.control('play')).success, false);
 });
 
+test('startup uses an autostart entry and respects one disabled in desktop settings', async () => {
+  const file = path.join(temporary(), 'autostart', 'cortana-electron.desktop');
+  const create = () => createStartup({ isPackaged: true, ...linux.loginItems('cortana', file) },
+    { platform: 'linux', name: 'cortana', executable: '/opt/Cortana Electron/cortana-electron' });
+  assert.equal(create().status().state, 'unregistered');
+  assert.equal((await create().change(true, async () => ({ success: true }))).state, 'enabled');
+  const written = fs.readFileSync(file, 'utf8');
+  assert.match(written, /^Exec="\/opt\/Cortana Electron\/cortana-electron" --hidden$/m);
+  assert.deepEqual(linux.parseDesktopEntry(written), { name: 'Cortana Electron', exec: '"/opt/Cortana Electron/cortana-electron" --hidden' });
+
+  fs.appendFileSync(file, 'Hidden=true\n');
+  assert.equal(create().reconcile(true).state, 'disabled');
+  assert.equal(fs.readFileSync(file, 'utf8').includes('Hidden=true'), true);
+
+  // A failed preference save puts the disabled entry back rather than leaving it enabled.
+  const failed = await create().change(true, async () => ({ success: false }));
+  assert.equal(failed.state, 'disabled');
+  assert.equal((await create().change(true, async () => ({ success: true }))).enabled, true);
+  assert.equal(create().set(false).state, 'unregistered');
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('development runs never write an autostart entry', async () => {
+  const file = path.join(temporary(), 'autostart', 'cortana-electron.desktop');
+  const startup = createStartup({ isPackaged: false, ...linux.loginItems('cortana', file) }, { platform: 'linux', name: 'cortana' });
+  assert.equal((await startup.change(true, () => assert.fail('Unexpected save'))).supported, false);
+  assert.equal(fs.existsSync(file), false);
+});

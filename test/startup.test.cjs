@@ -98,7 +98,7 @@ test('rapid startup changes save in order and do not race Windows state', async 
 
 test('store, non-Windows and diagnostic environments never call login-item APIs', async () => {
   const app = { isPackaged: true, getLoginItemSettings() { assert.fail('Unexpected read'); }, setLoginItemSettings() { assert.fail('Unexpected mutation'); } };
-  for (const options of [{ platform: 'linux' }, { platform: 'win32', store: true }, { platform: 'win32', diagnostic: true }]) {
+  for (const options of [{ platform: 'darwin' }, { platform: 'win32', store: true }, { platform: 'win32', diagnostic: true }]) {
     const startup = createStartup(app, options);
     assert.equal(startup.status().state, 'unsupported');
     assert.equal((await startup.change(true, () => assert.fail('Unexpected save'))).supported, false);

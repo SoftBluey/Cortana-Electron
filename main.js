@@ -77,7 +77,10 @@ let notebookWritable = true;
 let remindersWritable = true;
 // Explicit diagnostic mode creates its own profile and skips Windows startup registration.
 const diagnosticSmoke = process.argv.includes('--diagnostic-smoke');
-const startup = createStartup(app, { name: APP_ID, diagnostic: diagnosticSmoke });
+// Linux has no Electron login-item support, so an XDG autostart entry stands in. An AppImage's
+// own executable path is temporary; the image file is the stable launch target.
+const startup = createStartup(isLinux ? { isPackaged: app.isPackaged, ...linux.loginItems(APP_ID) } : app,
+  { name: APP_ID, diagnostic: diagnosticSmoke, executable: process.env.APPIMAGE || process.execPath });
 if (diagnosticSmoke) app.setPath('userData', fssync.mkdtempSync(path.join(os.tmpdir(), 'cortana-smoke-')));
 
 function logSpeech(stage, details = {}) {
