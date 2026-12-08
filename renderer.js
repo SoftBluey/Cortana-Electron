@@ -2651,6 +2651,12 @@ async function onResetAllSettings() {
 
 async function refreshEvaVoiceStatus() {
     if (!evaVoiceContainer || !evaVoiceStatus) return;
+    if (isLinux) { // The download is a Windows installer for Windows' own speech engine.
+        evaVoiceContainer.style.display = 'flex';
+        evaVoiceStatus.textContent = 'Eva, the original Cortana voice, runs on the Windows speech engine and cannot be installed on Linux. Pick a voice under Edge voice instead.';
+        installEvaVoiceBtn.hidden = true;
+        return;
+    }
     let status;
     try {
         status = await ipcRenderer.invoke('eva-voice-status');
