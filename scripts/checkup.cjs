@@ -41,6 +41,13 @@ cp.execFile=(executable,args,...rest)=>{
   }
   return realExecFile(executable,args,...rest);
 };
+// Linux recognition runs in a worker that records the microphone. Stand in for it with one
+// that reports an unavailable microphone, so the checkup never opens the real device.
+cp.fork=(script,...rest)=>{
+  if(!String(script).endsWith('linux-speech-worker.js'))throw Error('Unexpected child process in checkup: '+script);
+  const worker=new (require('node:events').EventEmitter)();
+  return Object.assign(worker,{connected:true,send:message=>{if(message.type==='start')queueMicrotask(()=>worker.emit('message',{type:'completed',id:message.id,status:10}));}});
+};
 require('../main.js');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const checks = [];
@@ -92,12 +99,13 @@ app.whenReady().then(async () => {
         cortana.speechStart();
       });
       const { environment, events } = await cortana.speechDiagnostics();
-      // Linux has no recognition to consent to; it must still refuse before listening and leave typing usable.
-      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /not available on Linux/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
+      // Linux recognition is local, so there is no consent gate; an unavailable microphone must
+      // fail the same way, before listening, and leave typing usable.
+      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /microphone could not be opened/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
       processQuery('12 * 3');
       await new Promise(resolve => setTimeout(resolve, 50));
       return { passed: !!failure && !events.some(event => event.stage === 'manual-listening') &&
-        error.includes(isLinux ? 'not available on Linux' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
+        error.includes(isLinux ? 'microphone could not be opened' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
         environment.windowsBuild.startsWith(environment.os), windowsBuild: environment.windowsBuild };
     `);
     await run('Malformed calculator decimals do not produce a numeric answer', `
