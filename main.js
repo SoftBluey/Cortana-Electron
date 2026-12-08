@@ -1363,7 +1363,8 @@ function registerIpcHandlers() {
 
         const req = transport.request(
           {
-            hostname: urlObj.hostname,
+            // URL keeps the brackets on IPv6 literals; Linux name lookup rejects them.
+            hostname: urlObj.hostname.replace(/^\[|\]$/g, ''),
             port: urlObj.port || (urlObj.protocol === "https:" ? 443 : 80),
             path: urlObj.pathname + urlObj.search,
             method: "POST",
