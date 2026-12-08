@@ -1,5 +1,6 @@
 /* Speaks text with a Windows OneCore voice to a WAV file, under Wine:
-       eva-say <voice token id> <out.wav> <text>
+       eva-say <voice token id> <out.wav> <text> [rate] [pitch]
+   Rate and pitch use the Windows speech scale of -10 to 10, 0 being the voice's own.
    Built by lib/linux-eva.js with winegcc. It drives the voice's ISpTTSEngine itself and collects
    the audio, so it needs only the engine, the OneCore speech runtime and the voice's registry token. */
 #define COBJMACROS
@@ -129,6 +130,14 @@ static HRESULT open_token(const WCHAR *token_id, ISpObjectToken **token)
     return hr;
 }
 
+static LONG adjustment(const WCHAR *text)
+{
+    LONG sign = 1, value = 0;
+    if (*text == '-') { sign = -1; text++; }
+    while (*text >= '0' && *text <= '9' && value < 100) value = value * 10 + (*text++ - '0');
+    return value > 10 ? sign * 10 : sign * value;
+}
+
 /* Unloading the runtime waits five seconds on its worker threads, so leave without unloading. */
 static void leave(int code) { fflush(stderr); TerminateProcess(GetCurrentProcess(), code); }
 #define CHECK(what) do { if (FAILED(hr)) { fprintf(stderr, "%s failed: 0x%08lx\n", what, (unsigned long)hr); leave(1); } } while (0)
@@ -140,7 +149,7 @@ int wmain(int argc, WCHAR **argv)
     BYTE header[44]; DWORD riff, fmt_len = 16, done;
     HRESULT hr;
 
-    if (argc < 4) { fprintf(stderr, "usage: eva-say <voice token id> <out.wav> <text>\n"); return 2; }
+    if (argc < 4) { fprintf(stderr, "usage: eva-say <voice token id> <out.wav> <text> [rate] [pitch]\n"); return 2; }
     report_page_file();
     hr = CoInitializeEx(NULL, COINIT_MULTITHREADED); CHECK("starting COM");
     hr = open_token(argv[1], &token); CHECK("opening the voice token");
@@ -157,6 +166,8 @@ int wmain(int argc, WCHAR **argv)
     SetFilePointer(out, sizeof(header), NULL, FILE_BEGIN);
     frag.State.eAction = SPVA_Speak; frag.State.LangID = 0x409; frag.State.Volume = 100;
     frag.pTextStart = argv[3]; frag.ulTextLen = lstrlenW(argv[3]);
+    if (argc > 4) frag.State.RateAdj = adjustment(argv[4]);
+    if (argc > 5) frag.State.PitchAdj.MiddleAdj = adjustment(argv[5]);
     hr = ISpTTSEngine_Speak(engine, 0, &format, wfx, &frag, &site); CHECK("speaking");
 
     riff = 36 + written;   /* canonical 44-byte PCM header */

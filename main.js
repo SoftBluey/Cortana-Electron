@@ -2295,12 +2295,13 @@ ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   if (isLinux) {
     // The only Windows voice on Linux is Eva, spoken by Windows' own engine under Wine.
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
-        typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_TEXT_LENGTH) return { success: false };
+        typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_TEXT_LENGTH ||
+        ![pitch, rate].every(value => Number.isFinite(value) && value >= 0.1 && value <= 2)) return { success: false };
     windowsSynthesis?.abort();
     const controller = windowsSynthesis = new AbortController();
     const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
     try {
-      await eva().synthesize(text, filename, controller.signal);
+      await eva().synthesize(text, filename, { rate, pitch, signal: controller.signal });
       generatedTtsFiles.add(filename);
       return { success: true, filePath: filename };
     } catch (_) {

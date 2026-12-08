@@ -3053,9 +3053,8 @@ async function speakEdge(text, finish, generation) {
 }
 
 // Eva on Linux: the main process has Windows' own engine speak the reply to a file.
-// shortcut: the pitch and rate sliders do not affect Eva; pass them to the engine if that is missed.
 async function speakEva(text, finish, generation) {
-    const result = await ipcRenderer.invoke('synthesize-windows-tts', { text }).catch(() => ({ success: false }));
+    const result = await ipcRenderer.invoke('synthesize-windows-tts', { text, pitch, rate }).catch(() => ({ success: false }));
     if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
     const fallback = () => {
         showSpeechOutputError('The Eva voice is unavailable. Using another voice for this reply.');

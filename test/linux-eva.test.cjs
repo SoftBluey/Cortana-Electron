@@ -79,9 +79,9 @@ test('setup copies Eva into a private prefix, builds the helper and proves it sp
   assert.equal(fs.readFileSync(path.join(dataDir, 'eva-say.c'), 'utf8'), 'int main;');
 
   const out = path.join(dataDir, 'reply.wav');
-  await eva.synthesize('  It costs $5\n"now" ', out);
+  await eva.synthesize('  It costs $5\n"now" ', out, { rate: 2, pitch: 0.5 });
   assert.deepEqual(commands.at(-1).args.slice(1), ['HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech_OneCore\\Voices\\Tokens\\MSTTS_V110_enUS_EvaM',
-    'Z:' + out.replaceAll('/', '\\'), 'It costs $5 "now"']);
+    'Z:' + out.replaceAll('/', '\\'), 'It costs $5 "now"', '3', '-5']);
   eva.shutdown();
   assert.deepEqual([commands.at(-1).file, commands.at(-1).args, commands.at(-1).options.env.WINEPREFIX], ['wineserver', ['-k'], prefix]);
 });
