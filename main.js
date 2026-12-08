@@ -267,6 +267,7 @@ function readRegistryDword(key, value) {
 
 // Re-check consent for every manual dictation attempt because it can change at runtime.
 async function checkOnlineSpeechEnabled() {
+  if (isLinux) return true; // Linux recognition runs on this computer; there is no online consent to read.
   return await readRegistryDword('HKCU\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy', 'HasAccepted') === 1;
 }
 
@@ -948,7 +949,8 @@ if (gotTheLock) {
   const bindingsPath = app.isPackaged ? path.join(__dirname, '.winapp', 'bindings') : '#winapp/bindings';
   speech = new SpeechController({
     loadBindings: () => {
-      if (process.platform !== 'win32') throw Object.assign(new Error('Voice recognition is not available on Linux yet.'), { advice: 'Typed commands work as usual.' });
+      if (isLinux) return require('./lib/linux-speech').createBindings({ modelDir: path.join(app.isPackaged ? process.resourcesPath : __dirname, 'speech-model') });
+      if (process.platform !== 'win32') throw Object.assign(new Error('Voice recognition is not available on this system yet.'), { advice: 'Typed commands work as usual.' });
       const runtime = require('@microsoft/dynwinrt');
       // Electron initializes its Windows main thread as STA. Accept an existing MTA too.
       try { runtime.roInitialize(0); }
