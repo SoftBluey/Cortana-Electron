@@ -3,6 +3,7 @@
   "version": "8.2.1",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
+  "desktopName": "cortana-electron.desktop",
   "author": "BlueySoft",
   "license": "GPL-3.0",
   "engines": {
@@ -76,6 +77,12 @@
     ],
     "win": {
       "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "syncDesktopName": true
     },
     "nsis": {
       "include": "build/installer.nsh",
