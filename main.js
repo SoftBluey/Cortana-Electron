@@ -27,6 +27,9 @@ if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland' &
   app.exit(0);
 }
 
+// Chromium only lists offline voices on Linux when Speech Dispatcher is switched on.
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
+
 // Keep Chromium's classic (non-Fluent) scrollbar renderer. Must run before
 // app.whenReady()/any window is created.
 app.commandLine.appendSwitch("disable-features", "FluentScrollbar,FluentOverlayScrollbar");
