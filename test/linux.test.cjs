@@ -56,3 +56,73 @@ test('lock and power requests are translated, other commands pass through', () =
   for (const command of ['echo hi', 'toString']) assert.equal(linux.systemCommand(command), command);
 });
 
+function pactl(state) {
+  const calls = [];
+  return { calls, run: async (file, args) => {
+    assert.equal(file, 'pactl');
+    calls.push(args.join(' '));
+    if (args[0] === 'set-sink-volume') state.volume = Number.parseInt(args[2], 10);
+    if (args[0] === 'set-sink-mute') state.muted = args[2] === '1';
+    if (args[0] === 'get-sink-volume') return `Volume: front-left: 26214 /  ${state.volume}% / -23.88 dB,   front-right: 26214 /  ${state.volume}% / -23.88 dB\n`;
+    return `Mute: ${state.muted ? 'yes' : 'no'}\n`;
+  } };
+}
+
+test('volume reads, sets, steps within 0 to 100 percent and mutes the default output', async () => {
+  const state = { volume: 40, muted: false };
+  const { run, calls } = pactl(state);
+  assert.deepEqual(await linux.volume('state', undefined, run), { success: true, volume: 40, muted: false });
+  assert.equal(calls.some(call => call.startsWith('set-')), false);
+  assert.equal((await linux.volume('setvolume', 30, run)).volume, 30);
+  state.volume = 98;
+  assert.equal((await linux.volume('volup', undefined, run)).volume, 100);
+  state.volume = 3;
+  assert.equal((await linux.volume('voldown', undefined, run)).volume, 0);
+  assert.equal((await linux.volume('mute', undefined, run)).muted, true);
+  assert.equal((await linux.volume('unmute', undefined, run)).muted, false);
+});
+
+test('missing or unreadable pactl reports a failure instead of a volume', async () => {
+  assert.equal((await linux.volume('state', undefined, async () => { throw Object.assign(new Error('spawn pactl ENOENT'), { code: 'ENOENT' }); })).success, false);
+  assert.equal((await linux.volume('volup', undefined, async () => 'No such entity')).success, false);
+});
+
+test('speech diagnostics list the default output and input', async () => {
+  const run = async (_file, args) => args[0] === 'get-default-sink' ? 'speakers\n' : 'microphone\n';
+  assert.deepEqual(await linux.audioDefaults(run), [{ flow: 'Render', role: 'Console', id: 'speakers', name: 'speakers' },
+    { flow: 'Capture', role: 'Console', id: 'microphone', name: 'microphone' }]);
+  assert.match((await linux.audioDefaults(async () => { throw new Error('ENOENT'); })).error, /could not be read/);
+});
+
+function sessionBus(players) {
+  const calls = [];
+  return { calls, run: async (file, args) => {
+    assert.equal(file, 'dbus-send');
+    const destination = args.find(arg => arg.startsWith('--dest=')).slice(7);
+    if (destination === 'org.freedesktop.DBus') return ['org.freedesktop.Notifications', ...Object.keys(players)].map(name => `      string "${name}"`).join('\n');
+    if (args.includes('string:PlaybackStatus')) {
+      if (!players[destination]) throw new Error('No reply');
+      return `   variant       string "${players[destination]}"\n`;
+    }
+    calls.push(destination + ' ' + args.at(-1).split('.').pop());
+    return '';
+  } };
+}
+
+test('media requests reach the playing MPRIS player through the shared media controller', async () => {
+  const { run, calls } = sessionBus({ 'org.mpris.MediaPlayer2.quiet': 'Paused', 'org.mpris.MediaPlayer2.broken': '', 'org.mpris.MediaPlayer2.music.instance7': 'Playing' });
+  const media = createMedia({ getManager: () => linux.mediaManager(run), volume: (action, level) => linux.volume(action, level, pactl({ volume: 40, muted: false }).run) });
+  assert.deepEqual(await media.control('play'), { success: true, already: true });
+  assert.deepEqual(await media.control('pause'), { success: true });
+  assert.deepEqual(await media.control('next'), { success: true });
+  assert.deepEqual(calls, ['org.mpris.MediaPlayer2.music.instance7 Pause', 'org.mpris.MediaPlayer2.music.instance7 Next']);
+  assert.deepEqual(await media.state(), { success: true, volume: 40, muted: false, player: 'music', playbackStatus: 4 });
+});
+
+test('media requests without a player explain that nothing is open', async () => {
+  const media = createMedia({ getManager: () => linux.mediaManager(sessionBus({}).run), volume: async () => ({ success: true }) });
+  assert.match((await media.control('pause')).error, /No controllable media/);
+  const unavailable = createMedia({ getManager: () => linux.mediaManager(async () => { throw new Error('spawn dbus-send ENOENT'); }), volume: async () => ({ success: true }) });
+  assert.equal((await unavailable.control('play')).success, false);
+});
+

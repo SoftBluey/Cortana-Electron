@@ -1500,7 +1500,7 @@ function registerIpcHandlers() {
     } catch (error) { return { success: false, error: 'Could not save your Notebook on this computer. Your changes are still here; check the data folder and try again.' }; }
   });
   ipcMain.handle('speech-diagnostics', async () => ({ environment: await speechEnvironment(),
-    audioDefaults: await new Promise(resolve => {
+    audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
       execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
       { windowsHide: true, timeout: 5000, maxBuffer: 32768 }, (error, stdout) => {
@@ -2364,14 +2364,15 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
   });
 
   const media=createMedia({
-    dispose:value=>{if(value)try{require(app.isPackaged?path.join(__dirname,'.winapp','bindings','lifetime'):'#winapp/bindings/lifetime').releaseProjected(value);}catch(error){console.error('Media resource release failed:',error.message);}},
+    dispose:value=>{if(value&&!isLinux)try{require(app.isPackaged?path.join(__dirname,'.winapp','bindings','lifetime'):'#winapp/bindings/lifetime').releaseProjected(value);}catch(error){console.error('Media resource release failed:',error.message);}},
     getManager:async()=>{
+      if(isLinux)return linux.mediaManager();
       const runtime=require('@microsoft/dynwinrt');
       try{runtime.roInitialize(0);}catch(error){if(!/80010106|changed.*mode/i.test(error.message))throw error;runtime.roInitialize(1);}
       const {GlobalSystemMediaTransportControlsSessionManager}=require(app.isPackaged?path.join(__dirname,'.winapp','bindings'):'#winapp/bindings');
       return GlobalSystemMediaTransportControlsSessionManager.requestAsync(AbortSignal.timeout(5000));
     },
-    volume:(action,level)=>new Promise(resolve=>{
+    volume:(action,level)=>isLinux?linux.volume(action,level):new Promise(resolve=>{
       const script=app.isPackaged?path.join(process.resourcesPath,'media.ps1'):path.join(__dirname,'media.ps1');
       const args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,'-Action',action];
       if(action==='setvolume')args.push('-Level',String(level));
