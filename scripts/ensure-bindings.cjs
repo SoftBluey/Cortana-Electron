@@ -2,6 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+// WinRT speech and media bindings only exist on Windows; other platforms run without them.
+if (process.platform !== 'win32') process.exit(0);
 const root = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
 const inputs = JSON.stringify({ runtime: pkg.dependencies['@microsoft/dynwinrt'],

@@ -31,9 +31,11 @@
     "node-edge-tts": "1.2.12",
     "ws": "8.23.1"
   },
-  "devDependencies": {
+  "optionalDependencies": {
     "@microsoft/dynwinrt-codegen": "0.1.0-preview.24",
-    "@microsoft/winappcli": "0.8.0",
+    "@microsoft/winappcli": "0.8.0"
+  },
+  "devDependencies": {
     "electron": "45.6.0",
     "electron-builder": "^26.18.0"
   },
@@ -49,7 +51,9 @@
       "index.html",
       "style.css",
       "lib/**",
-      ".winapp/bindings/**"
+      ".winapp/bindings/**",
+      "!node_modules/@microsoft/dynwinrt-codegen/**",
+      "!node_modules/@microsoft/winappcli/**"
     ],
     "extraResources": [
       {
