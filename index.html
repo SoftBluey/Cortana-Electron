@@ -307,19 +307,18 @@
                               background:rgba(232,168,56,0.12); border:1px solid rgba(232,168,56,0.4);
                               border-radius:0; margin-bottom:12px;">
                     <span style="font-size:15px; line-height:1.2;">⚠️</span>
-                    <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;"
-                         data-linux="Voice recognition is not available on Linux yet. You can type any command instead.">
+                    <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;">
                       <strong>Online Speech Recognition is off.</strong><br>
                       Online dictation needs this Windows setting. Open <strong>Windows Settings &gt; Privacy &gt; Speech</strong>
                       (Privacy &amp; security on Windows 11), or choose Built-in commands below for limited offline recognition.
                     </div>
                   </div>
 
-                  <p class="setting-hint" data-linux="Spoken replies work on Linux. Listening for your voice needs Windows speech recognition, so the options below have no effect here.">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
+                  <p class="setting-hint" data-linux="Cortana uses the default microphone in your system sound settings and recognises English speech on this computer; nothing you say is sent online. Built-in commands matches what you say to the nearest built-in phrase when it is close; you can always type a command.">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
-                      <option value="dictation">Online dictation</option>
+                      <option value="dictation" data-linux="Dictation (offline)">Online dictation</option>
                       <option value="commands">Built-in commands (offline)</option>
                     </select>
                   </div>
