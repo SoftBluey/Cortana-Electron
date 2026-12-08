@@ -86,6 +86,7 @@
       "target": "AppImage",
       "icon": "assets/icon.png",
       "category": "Utility",
+      "artifactName": "Cortana-Electron-${version}.${ext}",
       "syncDesktopName": true,
       "extraResources": [
         {
