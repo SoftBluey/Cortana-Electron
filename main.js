@@ -13,6 +13,20 @@ const {
   globalShortcut,
 } = require("electron");
 
+// AppImages must restart through the image itself; its mounted executable disappears on exit.
+function relaunch(extraArgs = []) {
+  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), ...extraArgs] });
+}
+
+// Wayland cannot place the docked window or reliably grab the assistant shortcut, and
+// Chromium picks its display backend before this script runs, so restart under XWayland.
+// Pass --ozone-platform yourself to choose a backend and skip the restart.
+if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland' && process.env.DISPLAY &&
+    !app.commandLine.hasSwitch('ozone-platform')) {
+  relaunch(['--ozone-platform=x11']);
+  app.exit(0);
+}
+
 // Keep Chromium's classic (non-Fluent) scrollbar renderer. Must run before
 // app.whenReady()/any window is created.
 app.commandLine.appendSwitch("disable-features", "FluentScrollbar,FluentOverlayScrollbar");
@@ -1509,7 +1523,7 @@ function registerIpcHandlers() {
     }
     if (Object.hasOwn(patch, 'heyCortana')) await speech.setWake(patch.heyCortana).catch(error => logSpeech('wake-toggle-failed', errorDetails(error)));
     if (Object.hasOwn(patch, 'isMovable')) {
-      app.relaunch();
+      relaunch();
       app.quit();
     }
     return result;
@@ -1616,7 +1630,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     previousReminders.forEach(clearReminderTimeout);
     await speech.setWake(false).catch(error => logSpeech('reset-wake-stop-failed', errorDetails(error)));
     registerAssistantHotkey('');
-    app.relaunch();
+    relaunch();
     app.quit();
     return { success: true };
   }));
