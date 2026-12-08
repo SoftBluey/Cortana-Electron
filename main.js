@@ -867,7 +867,7 @@ if (gotTheLock) {
   assetsPath = app.isPackaged
     ? path.join(process.resourcesPath, "assets")
     : path.join(__dirname, "assets");
-  iconPath = path.join(assetsPath, "icon.ico");
+  iconPath = path.join(assetsPath, process.platform === 'win32' ? "icon.ico" : "icon.png"); // Linux trays cannot load .ico
 
   await loadSettings();
   const timerFile=path.join(app.getPath('userData'),'timers.json');
