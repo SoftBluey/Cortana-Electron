@@ -10,7 +10,7 @@ code, tests or relevant documentation rather than adding ceremony here.
 
 Cortana Electron is a Windows desktop recreation of the classic Cortana assistant,
 built with Electron, vanilla JavaScript, HTML and CSS. It also runs on Linux, with
-the Windows integrations mapped to Linux counterparts and no voice recognition. It combines typed and voice
+the Windows integrations mapped to Linux counterparts and offline voice recognition. It combines typed and voice
 commands, local Notebook data, reminders and timers, Windows integrations, web
 search and optional replies from an OpenAI-compatible provider. Local AI servers
 are supported; an online AI account is not required for built-in commands.
@@ -41,6 +41,7 @@ redistribution rights for Microsoft's artwork or voices.
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
+| `lib/linux-speech.js`, `lib/linux-speech-worker.js` | Linux recognition behind `lib/speech-controller.js`: WinRT-shaped bindings that drive a worker process, which holds the sherpa-onnx model from `speech-model/` and records the default microphone through `parec`. |
 | `lib/linux.js` | Linux counterparts used by `main.js` when `process.platform` is `linux`: desktop-entry application scan and launch, tool and power command mapping, `pactl` volume, MPRIS media over `dbus-send`, and the XDG autostart entry behind `lib/startup.js`. |
 | `fonts/` | Icon fallback for systems without Segoe MDL2 Assets, rebuilt with `scripts/build-icon-font.py`. Add a glyph there when the UI uses a new icon code point. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory, and default playback-device volume/mute control, respectively. Speech recognition itself runs through WinRT in JavaScript. |
@@ -69,12 +70,16 @@ and the README. Windows 11 x64 and Arch Linux x64 with KDE Plasma are the docume
 tested environments; Windows 10, ARM64 and other Linux desktops need their own
 acceptance evidence. Use the lockfile for reproducible installs.
 
-On Linux the WinRT binding tools are skipped at install and `prestart`. On a Wayland
+On Linux the WinRT binding tools are skipped at install and `prestart`, and
+`scripts/ensure-speech-model.cjs` downloads the checksum-pinned speech model into the
+ignored `speech-model/` folder instead. On a Wayland
 session `main.js` relaunches itself with `--ozone-platform=x11`, which detaches from
 the command that started it: pass `--ozone-platform=x11` to smoke, checkup and other
 Electron helpers so they keep their output and exit code. Helpers that simulate
 desktop actions must also intercept the Linux tools (`pactl`, `dbus-send`, launched
 desktop entries); a Windows-only interception changes the real desktop on Linux.
+Helpers that start listening must replace the speech worker (`child_process.fork`),
+as `scripts/checkup.cjs` does, or they record from the real microphone.
 Asset file names are case-sensitive there.
 
 Run commands from the repository root:

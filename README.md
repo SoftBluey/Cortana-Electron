@@ -105,11 +105,12 @@ Typed commands, the Notebook, reminders, timers, web search, weather, optional A
 *   **Volume and media:** Volume and mute need `pactl` (PulseAudio or PipeWire). "Pause music", "next track" and friends reach any player that supports MPRIS, which covers most music players and browsers.
 *   **Lock, shut down, restart and sign out** use `loginctl` and `systemctl`.
 *   **Start at sign-in** is available in the AppImage. Move the AppImage to its permanent place first, because the startup entry points at that file.
+*   **Voice recognition and "Hey Cortana"** work offline: speech is recognised on your computer and never sent anywhere. It understands English only. Recording uses `parec` (PulseAudio or PipeWire) and the default microphone in your system sound settings. The first `npm start` or `npm run dist` downloads the 57 MB speech model into `speech-model`; the AppImage includes it. The model is Banafo's Kroko community model, licensed CC-BY-SA, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 *   **Offline voice:** Install Speech Dispatcher and a voice such as eSpeak NG to use the offline option under Spoken replies. This has not been tested yet.
 
 What does not work yet:
 
-*   **Voice recognition and "Hey Cortana"** rely on Windows speech recognition. The microphone button explains this and typing keeps working.
+*   **The Eva voice**, the original Cortana voice, is a Windows voice that runs on the Windows speech engine. Spoken replies use the Edge voices or Speech Dispatcher instead.
 *   **Sending an offline voice to a chosen speaker** and **Everything file search** are Windows-only. File search still looks through Documents, Desktop and Downloads.
 *   A few error messages still mention Windows.
 
