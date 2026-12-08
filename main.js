@@ -60,6 +60,10 @@ const { validSpeakerId } = require('./lib/audio-device-policy');
 const { createAlerts } = require('./lib/alerts');
 const linux = require('./lib/linux');
 const isLinux = process.platform === 'linux';
+// The Eva voice on Linux lives in a private Wine prefix inside the profile; created on first use so the profile path is final.
+let linuxEva = null;
+const eva = () => linuxEva ??= require('./lib/linux-eva').create({
+  dataDir: path.join(app.getPath('userData'), 'eva-voice'), source: path.join(__dirname, 'lib', 'linux-eva-say.c') });
 const APP_ID = 'com.blueysoft.cortana-electron';
 const atomicWriteFile = createWriter();
 const generatedTtsFiles = new Set();
@@ -599,7 +603,7 @@ const VALID_ENUMS = {
   recognitionEngine: ['winrt'],
   recognitionMode: ['dictation', 'commands'],
   searchEngine: ['bing', 'duckduckgo', 'google', 'brave', 'ecosia'],
-  ttsEngine: ['edge', 'system'],
+  ttsEngine: ['edge', 'system', 'eva'],
   timeFormat: ['12', '24'],
   weatherUnits: ['metric', 'imperial'],
   idleGreetingMode: ['random', 'specific', 'custom'],
@@ -1002,6 +1006,7 @@ if (gotTheLock) {
     app.isQuitting = true;
     globalShortcut.unregisterAll();
     windowsSynthesis?.abort();
+    linuxEva?.shutdown();
     clearInterval(appScanInterval);
     clearInterval(updateCheckInterval);
     reminders.forEach(clearReminderTimeout);
@@ -2138,10 +2143,15 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
   });
 
   ipcMain.handle("eva-voice-status", () => {
-    return getEvaVoiceStatus();
+    return isLinux ? eva().status() : getEvaVoiceStatus();
   });
 
-  ipcMain.on("install-eva-voice", () => {
+  ipcMain.on("install-eva-voice", event => {
+    if (isLinux) {
+      // Sets Eva up from a Windows installation on this computer; the status above reports the outcome.
+      if (event.sender === mainWindow?.webContents) eva().setup();
+      return;
+    }
     shell.openExternal(
       "https://1drv.ms/u/c/cc24422cfecfe7e7/IQBWS7LMFWNHQZS1ZtcdaJTBAVTi4FJjAT7PFbGEfIdZiYk?e=GsGtIg"
     );
@@ -2282,6 +2292,24 @@ const VALID_TTS_VOICES = [
 
 ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   const { text, voice, language, pitch, rate } = request || {};
+  if (isLinux) {
+    // The only Windows voice on Linux is Eva, spoken by Windows' own engine under Wine.
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+        typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_TEXT_LENGTH) return { success: false };
+    windowsSynthesis?.abort();
+    const controller = windowsSynthesis = new AbortController();
+    const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
+    try {
+      await eva().synthesize(text, filename, controller.signal);
+      generatedTtsFiles.add(filename);
+      return { success: true, filePath: filename };
+    } catch (_) {
+      await fs.unlink(filename).catch(() => {});
+      return { success: false };
+    } finally {
+      if (windowsSynthesis === controller) windowsSynthesis = null;
+    }
+  }
   const valid = event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame &&
     settings.speakerDeviceId && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
     typeof voice === 'string' && voice.length > 0 && voice.length <= 256 &&

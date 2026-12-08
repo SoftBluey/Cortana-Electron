@@ -2651,12 +2651,6 @@ async function onResetAllSettings() {
 
 async function refreshEvaVoiceStatus() {
     if (!evaVoiceContainer || !evaVoiceStatus) return;
-    if (isLinux) { // The download is a Windows installer for Windows' own speech engine.
-        evaVoiceContainer.style.display = 'flex';
-        evaVoiceStatus.textContent = 'Eva, the original Cortana voice, runs on the Windows speech engine and cannot be installed on Linux. Pick a voice under Edge voice instead.';
-        installEvaVoiceBtn.hidden = true;
-        return;
-    }
     let status;
     try {
         status = await ipcRenderer.invoke('eva-voice-status');
@@ -2665,6 +2659,7 @@ async function refreshEvaVoiceStatus() {
     }
     evaVoiceContainer.style.display = 'flex';
     evaVoiceStatus.style.color = '#a2a2a2';
+    if (isLinux) { showLinuxEvaStatus(status); return; }
     if (status.installed) {
         evaVoiceStatus.textContent = 'Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.';
     } else {
@@ -2673,8 +2668,24 @@ async function refreshEvaVoiceStatus() {
     installEvaVoiceBtn.hidden = status.installed;
 }
 
+// On Linux Eva is set up from a Windows installation on this computer and runs under Wine.
+let evaSetupRequested = false;
+function showLinuxEvaStatus(status) {
+    document.getElementById('tts-engine-eva').hidden = !status.installed;
+    installEvaVoiceBtn.hidden = status.installed || status.busy || !(status.source || status.error);
+    evaVoiceStatus.textContent = status.installed ? 'Installed. Choose "Cortana voice (Eva, offline)" under Spoken replies to use it.'
+        : status.busy ? 'Setting up Eva. This takes about half a minute...'
+        : status.error ? `Eva could not be set up: ${status.error}`
+        : status.source ? `Not installed. Eva can be set up from the Windows installation at ${status.source}. This needs Wine with its development tools and about 450 MB of disk space.`
+        : 'Eva, the original Cortana voice, comes with Windows. Mount a Windows 10 or 11 partition, then reopen Settings to set it up here.';
+    if (status.busy) { setTimeout(refreshEvaVoiceStatus, 2000); return; }
+    if (evaSetupRequested && status.installed) { ttsEngineSelect.value = 'eva'; onTtsEngineChanged(); }
+    evaSetupRequested = false;
+}
+
 function onInstallEvaVoice() {
     if (!installEvaVoiceBtn || !evaVoiceStatus) return;
+    if (isLinux) { evaSetupRequested = true; ipcRenderer.send('install-eva-voice'); refreshEvaVoiceStatus(); return; }
     ipcRenderer.send('install-eva-voice');
     evaVoiceStatus.textContent = 'Opening the Eva voice download page...';
     evaVoiceStatus.style.color = '#a2a2a2';
@@ -2723,7 +2734,7 @@ function onSearchEngineChanged() {
 function updateTtsEngineUI() {
     const isEdge = ttsEngine === 'edge';
     edgeVoiceContainer.style.display = isEdge ? 'flex' : 'none';
-    voiceSelect.parentElement.style.display = isEdge ? 'none' : 'flex';
+    voiceSelect.parentElement.style.display = ttsEngine === 'system' ? 'flex' : 'none';
     // Pitch and rate sliders work for Edge TTS too — don't hide them
 }
 
@@ -3016,7 +3027,8 @@ async function speak(text, onSpeechEndCallback) {
         // Await microphone teardown before synthesis or playback, including Bluetooth devices.
         await ipcRenderer.invoke('tts-begin');
         if (generation !== outputGeneration) return;
-        if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
+        if (ttsEngine === 'eva') await speakEva(text, finish, generation);
+        else if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
         else await speakSystem(text, finish, generation);
     } catch (error) {
         console.error('Speech output failed:', error);
@@ -3038,6 +3050,19 @@ async function speakEdge(text, finish, generation) {
         showSpeechOutputError('The selected Edge voice could not play. Using your Windows voice for this reply.');
         void speakSystem(text, finish, generation);
     });
+}
+
+// Eva on Linux: the main process has Windows' own engine speak the reply to a file.
+// shortcut: the pitch and rate sliders do not affect Eva; pass them to the engine if that is missed.
+async function speakEva(text, finish, generation) {
+    const result = await ipcRenderer.invoke('synthesize-windows-tts', { text }).catch(() => ({ success: false }));
+    if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
+    const fallback = () => {
+        showSpeechOutputError('The Eva voice is unavailable. Using another voice for this reply.');
+        return navigator.onLine ? speakEdge(text, finish, generation) : speakSystem(text, finish, generation);
+    };
+    if (result.success) playGeneratedSpeech(result.filePath, finish, generation, () => void fallback());
+    else return fallback();
 }
 
 function playGeneratedSpeech(filename, finish, generation, onFailure) {
