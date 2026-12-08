@@ -55,6 +55,8 @@ const { createTimers } = require('./lib/timers');
 const { createStartup } = require('./lib/startup');
 const { validSpeakerId } = require('./lib/audio-device-policy');
 const { createAlerts } = require('./lib/alerts');
+const linux = require('./lib/linux');
+const isLinux = process.platform === 'linux';
 const APP_ID = 'com.blueysoft.cortana-electron';
 const atomicWriteFile = createWriter();
 const generatedTtsFiles = new Set();
@@ -1084,6 +1086,11 @@ async function findApplicationsIn(folder) {
 }
 
 async function scanApplications() {
+  if (isLinux) {
+    applicationCache = await linux.scanApplications();
+    lastAppScanTime = Date.now();
+    return;
+  }
   applicationCache.clear();
   const startMenuFolders = [
     path.join(
@@ -1213,6 +1220,15 @@ function parseDuckDuckGoHTML(html) {
   }
 
   return results;
+}
+
+// Desktop entries Cortana found are launched; anything else opens with its default app.
+// Resolves to an error message, or '' on success, like shell.openPath.
+async function openDesktopPath(target) {
+  if (isLinux && [...applicationCache.values()].includes(target)) {
+    return await linux.launchApplication(target) ? '' : 'Application could not be opened.';
+  }
+  return shell.openPath(target);
 }
 
 function closeApp() {
@@ -1789,7 +1805,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   });
   ipcMain.handle('open-action-path', async (_event, filename) => {
     if (typeof filename !== 'string' || filename.length > MAX_PATH_LENGTH || isPathControlValue(filename)) return { success: false };
-    try { return { success: !(await shell.openPath(path.resolve(filename))) }; }
+    try { return { success: !(await openDesktopPath(path.resolve(filename))) }; }
     catch (_) { return { success: false }; }
   });
 
@@ -1806,7 +1822,7 @@ ipcMain.on("open-path", (event, fsPath, failureCommand) => {
       return;
     }
     const normalizedPath = path.resolve(fsPath);
-    shell.openPath(normalizedPath).then((result) => {
+    openDesktopPath(normalizedPath).then((result) => {
       if (result) {
         console.error(`Failed to open path ${normalizedPath}:`, result);
         if (failureCommand === 'open-application' && !event.sender.isDestroyed()) {
@@ -1971,7 +1987,7 @@ ipcMain.on("run-special-command", (event, command) => {
 
   const SHOW_DIALOG_OPERATIONS = {
   reminderAudio: { properties: ['openFile'], filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }] },
-  application: { properties: ['openFile'], filters: [{ name: 'Applications', extensions: ['exe', 'lnk'] }] },
+  application: { properties: ['openFile'], filters: [{ name: 'Applications', extensions: isLinux ? ['*'] : ['exe', 'lnk'] }] },
   default: { properties: ['openFile'], filters: [{ name: 'Files', extensions: ['*'] }] },
 };
 
@@ -1991,7 +2007,8 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
           : ['openFile'],
         filters: Array.isArray(operation.filters)
           ? operation.filters.filter(
-              (f) => f && typeof f === 'object' && Array.isArray(f.extensions) && f.extensions.length <= 20
+              (f) => f && typeof f === 'object' && Array.isArray(f.extensions) && f.extensions.length <= 20 &&
+                !(isLinux && f.extensions.includes('exe')) // Linux apps have no extension to filter by.
             )
           : [],
       };
