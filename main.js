@@ -268,7 +268,7 @@ async function speechEnvironment() {
   const revision = await windowsBuildRead;
   return { platform: process.platform, arch: process.arch, os: release,
     windowsBuild: revision === null ? release : `${release}.${revision}`,
-    versions: process.versions, packaged: app.isPackaged, microphoneAccess: systemPreferences.getMediaAccessStatus('microphone') };
+    versions: process.versions, packaged: app.isPackaged, microphoneAccess: systemPreferences.getMediaAccessStatus?.('microphone') ?? 'unknown' };
 }
 
 function normalizeAccentColor(raw) {
@@ -940,6 +940,7 @@ if (gotTheLock) {
   const bindingsPath = app.isPackaged ? path.join(__dirname, '.winapp', 'bindings') : '#winapp/bindings';
   speech = new SpeechController({
     loadBindings: () => {
+      if (process.platform !== 'win32') throw Object.assign(new Error('Voice recognition is not available on Linux yet.'), { advice: 'Typed commands work as usual.' });
       const runtime = require('@microsoft/dynwinrt');
       // Electron initializes its Windows main thread as STA. Accept an existing MTA too.
       try { runtime.roInitialize(0); }
@@ -952,7 +953,7 @@ if (gotTheLock) {
     },
     onlineConsent: checkOnlineSpeechEnabled,
     getMode: () => settings.recognitionMode,
-    getIdentity: () => require('@microsoft/dynwinrt').hasPackageIdentity(),
+    getIdentity: () => process.platform === 'win32' ? require('@microsoft/dynwinrt').hasPackageIdentity() : null,
     getWindowState: () => mainWindow && !mainWindow.isDestroyed() ? {
       visible: mainWindow.isVisible(), focused: mainWindow.isFocused(), minimized: mainWindow.isMinimized(),
     } : null,
