@@ -180,11 +180,11 @@ app.whenReady().then(async () => {
         await ipcRenderer.invoke('remove-reminder',a.reminder.id); return correct;
       `);
       await run('Custom command failure stops the sequence and reports the failed step', `
-        if ((await ipcRenderer.invoke('run-action-command','cmd /c exit 1')).success) return false;
-        if (!(await ipcRenderer.invoke('run-action-command','cmd /c exit 0')).success) return false;
+        if ((await ipcRenderer.invoke('run-action-command','exit 1')).success) return false;
+        if (!(await ipcRenderer.invoke('run-action-command','exit 0')).success) return false;
         const original = displayAndSpeak; const messages=[];
         displayAndSpeak = (text,callback)=>{messages.push(text); callback?.();};
-        try { await executeActionSequence([{type:'run_command',value:'cmd /c exit 1'},{type:'speak',value:'Incorrect success'}]); return messages.length===1 && messages[0].includes("couldn't finish step 1"); }
+        try { await executeActionSequence([{type:'run_command',value:'exit 1'},{type:'speak',value:'Incorrect success'}]); return messages.length===1 && messages[0].includes("couldn't finish step 1"); }
         finally { displayAndSpeak = original; setStateIdle(); }
       `);
       await run('Weather city control saves the existing Notebook preference', `
