@@ -2,6 +2,7 @@ CHANGELOG.md
 err.log
 out.log
 .winapp
+speech-model/
 .verification/
 dist/
 node_modules/

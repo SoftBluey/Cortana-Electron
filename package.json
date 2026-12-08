@@ -15,10 +15,10 @@
     "smoke": "electron scripts/smoke.cjs",
     "checkup": "electron scripts/checkup.cjs",
     "start": "electron .",
-    "prestart": "node scripts/ensure-bindings.cjs",
+    "prestart": "node scripts/ensure-bindings.cjs && node scripts/ensure-speech-model.cjs",
     "postinstall": "electron-builder install-app-deps",
     "generate-bindings": "node scripts/ensure-bindings.cjs --force",
-    "dist": "node scripts/ensure-bindings.cjs && electron-builder",
+    "dist": "node scripts/ensure-bindings.cjs && node scripts/ensure-speech-model.cjs --require && electron-builder",
     "dist:msix": "node scripts/ensure-bindings.cjs && electron-builder --win appx",
     "identity:dev": "node scripts/dev-identity.cjs",
     "identity:remove": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/remove-debug-identity.ps1",
@@ -34,7 +34,8 @@
   },
   "optionalDependencies": {
     "@microsoft/dynwinrt-codegen": "0.1.0-preview.24",
-    "@microsoft/winappcli": "0.8.0"
+    "@microsoft/winappcli": "0.8.0",
+    "sherpa-onnx-node": "2.0.3"
   },
   "devDependencies": {
     "electron": "45.6.0",
@@ -76,13 +77,22 @@
       }
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "files": [
+        "!node_modules/sherpa-onnx-*/**"
+      ]
     },
     "linux": {
       "target": "AppImage",
       "icon": "assets/icon.png",
       "category": "Utility",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "extraResources": [
+        {
+          "from": "speech-model",
+          "to": "speech-model"
+        }
+      ]
     },
     "nsis": {
       "include": "build/installer.nsh",
