@@ -177,14 +177,14 @@
                   <div class="setting-item">
                     <label for="tts-engine-select">Spoken replies</label>
                     <select id="tts-engine-select">
-                      <option value="system">Windows (offline)</option>
+                      <option value="system" data-linux="System (offline)">Windows (offline)</option>
                       <option value="edge" selected>Edge (online)</option>
                     </select>
                   </div>
                   <div class="setting-item">
                     <label for="speaker-select">Speaker</label>
                     <select id="speaker-select" aria-describedby="speaker-hint speaker-status">
-                      <option value="">Windows default</option>
+                      <option value="" data-linux="System default">Windows default</option>
                     </select>
                   </div>
                   <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
@@ -257,7 +257,7 @@
                     />
                   </div>
                   <div class="setting-item">
-                    <label for="use-accent-toggle">Use Windows accent colour</label>
+                    <label for="use-accent-toggle" data-linux="Use system accent colour">Use Windows accent colour</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="use-accent-toggle" />
                       <span class="slider"></span>
@@ -307,14 +307,15 @@
                               background:rgba(232,168,56,0.12); border:1px solid rgba(232,168,56,0.4);
                               border-radius:0; margin-bottom:12px;">
                     <span style="font-size:15px; line-height:1.2;">⚠️</span>
-                    <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;">
+                    <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;"
+                         data-linux="Voice recognition is not available on Linux yet. You can type any command instead.">
                       <strong>Online Speech Recognition is off.</strong><br>
                       Online dictation needs this Windows setting. Open <strong>Windows Settings &gt; Privacy &gt; Speech</strong>
                       (Privacy &amp; security on Windows 11), or choose Built-in commands below for limited offline recognition.
                     </div>
                   </div>
 
-                  <p class="setting-hint">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
+                  <p class="setting-hint" data-linux="Spoken replies work on Linux. Listening for your voice needs Windows speech recognition, so the options below have no effect here.">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
@@ -485,13 +486,13 @@
                   <button id="check-updates-button" class="settings-button">Check for updates</button><p id="update-feedback" role="status" class="setting-hint"></p>
                   <button id="first-run-replay" class="settings-button" type="button">Take a tour</button>
                   <div class="setting-item">
-                    <label for="startup-toggle">Start with Windows</label>
+                    <label for="startup-toggle" data-linux="Start at sign-in">Start with Windows</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="startup-toggle" />
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p class="setting-hint">Starts Cortana in the notification area when you sign in. You can change this here or in Windows Startup apps.</p>
+                  <p class="setting-hint" data-linux="Starts Cortana in the notification area when you sign in. You can change this here or in your desktop's autostart settings.">Starts Cortana in the notification area when you sign in. You can change this here or in Windows Startup apps.</p>
                   <p id="startup-warning" class="setting-warning">
                     Open Cortana yourself to receive reminders when startup is off.
                   </p>

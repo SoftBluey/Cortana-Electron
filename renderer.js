@@ -243,6 +243,8 @@ async function loadAnimation(filename, height = animationHeight()) {
 
 // Main supplies only presentation preferences, before the first greeting can paint.
 const initialPresentation = window.cortana.presentation || {};
+const isLinux = window.cortana.platform === 'linux';
+const systemName = isLinux ? 'System' : 'Windows';
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
 useWindowsAccent = initialPresentation.useWindowsAccent === true;
 idleGreetingMode = initialPresentation.idleGreetingMode || idleGreetingMode;
@@ -988,6 +990,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     themeColorPicker = document.getElementById('theme-color-picker');
     useAccentToggle = document.getElementById('use-accent-toggle');
     heyCortanaToggle = document.getElementById('hey-cortana-toggle');
+    if (isLinux) {
+        // Same layout on Linux; index.html carries replacements for wording that names Windows.
+        for (const element of document.querySelectorAll('[data-linux]')) element.textContent = element.dataset.linux;
+    }
     movableToggle = document.getElementById('movable-toggle');
     pitchSlider = document.getElementById('pitch-slider');
     rateSlider = document.getElementById('rate-slider');
@@ -2027,14 +2033,14 @@ function renderSpeakerOptions() {
     const devices = speakerDevices || [];
     const selected = speakerOutput.selected;
     const missing = selected && !devices.some(device => device.deviceId === selected);
-    select.replaceChildren(new Option('Windows default', ''));
+    select.replaceChildren(new Option(systemName + ' default', ''));
     for (const [index, device] of devices.entries()) {
         select.add(new Option(device.label || 'Speaker ' + (index + 1), device.deviceId));
     }
     if (missing) select.add(new Option('Saved speaker', selected));
     select.value = selected;
     status.textContent = speakerDevices === null ? '' :
-        missing ? 'Saved speaker is unavailable. Cortana is using Windows default.' : '';
+        missing ? 'Saved speaker is unavailable. Cortana is using ' + systemName + ' default.' : '';
     status.hidden = !status.textContent;
 }
 
