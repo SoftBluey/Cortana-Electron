@@ -1848,7 +1848,7 @@ ipcMain.handle('run-action-command', (_event, command) => {
     return { success: false, error: 'Check the command in this action.' };
   }
   return new Promise(resolve => exec(command, { windowsHide: true }, error => resolve(error
-    ? { success: false, error: 'Windows could not complete this command. Check it in Settings.' }
+    ? { success: false, error: (isLinux ? 'Linux' : 'Windows') + ' could not complete this command. Check it in Settings.' }
     : { success: true })));
 });
 
@@ -1856,7 +1856,7 @@ ipcMain.on("run-command", (event, command) => {
     if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || hasControlChars(command)) {
       return;
     }
-    exec(command, (error) => {
+    exec(isLinux ? linux.systemCommand(command) : command, (error) => {
       if (error) {
         console.error(`Failed to execute command "${command}":`, error);
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1939,6 +1939,13 @@ ipcMain.on("run-command", (event, command) => {
 
 ipcMain.on("run-special-command", (event, command) => {
     if (typeof command !== 'string' || !command.trim() || command.length > 4096) {
+      return;
+    }
+
+    if (isLinux) {
+      linux.openTool(command).then(started => {
+        if (!started && !event.sender.isDestroyed()) event.sender.send('command-failed', { command: 'open-application' });
+      });
       return;
     }
 

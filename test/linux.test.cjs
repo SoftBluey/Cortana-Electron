@@ -36,3 +36,23 @@ test('application scan reads nested folders and lets the user folder override sy
   assert.deepEqual(linux.applicationFolders({ XDG_DATA_HOME: '/h', XDG_DATA_DIRS: '/a:/b:/a' }), ['/h/applications', '/a/applications', '/b/applications']);
 });
 
+test('Windows tool names open the first installed Linux equivalent', async () => {
+  const tried = [];
+  const launch = installed => async (file, args) => { tried.push([file, ...args]); return file === installed; };
+  assert.equal(await linux.openTool('calc', launch('gnome-calculator')), true);
+  assert.deepEqual(tried, [['kcalc'], ['gnome-calculator']]);
+  assert.equal(linux.toolCandidates('ms-settings:display')[0][0], linux.toolCandidates('control')[0][0]);
+  assert.equal(linux.toolCandidates('cmd')[0][0], linux.toolCandidates('PowerShell')[0][0]);
+  assert.deepEqual(linux.toolCandidates('explorer'), [['xdg-open', os.homedir()]]);
+  assert.equal(await linux.openTool('notepad', async () => false), false);
+  for (const unknown of ['rm -rf /', 'constructor', '']) assert.deepEqual(linux.toolCandidates(unknown), []);
+});
+
+test('lock and power requests are translated, other commands pass through', () => {
+  assert.match(linux.systemCommand('rundll32.exe user32.dll,LockWorkStation'), /^loginctl lock-session/);
+  assert.match(linux.systemCommand('shutdown /s /t 10'), /poweroff/);
+  assert.match(linux.systemCommand('shutdown /r /t 10'), /reboot/);
+  assert.match(linux.systemCommand('shutdown /l'), /terminate-session/);
+  for (const command of ['echo hi', 'toString']) assert.equal(linux.systemCommand(command), command);
+});
+
