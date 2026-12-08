@@ -34,6 +34,11 @@ cp.execFile=(executable,args,...rest)=>{
     desktopActions.push({type:'media',args});
     queueMicrotask(()=>rest.at(-1)(mediaFails?Error('Probe failure'):null,JSON.stringify(mediaFails?{success:false,error:'Could not access audio.'}:{success:true,volume:80,muted:false}),''));return;
   }
+  if (executable === 'pactl' || executable === 'dbus-send') {
+    // The Linux volume and media tools get the same simulation, with no player open.
+    desktopActions.push({type:'media',args});
+    queueMicrotask(()=>rest.at(-1)(mediaFails?Error('Probe failure'):null,executable==='pactl'?'Volume: front-left: 52428 /  80% / -5.81 dB\nMute: no\n':'',''));return;
+  }
   return realExecFile(executable,args,...rest);
 };
 require('../main.js');
@@ -87,11 +92,12 @@ app.whenReady().then(async () => {
         cortana.speechStart();
       });
       const { environment, events } = await cortana.speechDiagnostics();
-      const failure = events.find(event => event.stage === 'manual-failed' && event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED');
+      // Linux has no recognition to consent to; it must still refuse before listening and leave typing usable.
+      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /not available on Linux/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
       processQuery('12 * 3');
       await new Promise(resolve => setTimeout(resolve, 50));
       return { passed: !!failure && !events.some(event => event.stage === 'manual-listening') &&
-        error.includes('did not open the microphone') && resultsDisplay.textContent.includes('36') &&
+        error.includes(isLinux ? 'not available on Linux' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
         environment.windowsBuild.startsWith(environment.os), windowsBuild: environment.windowsBuild };
     `);
     await run('Malformed calculator decimals do not produce a numeric answer', `
