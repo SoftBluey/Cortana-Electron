@@ -7,7 +7,7 @@ if (process.platform !== 'win32') process.exit(0);
 const root = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
 const inputs = JSON.stringify({ runtime: pkg.dependencies['@microsoft/dynwinrt'],
-  generator: pkg.devDependencies['@microsoft/dynwinrt-codegen'], cli: pkg.devDependencies['@microsoft/winappcli'],
+  generator: pkg.optionalDependencies['@microsoft/dynwinrt-codegen'], cli: pkg.optionalDependencies['@microsoft/winappcli'],
   bindings: pkg.winapp.jsBindings }) + fs.readFileSync(path.join(root, 'winapp.yaml'), 'utf8');
 const signature = crypto.createHash('sha256').update(inputs).digest('hex');
 const directory = path.join(root, '.winapp', 'bindings');
