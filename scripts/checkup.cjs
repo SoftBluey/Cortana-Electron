@@ -94,13 +94,13 @@ app.whenReady().then(async () => {
         cortana.speechStart();
       });
       const { environment, events } = await cortana.speechDiagnostics();
-      // Linux recognition is local, so there is no consent gate; an unavailable microphone must
-      // fail the same way, before listening, and leave typing usable.
-      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /microphone could not be opened/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
+      // Linux has no Windows recognition and so no consent gate; choosing it must fail the same
+      // way, before listening, and leave typing usable.
+      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /Windows recognition is not available/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
       processQuery('12 * 3');
       await new Promise(resolve => setTimeout(resolve, 50));
       return { passed: !!failure && !events.some(event => event.stage === 'manual-listening') &&
-        error.includes(isLinux ? 'microphone could not be opened' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
+        error.includes(isLinux ? 'Windows recognition is not available' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
         environment.windowsBuild.startsWith(environment.os), windowsBuild: environment.windowsBuild };
     `);
     await run('Malformed calculator decimals do not produce a numeric answer', `
