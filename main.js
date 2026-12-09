@@ -2009,6 +2009,7 @@ ipcMain.on("run-special-command", (event, command) => {
   const SHOW_DIALOG_OPERATIONS = {
   reminderAudio: { properties: ['openFile'], filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }] },
   application: { properties: ['openFile'], filters: [{ name: 'Applications', extensions: isLinux ? ['*'] : ['exe', 'lnk'] }] },
+  windowsImage: { title: 'Choose a Windows 10 or 11 ISO', properties: ['openFile'], filters: [{ name: 'Windows ISO or system image', extensions: ['iso', 'wim', 'esd'] }] },
   default: { properties: ['openFile'], filters: [{ name: 'Files', extensions: ['*'] }] },
 };
 
@@ -2146,10 +2147,13 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     return isLinux ? eva().status() : getEvaVoiceStatus();
   });
 
-  ipcMain.on("install-eva-voice", event => {
+  ipcMain.on("install-eva-voice", (event, image) => {
     if (isLinux) {
-      // Sets Eva up from a Windows installation on this computer; the status above reports the outcome.
-      if (event.sender === mainWindow?.webContents) eva().setup();
+      // Sets Eva up from a Windows installation on this computer, or from the Windows ISO the user
+      // chose; the status above reports the outcome.
+      if (event.sender !== mainWindow?.webContents) return;
+      if (image === undefined) eva().setup();
+      else if (typeof image === 'string' && path.isAbsolute(image) && /\.(iso|wim|esd)$/i.test(image)) eva().setup(image);
       return;
     }
     shell.openExternal(

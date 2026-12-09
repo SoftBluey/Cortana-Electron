@@ -21,15 +21,21 @@ function fakeWindows() {
   return { root, windows };
 }
 
-// Records every command; the helper "speaks" by writing a WAV where it was told to.
-function fakeSpawn(commands, { fail } = {}) {
+// Records every command; the helper "speaks" by writing a WAV where it was told to. 7-Zip "extracts"
+// a system image from an ISO, and the given Windows folder from the image's one numbered edition.
+function fakeSpawn(commands, { fail = [], image } = {}) {
   return (file, args, options) => {
     commands.push({ file, args, options });
     const child = new EventEmitter();
     setImmediate(() => {
-      if (file === fail) { child.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })); return; }
-      if (file === 'wine' && args[0].endsWith('eva-say.exe.so')) fs.writeFileSync(args[2].slice(2).replaceAll('\\', '/'), Buffer.alloc(1044));
-      if (file === 'winegcc') fs.writeFileSync(path.join(options.cwd, 'eva-say.exe.so'), '');
+      if ([].concat(fail).includes(file)) { child.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })); return; }
+      if (/^7zz?$/.test(file)) {
+        const out = args.find(arg => arg.startsWith('-o')).slice(2);
+        if (args.at(-1) === 'sources/install.esd') write(path.join(out, 'sources/install.wim'));
+        else if (args.at(-1).startsWith(`${image.edition}Windows/`)) fs.cpSync(image.windows, path.join(out, image.edition, 'Windows'), { recursive: true });
+      }
+      if (file === 'wine' && /eva-say\.exe(\.so)?$/.test(args[0])) fs.writeFileSync(args[2].slice(2).replaceAll('\\', '/'), Buffer.alloc(1044));
+      if (file === 'winegcc') for (const name of ['eva-say.exe.so', 'eva-say.exe']) fs.writeFileSync(path.join(options.cwd, name), '');
       child.emit('exit', file === 'wineserver' && args[0] === '-p120' ? 2 : 0);
     });
     return child;
@@ -86,6 +92,33 @@ test('setup copies Eva into a private prefix, builds the helper and proves it sp
   assert.deepEqual([commands.at(-1).file, commands.at(-1).args, commands.at(-1).options.env.WINEPREFIX], ['wineserver', ['-k'], prefix]);
 });
 
+test('setup reads Eva out of a Windows ISO with 7-Zip and uses the packaged helper', async () => {
+  const { windows } = fakeWindows(), dataDir = path.join(temp(), 'eva voice'), commands = [];
+  const source = path.join(temp(), 'eva-say.c'); fs.writeFileSync(source, ''); fs.writeFileSync(source.replace(/c$/, 'exe'), 'MZ');
+  // This computer calls 7-Zip 7zz, and the image keeps Windows in its second edition.
+  const eva = create({ dataDir, source, spawn: fakeSpawn(commands, { fail: '7z', image: { windows, edition: '2/' } }), find: async () => null });
+  eva.setup('/isos/Windows 10.iso');
+  assert.deepEqual(await settle(eva), { installed: true, busy: false, error: null, source: null });
+
+  const work = path.join(dataDir, 'unpacked'), extractions = commands.filter(command => command.file === '7zz').map(command => command.args);
+  assert.deepEqual(extractions[0], ['x', '-y', '-ssc-', '-o' + work, '/isos/Windows 10.iso', 'sources/install.wim', 'sources/install.esd']);
+  assert.deepEqual(extractions.slice(1).map(args => [args[3], args[4], args[5]]), ['', '1/', '2/'].map(edition =>
+    ['-o' + path.join(work, 'tree'), path.join(work, 'sources/install.wim'), `${edition}Windows/Speech_OneCore/Engines/TTS/en-US`]));
+  assert.equal(extractions[1].includes('Windows/System32/umpdc.dll'), true);
+  assert.equal(fs.existsSync(work), false, 'the unpacked copy is removed');
+  assert.equal(fs.existsSync(path.join(dataDir, 'prefix/drive_c/windows/Speech_OneCore/Engines/TTS/en-US/M1033Eva.APM')), true);
+  assert.equal(commands.some(command => command.file === 'winegcc'), false, 'no compiler is needed');
+  assert.equal(fs.readFileSync(path.join(dataDir, 'eva-say.exe'), 'utf8'), 'MZ');
+  assert.equal(commands.at(-1).args[0], path.join(dataDir, 'eva-say.exe'));
+
+  const noEva = create({ dataDir: temp(), source, spawn: fakeSpawn([], { image: { windows: temp(), edition: '1/' } }), find: async () => null });
+  noEva.setup('/isos/install.esd');
+  assert.match((await settle(noEva)).error, /This Windows image has no Eva voice\. Choose an English \(United States\)/);
+  const noSevenZip = create({ dataDir: temp(), source, spawn: fakeSpawn([], { fail: ['7z', '7zz'] }), find: async () => null });
+  noSevenZip.setup('/isos/Windows 10.iso');
+  assert.match((await settle(noSevenZip)).error, /7z is not installed\. Install 7-Zip/);
+});
+
 test('setup explains a missing Windows installation, missing Wine and missing speech files', async () => {
   const source = path.join(temp(), 'eva-say.c'); fs.writeFileSync(source, '');
   const none = create({ dataDir: temp(), source, spawn: fakeSpawn([]), find: async () => null });
@@ -95,7 +128,10 @@ test('setup explains a missing Windows installation, missing Wine and missing sp
   const { windows } = fakeWindows();
   const noWine = create({ dataDir: temp(), source, spawn: fakeSpawn([], { fail: 'wine' }), find: async () => windows });
   noWine.setup();
-  assert.match((await settle(noWine)).error, /wine is not installed\. Install Wine together with its development tools/);
+  assert.match((await settle(noWine)).error, /wine is not installed\. Install Wine\./);
+  const noCompiler = create({ dataDir: temp(), source, spawn: fakeSpawn([], { fail: 'winegcc' }), find: async () => windows });
+  noCompiler.setup();
+  assert.match((await settle(noCompiler)).error, /winegcc is not installed\. Install Wine's development tools/);
 
   fs.rmSync(path.join(windows, 'System32/umpdc.dll'));
   const partial = create({ dataDir: temp(), source, spawn: fakeSpawn([]), find: async () => windows });

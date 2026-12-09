@@ -15,7 +15,7 @@ let allPanelItems = [];
 let reminderContainer, reminderTextInput, reminderTimeInput, reminderSoundInput, reminderSaveBtn, reminderCancelBtn, reminderSoundBrowseBtn;
 
 let settingsContainer, settingsBtn, settingsBackBtn, voiceSelect, startupToggle, startupWarning, voiceWarning, searchEngineSelect, themeColorPicker, movableToggle, pitchSlider, rateSlider, resetVoiceBtn, resetReminderSoundBtn, resetThemeBtn, resetAllBtn, reminderSoundSettingInput, reminderSoundBrowseSettingBtn, reminderSoundResetSettingBtn;
-let evaVoiceContainer, evaVoiceStatus, installEvaVoiceBtn;
+let evaVoiceContainer, evaVoiceStatus, installEvaVoiceBtn, evaImageBtn;
 let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
@@ -1004,6 +1004,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     evaVoiceContainer = document.getElementById('eva-voice-container');
     evaVoiceStatus = document.getElementById('eva-voice-status');
     installEvaVoiceBtn = document.getElementById('install-eva-voice-btn');
+    evaImageBtn = document.getElementById('eva-image-btn');
 
     speechDeviceEl = document.getElementById('speech-input-device');
     speechStatusEl = document.getElementById('speech-recognition-status');
@@ -1383,6 +1384,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     resetThemeBtn.addEventListener('click', onResetThemeColors);
     resetAllBtn.addEventListener('click', onResetAllSettings);
     installEvaVoiceBtn.addEventListener('click', onInstallEvaVoice);
+    evaImageBtn.addEventListener('click', onInstallEvaFromImage);
     
     aiToggle.addEventListener('change', onAIChanged);
     openaiApiKeyInput.addEventListener('input', onOpenAIKeyChanged);
@@ -2672,15 +2674,27 @@ async function refreshEvaVoiceStatus() {
 let evaSetupRequested = false;
 function showLinuxEvaStatus(status) {
     document.getElementById('tts-engine-eva').hidden = !status.installed;
-    installEvaVoiceBtn.hidden = status.installed || status.busy || !(status.source || status.error);
+    installEvaVoiceBtn.hidden = status.installed || status.busy || !status.source;
+    evaImageBtn.hidden = status.installed || status.busy;
+    const needs = 'This needs Wine and about 450 MB of disk space; reading an ISO also needs 7-Zip and about 7 GB of free space while it runs.';
     evaVoiceStatus.textContent = status.installed ? 'Installed. Choose "Cortana voice (Eva, offline)" under Spoken replies to use it.'
-        : status.busy ? 'Setting up Eva. This takes about half a minute...'
+        : status.busy ? 'Setting up Eva. This takes about a minute...'
         : status.error ? `Eva could not be set up: ${status.error}`
-        : status.source ? `Not installed. Eva can be set up from the Windows installation at ${status.source}. This needs Wine with its development tools and about 450 MB of disk space.`
-        : 'Eva, the original Cortana voice, comes with Windows. Mount a Windows 10 or 11 partition, then reopen Settings to set it up here.';
+        : status.source ? `Not installed. Eva can be set up from the Windows installation at ${status.source}, or from a Windows ISO. ${needs}`
+        : `Eva, the original Cortana voice, comes with Windows. Set it up from an English (United States) Windows 10 or 11 ISO, or mount a Windows partition and reopen Settings. ${needs}`;
     if (status.busy) { setTimeout(refreshEvaVoiceStatus, 2000); return; }
     if (evaSetupRequested && status.installed) { ttsEngineSelect.value = 'eva'; onTtsEngineChanged(); }
     evaSetupRequested = false;
+}
+
+// Linux: set Eva up from a Windows ISO the user picks.
+async function onInstallEvaFromImage() {
+    const result = await ipcRenderer.invoke('show-open-dialog', 'windowsImage').catch(() => null);
+    const image = result && !result.canceled && result.filePaths && result.filePaths[0];
+    if (!image) return;
+    evaSetupRequested = true;
+    ipcRenderer.send('install-eva-voice', image);
+    refreshEvaVoiceStatus();
 }
 
 function onInstallEvaVoice() {
