@@ -23,8 +23,15 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Build the Eva helper
+        # A Windows program, so setting up the Eva voice needs Wine but not its development tools.
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 > /dev/null
+          x86_64-w64-mingw32-gcc -municode -mconsole -O2 -static -o lib/linux-eva-say.exe lib/linux-eva-say.c -lole32 -luuid -ladvapi32
       - name: Build the AppImage
-        run: npm run dist -- --publish never
+        run: |
+          npm run dist -- --publish never
+          npx --no-install asar list dist/linux-unpacked/resources/app.asar | grep -q '^/lib/linux-eva-say.exe$'
       - name: Write the checksum
         working-directory: dist
         run: sha256sum *.AppImage > SHA256SUMS-linux.txt
