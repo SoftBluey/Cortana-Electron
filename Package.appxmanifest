@@ -14,7 +14,7 @@
   <Identity
     Name="cortana-electron"
     Publisher="CN=bluey"
-    Version="8.3.0.0" />
+    Version="8.3.1.0" />
 
   <Properties>
     <DisplayName>cortana-electron</DisplayName>
