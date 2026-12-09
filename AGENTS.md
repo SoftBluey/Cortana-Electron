@@ -322,10 +322,9 @@ stable GitHub release; they do not automatically download/install an update.
 The only tracked CI workflow is `.github/workflows/linux-build.yml`. It runs the syntax
 check and unit tests, compiles the Eva helper, builds the AppImage, which Windows cannot build, and starts it once
 with `--diagnostic-smoke` on the runner's stock Ubuntu (no libfuse2, sandbox restricted), where it must
-transcribe a recording from the pinned model's test files. A pushed `v*`
-tag attaches the AppImage and `SHA256SUMS-linux.txt` to that tag's release; pushing such
-a tag is therefore a publication and needs the same authorization. A manual run only
-stores a workflow artifact. It has no microphone, speakers or desktop session, so local
+transcribe a recording from the pinned model's test files. Publishing a
+release attaches the AppImage and `SHA256SUMS-linux.txt` to it; the workflow never creates
+a release or a tag. A manual run only stores a workflow artifact. It has no microphone, speakers or desktop session, so local
 reports remain necessary, and further automation should serve a demonstrated need.
 
 ## Writing, commits and durable context

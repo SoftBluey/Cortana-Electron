@@ -1,11 +1,11 @@
 # Builds the Linux AppImage on a Linux runner; it cannot be built on Windows.
-# Pushing a version tag (v*) attaches the AppImage and its checksum to that tag's release,
-# creating the release if it does not exist. A manual run only keeps them as a workflow artifact.
+# Publishing a release attaches the AppImage and its checksum to it; the workflow never creates
+# a release itself. A manual run only keeps them as a workflow artifact.
 name: Linux build
 
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -55,10 +55,8 @@ jobs:
             dist/SHA256SUMS-linux.txt
           if-no-files-found: error
       - name: Attach to the release
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
-          gh release upload "$TAG" dist/*.AppImage dist/SHA256SUMS-linux.txt --clobber
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/*.AppImage dist/SHA256SUMS-linux.txt --clobber
