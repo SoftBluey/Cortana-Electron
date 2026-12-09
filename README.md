@@ -171,11 +171,11 @@ does not publish. Building does not run Setup or replace your existing Cortana i
 runs do not add Electron to Windows startup; **Start with Windows** is available
 in the installed app.
 
-On Linux the same command builds an AppImage in `dist` instead. The AppImage cannot be built on Windows, so the **Linux build** workflow builds it on GitHub: pushing a version tag such as `v8.2.1` attaches the AppImage and its SHA-256 checksum to that tag's release, and a manual run from the Actions tab keeps them as a downloadable artifact without releasing anything.
+On Linux the same command builds an AppImage in `dist` instead. The AppImage cannot be built on Windows, so the **Linux build** workflow builds it on GitHub: publishing a release attaches the AppImage and its SHA-256 checksum to it, and a manual run from the Actions tab keeps them as a downloadable artifact without releasing anything.
 
 ### Cortana on Linux
 
-The AppImage runs as downloaded: make it executable and start it. It brings its own speech recognition and needs no extra packages on a normal desktop; it has been started on Ubuntu 20.04, 22.04 and 26.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch. Wine is only used by the optional Eva voice described below.
+The AppImage runs as downloaded: make it executable and start it. It brings its own speech recognition and needs no extra packages on a normal desktop; it has been started, with speech recognition loading, on Ubuntu 22.04 and 26.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch. On older systems such as Ubuntu 20.04 it starts and typed commands work, but voice recognition needs glibc 2.34 or newer. Wine is only used by the optional Eva voice described below.
 
 Typed commands, the Notebook, reminders, timers, web search, weather, optional AI replies and Edge spoken replies work the same as on Windows. The desktop features use their Linux counterparts:
 
