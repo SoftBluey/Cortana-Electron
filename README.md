@@ -99,6 +99,8 @@ On Linux the same command builds an AppImage in `dist` instead. The AppImage can
 
 ### Cortana on Linux
 
+The AppImage runs as downloaded: make it executable and start it. It brings its own speech recognition and needs no extra packages on a normal desktop; it has been started on Ubuntu 20.04, 22.04 and 26.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch. Wine is only used by the optional Eva voice described below.
+
 Typed commands, the Notebook, reminders, timers, web search, weather, optional AI replies and Edge spoken replies work the same as on Windows. The desktop features use their Linux counterparts:
 
 *   **Opening apps:** Cortana finds the applications in your desktop's menu. "Open settings", "open calculator", "open notepad", "open task manager", "open command prompt" and "open file explorer" open the matching tool on KDE Plasma, GNOME, Xfce, Cinnamon, MATE or LXQt.
