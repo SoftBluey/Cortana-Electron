@@ -82,6 +82,9 @@
         "!node_modules/sherpa-onnx-*/**"
       ]
     },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "linux": {
       "target": "AppImage",
       "icon": "assets/icon.png",
