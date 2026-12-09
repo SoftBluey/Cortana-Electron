@@ -30,21 +30,23 @@ jobs:
           x86_64-w64-mingw32-gcc -municode -mconsole -O2 -static -o lib/linux-eva-say.exe lib/linux-eva-say.c -lole32 -luuid -ladvapi32
       - name: Build the AppImage
         run: |
-          npm run dist -- --publish never
+          npm run dist
           npx --no-install asar list dist/linux-unpacked/resources/app.asar | grep -q '^/lib/linux-eva-say.exe$'
       - name: Write the checksum
         working-directory: dist
         run: sha256sum *.AppImage > SHA256SUMS-linux.txt
       - name: Start the AppImage as a new Ubuntu user would
         # A stock Ubuntu has no libfuse2 and blocks Chromium's sandbox for downloaded programs;
-        # the AppImage has to start anyway and load the speech model.
+        # the AppImage has to start anyway and recognise a recording from the speech model's own tests.
         run: |
           sudo apt-get remove -y --purge libfuse2t64 > /dev/null 2>&1 || true
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           chmod +x dist/*.AppImage
-          xvfb-run -a dist/*.AppImage --diagnostic-smoke | tee smoke.log
+          mkdir -p "$PWD/.verification"
+          curl -fsSL -o .verification/sample.wav https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/test_wavs/0.wav
+          xvfb-run -a dist/*.AppImage --diagnostic-smoke --diagnostic-dir="$PWD/.verification" --diagnostic-local-wave="$PWD/.verification/sample.wav" | tee smoke.log
           grep -q '"initialized":true' smoke.log
-          grep -q '"compilation":0' smoke.log
+          grep -q '"textPresent":true' smoke.log
       - uses: actions/upload-artifact@v7
         with:
           name: cortana-electron-linux
