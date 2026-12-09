@@ -19,14 +19,14 @@ Enable **Start with Windows** in Settings to launch quietly in the tray. Turning
 
 See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each release.
 
-On Linux there is no download yet, but you can build and run Cortana yourself. See [Cortana on Linux](#cortana-on-linux).
+On Linux, Cortana runs from an AppImage that you can build yourself. See [Cortana on Linux](#cortana-on-linux).
 
 For speech research and planned work, see [What's next for Cortana Electron](ROADMAP.md).
 
 ### Features
 
 *   **Welcome tour:** Get to know Cortana on first launch. You can add an optional name and weather city, or skip the tour. Cortana remembers that choice across restarts and preference resets. Replay it from Settings > System > Take a tour.
-*   **Voice Search:** [Local English speech recognition](#local-english-speech-recognition) is the default on Windows x64. It can transcribe English commands offline. You can still choose Windows recognition or type commands.
+*   **Voice Search:** [Local English speech recognition](#local-english-speech-recognition) is the default on Windows x64 and Linux x64. It can transcribe English commands offline. You can still choose Windows recognition or type commands.
 *   **"Hey Cortana" Wake Word:** Optional, off by default, using the selected Windows or local recognition engine. Opens a compact listening window when Cortana is hidden. The panel expands before running your command. Dismiss the compact window to cancel the request and resume wake listening. Local wake uses a small on-device keyword model and keeps the same microphone open for the following command.
 *   **Spoken replies** use Microsoft Edge Neural voices or an offline Windows voice like Zira. In Settings, choose **Speaker** below **Spoken replies** to send Cortana's replies, sound effects, reminders and timers to a headset or another connected output. If it disconnects, Cortana uses Windows default and keeps the saved speaker for when it reconnects. Local recognition has its own microphone picker. Windows recognition uses the default input in Windows Sound settings.
 *   **Embedded Web Search:** DuckDuckGo results appear inside Cortana. The browser search engine in Settings controls searches opened in your browser.
@@ -90,7 +90,7 @@ When a selected Edge voice fails to generate or play, Cortana explains that it i
 
 ### Local English speech recognition
 
-Local English is the default on **Windows x64**. Setup includes both speech models.
+Local English is the default on **Windows x64** and **Linux x64**. Setup and the AppImage include both speech models.
 Upgrades move the previous Windows dictation default to Local English and keep
 Windows offline commands selected for anyone already using that mode. You can
 choose Windows recognition in **Settings > Voice > Speech recognition**.
@@ -183,7 +183,7 @@ Typed commands, the Notebook, reminders, timers, web search, weather, optional A
 *   **Volume and media:** Volume and mute need `pactl` (PulseAudio or PipeWire). "Pause music", "next track" and friends reach any player that supports MPRIS, which covers most music players and browsers.
 *   **Lock, shut down, restart and sign out** use `loginctl` and `systemctl`.
 *   **Start at sign-in** is available in the AppImage. Move the AppImage to its permanent place first, because the startup entry points at that file.
-*   **Voice recognition and "Hey Cortana"** work offline: speech is recognised on your computer and never sent anywhere. It understands English only. Recording uses `parec` (PulseAudio or PipeWire), or `arecord` where that is not installed, and the default microphone in your system sound settings. The first `npm start` or `npm run dist` downloads the 57 MB speech model into `speech-model`; the AppImage includes it. The model is Banafo's Kroko community model, licensed CC-BY-SA, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+*   **Voice recognition and "Hey Cortana"** use the same [Local English speech recognition](#local-english-speech-recognition) as on Windows: speech is recognised on your computer and never sent anywhere, and you can choose the microphone in Settings. Microphones are listed through PulseAudio or PipeWire, or through ALSA where neither is running. Windows recognition does not exist on Linux, so Local English is the only choice there. `npm start` and `npm run dist` download the pinned speech models into `.speech-models`; the AppImage includes them.
 *   **The Eva voice**, the original Cortana voice, belongs to Windows, so it cannot come with this app. You can set it up from your own copy of Windows 10 or 11 in English (United States): open Settings and choose **Use a Windows ISO...** to pick an installation ISO, or mount a Windows partition and choose **Set up Eva voice**. Cortana copies Windows' speech engine and the Eva voice into a private [Wine](https://www.winehq.org/) prefix in its profile (about 450 MB) and then offers **Cortana voice (Eva, offline)** under Spoken replies. This needs Wine, and for an ISO also 7-Zip and about 7 GB of free space while setup runs. The ISO or partition is only read, and nothing from it is included in this project. Cortana's prerecorded phrases are not part of a stock Windows, so every reply is synthesized. When running from source, setup builds its helper with `winegcc` unless `lib/linux-eva-say.exe` has been built with mingw-w64, as the Linux build workflow does.
 *   **Offline voice:** Install Speech Dispatcher and a voice such as eSpeak NG to use the offline option under Spoken replies. This has not been tested yet.
 

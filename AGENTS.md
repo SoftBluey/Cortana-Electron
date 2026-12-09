@@ -71,16 +71,16 @@ and the README. Windows 11 x64 and Arch Linux x64 with KDE Plasma are the docume
 tested environments; Windows 10, ARM64 and other Linux desktops need their own
 acceptance evidence. Use the lockfile for reproducible installs.
 
-On Linux the WinRT binding tools are skipped at install and `prestart`, and
-`scripts/ensure-speech-model.cjs` downloads the checksum-pinned speech model into the
-ignored `speech-model/` folder instead. On a Wayland
+On Linux the WinRT binding tools are skipped at install and `prestart`, and Local
+English is the only recognition engine: the worker captures through `node-cpal`'s
+PulseAudio backend (PipeWire included) and falls back to ALSA. On a Wayland
 session `main.js` relaunches itself with `--ozone-platform=x11`, which detaches from
 the command that started it: pass `--ozone-platform=x11` to smoke, checkup and other
 Electron helpers so they keep their output and exit code. Helpers that simulate
 desktop actions must also intercept the Linux tools (`pactl`, `dbus-send`, launched
 desktop entries); a Windows-only interception changes the real desktop on Linux.
-Helpers that start listening must replace the speech worker (`child_process.fork`),
-as `scripts/checkup.cjs` does, or they record from the real microphone. Helpers must
+Helpers that start listening must first select Windows recognition, as
+`scripts/checkup.cjs` does, or Local English opens the real microphone. Helpers must
 not click **Set up Eva voice** or **Use a Windows ISO...**: they start Wine and copy
 files from a Windows installation or ISO. Every Wine command must carry the private `WINEPREFIX`, so that no other
 prefix on the computer is touched.
@@ -198,7 +198,7 @@ runtime and code generator versions matched, and inspect `winapp.yaml` and
 `scripts/ensure-bindings.cjs` checks an input signature before restoring it.
 Regenerate through the existing tooling rather than editing generated bindings.
 
-The default Windows x64 path uses pinned `sherpa-onnx-node` and `node-cpal` dependencies
+The default Windows x64 and Linux x64 path uses pinned `sherpa-onnx-node` and `node-cpal` dependencies
 in an owned `utilityProcess` that caches verified models across sessions. Keep
 native work off main/renderer and retain named IPC only. Wait for the worker to
 acknowledge microphone release before final results or another capture. If close
@@ -321,7 +321,8 @@ authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
 The only tracked CI workflow is `.github/workflows/linux-build.yml`. It runs the syntax
 check and unit tests, compiles the Eva helper, builds the AppImage, which Windows cannot build, and starts it once
-with `--diagnostic-smoke` on the runner's stock Ubuntu (no libfuse2, sandbox restricted). A pushed `v*`
+with `--diagnostic-smoke` on the runner's stock Ubuntu (no libfuse2, sandbox restricted), where it must
+transcribe a recording from the pinned model's test files. A pushed `v*`
 tag attaches the AppImage and `SHA256SUMS-linux.txt` to that tag's release; pushing such
 a tag is therefore a publication and needs the same authorization. A manual run only
 stores a workflow artifact. It has no microphone, speakers or desktop session, so local
