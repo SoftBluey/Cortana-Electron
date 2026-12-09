@@ -11,6 +11,7 @@ const {
   systemPreferences,
   powerMonitor,
   globalShortcut,
+  utilityProcess,
 } = require("electron");
 
 // AppImages must restart through the image itself; its mounted executable disappears on exit.
@@ -48,7 +49,19 @@ const cityTimezones = require("city-timezones");
 const { EdgeTTS } = require('./lib/edge-tts');
 const os = require("os");
 const { SpeechController, errorDetails } = require('./lib/speech-controller');
-const { createWriter, createSettingsSaver, createMutationQueue, validNotebook, migrateInterfaceSettings, migrateFirstRunSettings } = require('./lib/preferences');
+const localSpeechModule = require('./lib/local-speech');
+const { getLocalSpeechInputs, validSpeechInputId } = localSpeechModule;
+let localSpeech = null;
+// One warm local speech process is reused; it unloads after a quiet period unless wake keeps it busy.
+function localSpeechHost() {
+  return localSpeech ||= localSpeechModule.createLocalSpeechHost({
+    fork: utilityProcess.fork, modelDirectory: modelDirectory(app.isPackaged, process.resourcesPath),
+    wakeDirectory: wakeModelDirectory(app.isPackaged, process.resourcesPath), idleMs: 15 * 60 * 1000,
+  });
+}
+const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES } = require('./lib/speech-model');
+const { createWriter, createSettingsSaver, createMutationQueue, validNotebook, migrateInterfaceSettings,
+  migrateFirstRunSettings, migrateRecognitionSettings } = require('./lib/preferences');
 const { releaseInfo } = require('./lib/release');
 const { parseShortcut } = require('./lib/shortcuts');
 const { normalizeEndpoint, isLoopback } = require('./lib/ai-endpoint');
@@ -88,7 +101,23 @@ const diagnosticSmoke = process.argv.includes('--diagnostic-smoke');
 // own executable path is temporary; the image file is the stable launch target.
 const startup = createStartup(isLinux ? { isPackaged: app.isPackaged, ...linux.loginItems(APP_ID) } : app,
   { name: APP_ID, diagnostic: diagnosticSmoke, executable: process.env.APPIMAGE || process.execPath });
-if (diagnosticSmoke) app.setPath('userData', fssync.mkdtempSync(path.join(os.tmpdir(), 'cortana-smoke-')));
+if (diagnosticSmoke) {
+  const requested = process.argv.find(value => value.startsWith('--diagnostic-dir='))?.slice('--diagnostic-dir='.length);
+  if (requested && (!path.isAbsolute(requested) || path.basename(requested) !== '.verification')) {
+    throw new Error('The diagnostic directory must be an absolute .verification directory.');
+  }
+  const root = requested || os.tmpdir();
+  fssync.mkdirSync(root, { recursive: true });
+  const profile = fssync.mkdtempSync(path.join(root, 'cortana-smoke-'));
+  app.setPath('userData', profile);
+  if (process.argv.some(value => value.startsWith('--diagnostic-local-wave='))) {
+    fssync.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
+      firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false,
+      heyCortana: false, listeningSounds: false, ttsEngine: 'system',
+      isMovable: !process.argv.includes('--classic'),
+    }));
+  }
+}
 
 function logSpeech(stage, details = {}) {
   const record = { timestamp: new Date().toISOString(), stage, ...details };
@@ -200,6 +229,10 @@ let isSettingsVisible = false;
 let tray = null;
 let isClosing = false;
 let quitAfterDismiss = false;
+let dismissTimer = null;
+let compactWake = false;
+let fullWakeSize = null;
+let systemSuspended = false;
 let lastHiddenTime = 0;
 
 let applicationCache = new Map();
@@ -240,8 +273,10 @@ const DEFAULT_SETTINGS = {
   aiProvider: "",
   useEverythingSearch: false,
   heyCortana: false,
-  recognitionEngine: 'winrt',
+  recognitionEngine: process.platform === 'win32' && process.arch === 'x64' ? 'sherpa-onnx' : 'winrt',
+  recognitionEngineSelected: false,
   recognitionMode: 'dictation',
+  speechInputDeviceId: '',
   listeningSounds: true,
   everythingPort: 80,
   closeToTray: true,
@@ -600,7 +635,7 @@ async function loadReminders() {
 }
 
 const VALID_ENUMS = {
-  recognitionEngine: ['winrt'],
+  recognitionEngine: ['winrt', 'sherpa-onnx'],
   recognitionMode: ['dictation', 'commands'],
   searchEngine: ['bing', 'duckduckgo', 'google', 'brave', 'ecosia'],
   ttsEngine: ['edge', 'system', 'eva'],
@@ -627,6 +662,7 @@ function validateSettingValue(key, value) {
   }
 
   if (key === 'speakerDeviceId') return validSpeakerId(value);
+  if (key === 'speechInputDeviceId') return validSpeechInputId(value);
   if (key === 'preferredVoice' || key === 'edgeVoice') {
     if (typeof value !== 'string') return false;
   }
@@ -758,7 +794,8 @@ async function loadSettings() {
   }
 
   // Valid settings - merge with defaults, preserving unknown keys behavior
-  settings = { ...restoreDefaults(), ...migrateFirstRunSettings(migrateInterfaceSettings(validationResult.data)) };
+  const loadedSettings = migrateFirstRunSettings(migrateInterfaceSettings(validationResult.data));
+  settings = { ...restoreDefaults(), ...migrateRecognitionSettings(loadedSettings, DEFAULT_SETTINGS.recognitionEngine) };
 
   // Ensure defaults are applied for any missing keys
   await saveSettings();
@@ -926,8 +963,8 @@ if (gotTheLock) {
     cancelManualSpeech();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-force-stop');
   });
-  powerMonitor.on('suspend', () => speech?.setPaused(true).catch(error => logSpeech('suspend-failed', errorDetails(error))));
-  powerMonitor.on('resume', () => speech?.setPaused(isSettingsVisible).catch(error => logSpeech('resume-failed', errorDetails(error))));
+  powerMonitor.on('suspend', () => { systemSuspended = true; updateSpeechPause(); });
+  powerMonitor.on('resume', () => { systemSuspended = false; updateSpeechPause(); });
 
   systemPreferences.on('accent-color-changed', (event, newColor) => {
     if (mainWindow && !mainWindow.isDestroyed() && settings.useWindowsAccent) {
@@ -967,6 +1004,10 @@ if (gotTheLock) {
     },
     onlineConsent: checkOnlineSpeechEnabled,
     getMode: () => settings.recognitionMode,
+    getEngine: () => settings.recognitionEngine,
+    createLocalCapture: () => localSpeechHost().capture({ deviceId: settings.speechInputDeviceId }),
+    warmLocal: wake => localSpeechHost().warm(wake),
+    releaseLocal: () => localSpeech?.shutdown(),
     getIdentity: () => process.platform === 'win32' ? require('@microsoft/dynwinrt').hasPackageIdentity() : null,
     getWindowState: () => mainWindow && !mainWindow.isDestroyed() ? {
       visible: mainWindow.isVisible(), focused: mainWindow.isFocused(), minimized: mainWindow.isMinimized(),
@@ -975,9 +1016,14 @@ if (gotTheLock) {
     send: (channel, data) => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
       if (channel === 'wake-activate') {
-        const visible = mainWindow.isVisible();
-        showWindow();
-        mainWindow.webContents.send(visible ? 'wake-listen' : 'wake-slim');
+        if (isClosing) return;
+        const hidden = !mainWindow.isVisible() || mainWindow.isMinimized();
+        if (hidden) showWindow({ wake: true });
+        else if (compactWake) mainWindow.webContents.send('wake-slim');
+        else {
+          showWindow();
+          mainWindow.webContents.send('wake-listen');
+        }
       } else mainWindow.webContents.send(channel, data);
     },
   });
@@ -985,6 +1031,21 @@ if (gotTheLock) {
   ipcMain.on('speech-start', () => speech.startManual().catch(error => logSpeech('manual-unhandled', errorDetails(error))));
   ipcMain.on('speech-stop', (_event, reason) => cancelManualSpeech(reason));
   ipcMain.handle('get-speech-capabilities', () => speech.capabilities());
+  ipcMain.handle('get-local-speech-inputs', async event => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) {
+      logSpeech('local-inputs-rejected', { reason: 'untrusted-frame' });
+      return { success: false, error: 'Microphones can only be listed from Cortana.' };
+    }
+    try {
+      const inputs = await getLocalSpeechInputs({ fork: utilityProcess.fork });
+      return { success: true, inputs, modelAvailable: modelAvailable(modelDirectory(app.isPackaged, process.resourcesPath)),
+        wakeModelAvailable: modelAvailable(wakeModelDirectory(app.isPackaged, process.resourcesPath), WAKE_FILES) };
+    } catch (error) {
+      logSpeech('local-inputs-failed', errorDetails(error));
+      return { success: false, error: 'Could not list microphones. Check the local speech installation and Windows Sound settings.' };
+    }
+  });
   ipcMain.on('hey-cortana-toggle', (_event, enabled) => speech.setWake(enabled).catch(error => logSpeech('wake-toggle-failed', errorDetails(error))));
   ipcMain.handle('tts-begin', async () => { await speech.setSpeaking(true); return { success: true }; });
   ipcMain.on('tts-end', () => {
@@ -997,9 +1058,10 @@ if (gotTheLock) {
     mainWindow?.webContents.send('speech-force-stop');
   });
   ipcMain.on('set-settings-visibility', (_event, visible) => {
+    if (visible === true && (isClosing || (lastHiddenTime && !mainWindow?.isVisible()))) return;
     isSettingsVisible = visible === true;
     if (!isSettingsVisible) recordingAssistantShortcut = false;
-    speech.setPaused(isSettingsVisible).catch(error => logSpeech('settings-pause-failed', errorDetails(error)));
+    updateSpeechPause();
     if (isSettingsVisible && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-force-stop');
   });
   app.on('before-quit', event => {
@@ -1042,7 +1104,23 @@ if (gotTheLock) {
 });
 }
 
-function showWindow() {
+function updateSpeechPause() {
+  speech?.setPaused(isSettingsVisible || systemSuspended || isClosing)
+    .catch(error => logSpeech('capture-pause-failed', errorDetails(error)));
+}
+
+function restoreWakeWindowSize() {
+  if (!fullWakeSize || mainWindow.isDestroyed()) return;
+  const { width, height } = fullWakeSize;
+  fullWakeSize = null;
+  const bounds = mainWindow.getBounds();
+  const workArea = screen.getDisplayMatching(bounds).workArea;
+  const x = Math.max(workArea.x, Math.min(bounds.x, workArea.x + workArea.width - width));
+  const y = Math.max(workArea.y, bounds.y + bounds.height - height);
+  mainWindow.setBounds({ x, y, width, height });
+}
+
+function showWindow({ wake = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (!mainWindow.isVisible() && !settings.isMovable) {
       const point = screen.getCursorScreenPoint();
@@ -1050,14 +1128,29 @@ function showWindow() {
       const { x, y, height: screenHeight } = display.workArea;
       mainWindow.setPosition(x, y + screenHeight - winHeight);
     }
+    clearTimeout(dismissTimer);
     isClosing = false;
     quitAfterDismiss = false;
+    updateSpeechPause();
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (wake) {
+      compactWake = true;
+      if (settings.isMovable && !mainWindow.isMaximized() && !mainWindow.isFullScreen() && !fullWakeSize) {
+        const bounds = mainWindow.getBounds();
+        const shrink = mainWindow.getContentBounds().height - 220;
+        if (shrink > 0) {
+          fullWakeSize = { width: bounds.width, height: bounds.height };
+          mainWindow.setBounds({ ...bounds, y: bounds.y + shrink, height: bounds.height - shrink });
+        }
+      }
+      mainWindow.webContents.send('settings-force-close');
+      mainWindow.webContents.send('wake-slim');
+    }
     mainWindow.show();
     mainWindow.focus();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("trigger-enter-animation", {
-        timeSinceHidden: Date.now() - lastHiddenTime
-      });
+    if (!wake) {
+      mainWindow.webContents.send('trigger-enter-animation', { timeSinceHidden: Date.now() - lastHiddenTime });
+      mainWindow.webContents.send('settings-force-close');
     }
     mainWindow.webContents.send('online-speech-status', { enabled: onlineSpeechEnabled });
     if (settings.useWindowsAccent) {
@@ -1066,7 +1159,6 @@ function showWindow() {
         if (accent) mainWindow.webContents.send('accent-color-updated', accent);
       } catch (_) {}
     }
-    mainWindow.webContents.send('settings-force-close');
     const timeSinceCache = Date.now() - lastAppScanTime;
     if (timeSinceCache > 5 * 60 * 1000) {
       scanApplications();
@@ -1254,9 +1346,22 @@ function closeApp() {
     return;
   }
   isClosing = true;
-  quitAfterDismiss = !settings.closeToTray;
+  quitAfterDismiss = !compactWake && !settings.closeToTray;
   lastHiddenTime = Date.now();
-  mainWindow.webContents.send("go-idle-and-close");
+  updateSpeechPause();
+  mainWindow.webContents.send('go-idle-and-close');
+  dismissTimer = setTimeout(finishWindowDismissal, 550);
+}
+
+function finishWindowDismissal() {
+  if (!isClosing || !mainWindow || mainWindow.isDestroyed()) return;
+  clearTimeout(dismissTimer);
+  if (quitAfterDismiss) {
+    app.isQuitting = true;
+    app.quit();
+  } else {
+    mainWindow.hide();
+  }
 }
 
 function registerIpcHandlers() {
@@ -1269,20 +1374,21 @@ function registerIpcHandlers() {
     event.returnValue = app.isPackaged;
   });
 
-  ipcMain.on("hide-window", () => {
-    cancelManualSpeech({ stopFallback: true });
-    if (isClosing && quitAfterDismiss) {
-      app.isQuitting = true;
-      app.quit();
-      return;
-    }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.hide();
-    }
-    isClosing = false;
+  ipcMain.on('hide-window', event => {
+    if (event.sender === mainWindow?.webContents) finishWindowDismissal();
   });
 
-  ipcMain.on("close-app", closeApp);
+  ipcMain.on('close-app', closeApp);
+  ipcMain.handle('expand-wake-window', (event, complete) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !mainWindow.isVisible() || isClosing || !compactWake) return false;
+    if (complete === true) {
+      compactWake = false;
+      return true;
+    }
+    restoreWakeWindowSize();
+    return mainWindow.getContentBounds().height;
+  });
 
   ipcMain.handle("get-accent-color", () => {
     try {
@@ -1541,15 +1647,21 @@ function registerIpcHandlers() {
   function validSettingsPatch(patch) {
     return patch && !Array.isArray(patch) && typeof patch === 'object' && Object.keys(patch).length > 0 &&
       Object.entries(patch).every(([key, value]) => Object.hasOwn(DEFAULT_SETTINGS, key) &&
-        !['assistantHotkey', 'customActions', 'interfaceRelease', 'openAtLogin'].includes(key) &&
+        !['assistantHotkey', 'customActions', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected'].includes(key) &&
         typeof value === typeof DEFAULT_SETTINGS[key] && validateSettingValue(key, value));
   }
   async function setSettings(patch) {
     if (!validSettingsPatch(patch)) return { success: false, error: 'That setting could not be saved. Check the value and try again.' };
-    const result = await saveSettings(patch);
+    const result = await saveSettings(Object.hasOwn(patch, 'recognitionEngine')
+      ? { ...patch, recognitionEngineSelected: true } : patch);
     if (!result.success) return result;
-    if (Object.hasOwn(patch, 'recognitionMode')) {
-      await speech.engineChanged().catch(error => logSpeech('engine-change-failed', errorDetails(error)));
+    let speechWarning;
+    if (['recognitionMode', 'recognitionEngine', 'speechInputDeviceId'].some(key => Object.hasOwn(patch, key))) {
+      try { await speech.engineChanged(); }
+      catch (error) {
+        logSpeech('engine-change-failed', errorDetails(error));
+        speechWarning = 'Your preference was saved, but the previous microphone session could not stop. Restart Cortana before using voice input.';
+      }
       mainWindow?.webContents.send('speech-force-stop');
     }
     if (Object.hasOwn(patch, 'heyCortana')) await speech.setWake(patch.heyCortana).catch(error => logSpeech('wake-toggle-failed', errorDetails(error)));
@@ -1557,7 +1669,7 @@ function registerIpcHandlers() {
       relaunch();
       app.quit();
     }
-    return result;
+    return speechWarning ? { ...result, speechWarning } : result;
   }
   ipcMain.handle('set-settings', (_event, patch) => setSettings(patch));
   ipcMain.handle('set-setting', (_event, { key, value } = {}) => setSettings({ [key]: value }));
@@ -2157,7 +2269,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
       return;
     }
     shell.openExternal(
-      "https://1drv.ms/u/c/cc24422cfecfe7e7/IQBWS7LMFWNHQZS1ZtcdaJTBAVTi4FJjAT7PFbGEfIdZiYk?e=GsGtIg"
+      "https://1drv.ms/u/c/cc24422cfecfe7e7/IQAX0v0tjg8NTpyzs86pQkGMAQC965RCdWrZ5ZDlgwgrxWk?e=PunN2I"
     );
   });
 
@@ -2626,10 +2738,19 @@ function createWindow() {
     return { action: 'deny' };
   });
   mainWindow.on('hide', () => {
+    const dismissing = isClosing;
+    lastHiddenTime = Date.now();
+    clearTimeout(dismissTimer);
+    isClosing = false;
+    quitAfterDismiss = false;
+    isSettingsVisible = false;
     recordingAssistantShortcut = false;
+    compactWake = false;
+    restoreWakeWindowSize();
     mainWindow.webContents.send('window-visibility', false);
     mainWindow.webContents.send('speech-force-stop');
-    cancelManualSpeech();
+    if (!dismissing) cancelManualSpeech('window-hidden');
+    updateSpeechPause();
   });
   mainWindow.on('show', () => mainWindow.webContents.send('window-visibility', true));
   mainWindow.on('focus', () => mainWindow.webContents.send('window-focus', true));

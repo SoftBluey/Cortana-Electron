@@ -495,13 +495,13 @@ app.whenReady().then(async () => {
       await run('Default speech engine and audio diagnostics', `
         const settings = await ipcRenderer.invoke('get-settings');
         const diagnostics = await ipcRenderer.invoke('speech-diagnostics');
-        return settings.recognitionEngine === 'winrt' && diagnostics.capabilities.recognitionEngine === 'winrt' &&
+        return settings.recognitionEngine === 'sherpa-onnx' && diagnostics.capabilities.recognitionEngine === 'sherpa-onnx' &&
           Array.isArray(diagnostics.audioDefaults) && diagnostics.audioDefaults.some(device => device.flow === 'Capture' && device.name);
       `);
-      await run('Microphone click plays enabled cues and respects mute without starting capture', `
+      await run('Windows recognition plays enabled cues on microphone click and respects mute', `
         await new Promise(resolve => setTimeout(resolve, 350));
         const originalSend = ipcRenderer.send, originalOnPlay = onSound.play, originalOffPlay = offSound.play;
-        const originalSounds = listeningSounds;
+        const originalSounds = listeningSounds, originalEngine = recognitionEngine;
         let starts = 0, stops = 0, onPlays = 0, offPlays = 0;
         ipcRenderer.send = (channel, ...args) => {
           if (channel === 'speech-start') { starts++; return; }
@@ -512,11 +512,12 @@ app.whenReady().then(async () => {
         offSound.play = () => { offPlays++; return Promise.resolve(); };
         try {
           const restored = (await ipcRenderer.invoke('get-settings')).listeningSounds === true;
+          recognitionEngine = 'winrt';
           listeningSounds = true; micBtn.click(); _stopSpeechFromOutside();
           await new Promise(resolve => setTimeout(resolve, 350));
           listeningSounds = false; micBtn.click(); _stopSpeechFromOutside();
           return restored && starts === 2 && stops === 2 && onPlays === 1 && offPlays === 1;
-        } finally { listeningSounds = originalSounds; ipcRenderer.send = originalSend; onSound.play = originalOnPlay; offSound.play = originalOffPlay; }
+        } finally { recognitionEngine = originalEngine; listeningSounds = originalSounds; ipcRenderer.send = originalSend; onSound.play = originalOnPlay; offSound.play = originalOffPlay; }
       `);
       await run('Settings and Notebook switch without overlapping panes or late focus changes', `
         for (let i = 0; i < 4; i++) {

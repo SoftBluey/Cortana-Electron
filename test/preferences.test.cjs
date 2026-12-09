@@ -3,8 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { createWriter, validNotebook, migrateInterfaceSettings } = require('../lib/preferences');
+const { createWriter, validNotebook, migrateInterfaceSettings, migrateRecognitionSettings } = require('../lib/preferences');
 const { normalizeEndpoint, isLoopback } = require('../lib/ai-endpoint');
+
+test('legacy Windows dictation defaults to local English while explicit speech choices survive', () => {
+  const legacy = { recognitionEngine: 'winrt', recognitionMode: 'dictation', heyCortana: false };
+  const migrated = { ...legacy, recognitionEngine: 'sherpa-onnx' };
+  assert.deepEqual(migrateRecognitionSettings(legacy, 'sherpa-onnx'), migrated);
+  assert.equal(migrateRecognitionSettings(migrated, 'sherpa-onnx'), migrated);
+  const explicit = { ...legacy, recognitionEngineSelected: true };
+  assert.equal(migrateRecognitionSettings(explicit, 'sherpa-onnx'), explicit);
+  assert.equal(migrateRecognitionSettings({ recognitionMode: 'commands' }, 'sherpa-onnx').recognitionEngine, 'winrt');
+  assert.equal(migrateRecognitionSettings(legacy, 'winrt'), legacy);
+});
 
 test('ordered atomic writes preserve newest settings, including an absent Eva preference', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cortana-test-'));

@@ -4,7 +4,8 @@ const { SpeechController, bounded, errorDetails } = require('../lib/speech-contr
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({ compile, recognize, consent = true, mode = 'dictation', start, getWindowState } = {}) {
+function fixture({ compile, recognize, consent = true, mode = 'dictation', engine = 'winrt',
+  localCapture, warmLocal, start, getWindowState } = {}) {
   const events = [], records = [], instances = [], diagnostics = [];
   const bindings = {
     SpeechRecognitionResultStatus: { Success: 0, UserCanceled: 5, Unknown: 6 }, SpeechRecognitionScenario: { Dictation: 0 },
@@ -35,7 +36,8 @@ function fixture({ compile, recognize, consent = true, mode = 'dictation', start
     },
   };
   const controller = new SpeechController({ loadBindings: () => bindings, onlineConsent: async () => consent,
-    getMode: () => mode, getIdentity: () => false, getWindowState,
+    getMode: () => mode, getEngine: () => engine, createLocalCapture: localCapture, warmLocal,
+    getIdentity: () => false, getWindowState,
     send: (channel, data) => events.push({ channel, data }), log: (stage, details) => diagnostics.push({ stage, ...details }) });
   return { controller, events, records, instances, diagnostics };
 }
@@ -77,6 +79,22 @@ test('unavailable window diagnostics cannot prevent recognition', async () => {
 
 test('loading capabilities does not activate a recognizer or microphone', () => {
   const f = fixture(); assert.equal(f.controller.initialize(), true); assert.equal(f.instances.length, 0);
+});
+
+test('enabling local wake preloads the keyword model even while Settings pauses capture', async () => {
+  const preloads = [];
+  const f = fixture({ engine: 'sherpa-onnx', warmLocal: async wake => { preloads.push(wake); },
+    localCapture: () => assert.fail('Preload must not open the microphone') });
+  f.controller.initialize();
+  await tick();
+  await f.controller.setPaused(true);
+  await f.controller.setWake(true);
+  await f.controller.setWake(true);
+  await tick();
+  assert.deepEqual(preloads, [false, true]);
+  assert.equal(f.controller.active, null);
+  assert.equal(f.controller.retryTimer, null);
+  await f.controller.shutdown();
 });
 
 test('default speech uses only WinRT continuous dictation', async () => {
@@ -180,4 +198,150 @@ test('bounded native operation times out and errors retain HRESULT and stage adv
   await assert.rejects(bounded(new Promise(() => {}), null, 5), /timed out/);
   const error = errorDetails(new Error('HRESULT 0x80070005 Access denied'));
   assert.equal(error.hresult, '0x80070005'); assert.match(error.advice, /microphone access/);
+});
+
+test('local free-form recognition bypasses WinRT and online consent and releases capture before final output', async () => {
+  let closed = false;
+  const f = fixture({ engine: 'sherpa-onnx', mode: 'commands', consent: false, localCapture: () => ({
+    async recognize({ onReady, onPartial }) {
+      onReady({ sampleRate: 48000, channels: 2, source: 'microphone' });
+      onPartial('private words');
+      return 'private words';
+    },
+    async close() { closed = true; },
+  }) });
+  f.controller.getIdentity = () => assert.fail('Local speech must not require package identity');
+  const send = f.controller.send;
+  f.controller.send = (channel, data) => {
+    if (channel === 'speech-result' && data.final) assert.equal(closed, true);
+    send(channel, data);
+  };
+  await f.controller.startManual();
+  assert.equal(f.instances.length, 0);
+  assert.equal(f.events.at(-1).data.text, 'private words');
+  assert.equal(f.controller.capabilities().recognitionMode, 'dictation');
+  assert.doesNotMatch(JSON.stringify(f.diagnostics), /private words/);
+});
+
+test('local cancellation suppresses late readiness, partials and final words across a new activation', async () => {
+  const pending = deferred();
+  let oldCallbacks, calls = 0;
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async recognize(callbacks) {
+      if (++calls === 1) { oldCallbacks = callbacks; return pending.promise; }
+      return 'new request';
+    },
+    async close() {},
+  }) });
+  const old = f.controller.startManual();
+  await tick();
+  await f.controller.stop(false);
+  await f.controller.startManual();
+  oldCallbacks.onReady({ sampleRate: 16000, channels: 1 });
+  oldCallbacks.onPartial('old request');
+  pending.resolve('old request');
+  await old;
+  assert.deepEqual(f.events.filter(event => event.channel === 'speech-result').map(event => event.data.text), ['new request']);
+  assert.equal(f.events.some(event => event.channel === 'speech-ready'), false);
+});
+
+test('local wake hands off to a command in the same capture and emits final words only after cleanup', async () => {
+  let closed = false, calls = 0;
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async listen({ onReady, onWake, onPartial }) {
+      calls++;
+      onReady({ kind: 'wake', sampleRate: 48000, channels: 1 });
+      onWake();
+      onReady({ kind: 'manual', sampleRate: 48000, channels: 1 });
+      onPartial('private request');
+      return 'private request';
+    },
+    async close() { closed = true; },
+  }) });
+  const send = f.controller.send;
+  f.controller.send = (channel, data) => {
+    if (channel === 'speech-result' && data.final) assert.equal(closed, true);
+    send(channel, data);
+  };
+  await f.controller.setWake(true);
+  await f.controller.startWake();
+  assert.equal(f.controller.capabilities().wakeAvailable, true);
+  assert.equal(f.controller.wakeEnabled, true);
+  assert.equal(f.controller.wakeBlocked, false);
+  assert.equal(calls, 1);
+  assert.equal(f.instances.length, 0);
+  assert.equal(f.events.at(-1).data.text, 'private request');
+  assert.doesNotMatch(JSON.stringify(f.diagnostics), /private request/);
+  await f.controller.shutdown();
+});
+
+test('cancelling local wake during initialization discards its late detection and result', async () => {
+  const pending = deferred();
+  let callbacks;
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async listen(value) { callbacks = value; return pending.promise; },
+    async close() {},
+  }) });
+  f.controller.wakeEnabled = true;
+  const listening = f.controller.startWake();
+  await tick();
+  await f.controller.setWake(false);
+  callbacks.onWake();
+  callbacks.onPartial('cancelled request');
+  pending.resolve('cancelled request');
+  await listening;
+  assert.equal(f.events.some(event => event.channel === 'wake-activate' || event.channel === 'speech-result'), false);
+  assert.equal(f.controller.active, null);
+});
+
+test('local wake startup failures are bounded and never silently open WinRT', async () => {
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async listen() { throw Object.assign(Error('Wake model missing'), { code: 'LOCAL_MODEL_MISSING' }); },
+    async close() {},
+  }) });
+  f.controller.wakeEnabled = true;
+  for (let i = 0; i < 3; i++) {
+    await f.controller.startWake();
+    clearTimeout(f.controller.retryTimer); f.controller.retryTimer = null;
+  }
+  assert.equal(f.controller.wakeBlocked, true);
+  assert.equal(f.instances.length, 0);
+  await f.controller.startWake();
+  await f.controller.shutdown();
+});
+
+test('TTS cancels local wake and cannot accept its delayed activation', async () => {
+  const pending = deferred();
+  let callbacks, closed = false;
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async listen(value) { callbacks = value; return pending.promise; },
+    async close() { closed = true; },
+  }) });
+  f.controller.wakeEnabled = true;
+  const wake = f.controller.startWake();
+  await tick();
+  await f.controller.setSpeaking(true);
+  assert.equal(closed, true);
+  assert.equal(f.events.at(-1).data.enabled, false);
+  assert.match(f.events.at(-1).data.reason, /paused/);
+  callbacks.onWake();
+  pending.resolve('late request');
+  await wake;
+  assert.equal(f.events.some(event => event.channel === 'wake-activate'), false);
+  assert.equal(f.controller.retryTimer, null);
+  await f.controller.shutdown();
+});
+test('local model failure keeps actionable setup advice and never falls back to Windows recognition', async () => {
+  let closed = false;
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => ({
+    async recognize() { throw Object.assign(Error('The offline model is missing.'), {
+      code: 'LOCAL_MODEL_MISSING', advice: 'Run npm run speech:prepare.' }); },
+    async close() { closed = true; },
+  }) });
+  await f.controller.startManual();
+  assert.equal(closed, true);
+  assert.equal(f.instances.length, 0);
+  assert.equal(f.events.at(-1).channel, 'speech-error');
+  assert.equal(f.events.at(-1).data.code, 'LOCAL_MODEL_MISSING');
+  assert.match(f.events.at(-1).data.advice, /npm run speech:prepare/);
 });
