@@ -1,16 +1,46 @@
 /* Speaks text with a Windows OneCore voice to a WAV file, under Wine:
        eva-say <voice token id> <out.wav> <text> [rate] [pitch]
    Rate and pitch use the Windows speech scale of -10 to 10, 0 being the voice's own.
-   Built by lib/linux-eva.js with winegcc. It drives the voice's ISpTTSEngine itself and collects
+   Built with mingw-w64 for packages, or by lib/linux-eva.js with winegcc. It drives the voice's ISpTTSEngine itself and collects
    the audio, so it needs only the engine, the OneCore speech runtime and the voice's registry token. */
 #define COBJMACROS
+#define PSAPI_VERSION 2
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
 #include <psapi.h>
 #include <sapi.h>
-#include <sapiddk.h>
 #include <initguid.h>
+
+/* --- The engine's side of the speech API. Its header, sapiddk.h, comes with Wine's compiler but
+   not with mingw-w64, so the declarations used here are written out for both. */
+typedef enum { SPVST_SENTENCE = 1 } SPVSKIPTYPE;
+typedef struct SPVTEXTFRAG { struct SPVTEXTFRAG *pNext; SPVSTATE State; LPCWSTR pTextStart; ULONG ulTextLen; ULONG ulTextSrcOffset; } SPVTEXTFRAG;
+typedef struct ISpTTSEngineSite { const struct ISpTTSEngineSiteVtbl *lpVtbl; } ISpTTSEngineSite;
+typedef struct ISpTTSEngineSiteVtbl {
+    HRESULT (WINAPI *QueryInterface)(ISpTTSEngineSite *, REFIID, void **);
+    ULONG (WINAPI *AddRef)(ISpTTSEngineSite *);
+    ULONG (WINAPI *Release)(ISpTTSEngineSite *);
+    HRESULT (WINAPI *AddEvents)(ISpTTSEngineSite *, const SPEVENT *, ULONG);
+    HRESULT (WINAPI *GetEventInterest)(ISpTTSEngineSite *, ULONGLONG *);
+    DWORD (WINAPI *GetActions)(ISpTTSEngineSite *);
+    HRESULT (WINAPI *Write)(ISpTTSEngineSite *, const void *, ULONG, ULONG *);
+    HRESULT (WINAPI *GetRate)(ISpTTSEngineSite *, LONG *);
+    HRESULT (WINAPI *GetVolume)(ISpTTSEngineSite *, USHORT *);
+    HRESULT (WINAPI *GetSkipInfo)(ISpTTSEngineSite *, SPVSKIPTYPE *, LONG *);
+    HRESULT (WINAPI *CompleteSkip)(ISpTTSEngineSite *, LONG);
+} ISpTTSEngineSiteVtbl;
+typedef struct ISpTTSEngine { const struct ISpTTSEngineVtbl *lpVtbl; } ISpTTSEngine;
+typedef struct ISpTTSEngineVtbl {
+    HRESULT (WINAPI *QueryInterface)(ISpTTSEngine *, REFIID, void **);
+    ULONG (WINAPI *AddRef)(ISpTTSEngine *);
+    ULONG (WINAPI *Release)(ISpTTSEngine *);
+    HRESULT (WINAPI *Speak)(ISpTTSEngine *, DWORD, REFGUID, const WAVEFORMATEX *, const SPVTEXTFRAG *, ISpTTSEngineSite *);
+    HRESULT (WINAPI *GetOutputFormat)(ISpTTSEngine *, const GUID *, const WAVEFORMATEX *, GUID *, WAVEFORMATEX **);
+} ISpTTSEngineVtbl;
+#define ISpTTSEngine_QueryInterface(engine, riid, obj) (engine)->lpVtbl->QueryInterface(engine, riid, obj)
+#define ISpTTSEngine_Speak(engine, flags, format, wfx, frags, site) (engine)->lpVtbl->Speak(engine, flags, format, wfx, frags, site)
+#define ISpTTSEngine_GetOutputFormat(engine, target, target_wfx, format, wfx) (engine)->lpVtbl->GetOutputFormat(engine, target, target_wfx, format, wfx)
 
 DEFINE_GUID(IID_ISpEventSink, 0xbe7a9cc9, 0x5f9e, 0x11d2, 0x96,0x0f, 0x00,0xc0,0x4f,0x8e,0xe6,0x28);
 DEFINE_GUID(IID_ISpTTSEngineSite, 0x9880499b, 0xcce9, 0x11d2, 0xb5,0x03, 0x00,0xc0,0x4f,0x79,0x73,0x96);
