@@ -41,13 +41,6 @@ cp.execFile=(executable,args,...rest)=>{
   }
   return realExecFile(executable,args,...rest);
 };
-// Linux recognition runs in a worker that records the microphone. Stand in for it with one
-// that reports an unavailable microphone, so the checkup never opens the real device.
-cp.fork=(script,...rest)=>{
-  if(!String(script).endsWith('linux-speech-worker.js'))throw Error('Unexpected child process in checkup: '+script);
-  const worker=new (require('node:events').EventEmitter)();
-  return Object.assign(worker,{connected:true,send:message=>{if(message.type==='start')queueMicrotask(()=>worker.emit('message',{type:'completed',id:message.id,status:10}));}});
-};
 require('../main.js');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const checks = [];

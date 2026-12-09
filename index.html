@@ -324,20 +324,20 @@
                     </div>
                   </div>
 
-                  <p class="setting-hint">Local English works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
+                  <p class="setting-hint" data-linux="Local English works offline and lets you choose a microphone below.">Local English works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
-                      <option value="dictation" data-linux="Dictation (offline)">Online dictation</option>
+                      <option value="dictation">Online dictation</option>
                       <option value="commands">Built-in commands (offline)</option>
                       <option value="local">Local English (offline)</option>
                     </select>
                   </div>
                   <div id="local-speech-settings" hidden>
-                    <p class="setting-hint">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
+                    <p class="setting-hint" data-linux="Local speech uses sherpa-onnx on this computer; nothing you say is sent online. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
                     <div class="setting-item">
                       <label for="speech-input-select">Microphone</label>
-                      <select id="speech-input-select"><option value="">Windows default</option></select>
+                      <select id="speech-input-select"><option value="" data-linux="System default">Windows default</option></select>
                     </div>
                     <button id="refresh-speech-inputs" class="settings-button" type="button">Refresh microphones</button>
                     <p id="speech-input-status" class="setting-hint" role="status"></p>

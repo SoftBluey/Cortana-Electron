@@ -1054,6 +1054,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (isLinux) {
         // Same layout on Linux; index.html carries replacements for wording that names Windows.
         for (const element of document.querySelectorAll('[data-linux]')) element.textContent = element.dataset.linux;
+        // Windows recognition does not exist here; Local English is the one recognition engine.
+        for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
     }
     movableToggle = document.getElementById('movable-toggle');
     pitchSlider = document.getElementById('pitch-slider');
@@ -1383,7 +1385,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const message = typeof error === 'string' ? error : error?.message;
         const localAdvice = {
             LOCAL_INPUT_MISSING: 'Your selected microphone is unavailable. Reconnect it or choose a microphone in Speech settings.',
-            LOCAL_INPUT_FAILED: "I couldn't start the microphone. Check Windows microphone access and your selected input in Speech settings.",
+            LOCAL_INPUT_FAILED: `I couldn't start the microphone. Check ${isLinux ? 'your system sound settings' : 'Windows microphone access'} and your selected input in Speech settings.`,
             LOCAL_INPUT_STALLED: 'Your microphone stopped sending audio. Reconnect it or choose another input, then try again.',
             LOCAL_INPUT_OVERFLOW: 'Local speech could not keep up with the microphone. Try again, or type your request.',
             LOCAL_MODEL_MISSING: 'The offline speech model is missing. Run npm run speech:prepare for a source build, or repair the installed app.',
@@ -2208,7 +2210,7 @@ async function refreshLocalSpeechInputs() {
         if (generation !== localSpeechInputRefresh || recognitionEngine !== 'sherpa-onnx') return;
         if (!result.success) { status.textContent = result.error; return; }
         localSpeechDevices = result.inputs;
-        select.replaceChildren(new Option('Windows default', ''));
+        select.replaceChildren(new Option(systemName + ' default', ''));
         for (const [index, device] of localSpeechDevices.entries()) {
             select.add(new Option(device.label || 'Microphone ' + (index + 1), device.id));
         }
@@ -2216,7 +2218,7 @@ async function refreshLocalSpeechInputs() {
         if (missing) select.add(new Option('Saved microphone (unavailable)', speechInputDeviceId));
         select.value = speechInputDeviceId;
         status.textContent = missing ? 'Your saved microphone is unavailable. Choose another input or reconnect it.' :
-            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : 'No microphones are available. Check Windows Sound settings.';
+            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : `No microphones are available. Check ${isLinux ? 'your system sound' : 'Windows Sound'} settings.`;
         model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
             'English recognition and wake models installed. Checksums are verified before listening.' :
             'English recognition model installed. Run npm run speech:prepare to add the local wake model.') :
@@ -2234,7 +2236,7 @@ async function refreshSpeechDiagnostics() {
     let deviceLabel = 'Default input device';
     if (recognitionEngine === 'sherpa-onnx') {
         const input = localSpeechDevices.find(device => speechInputDeviceId ? device.id === speechInputDeviceId : device.isDefault);
-        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : 'Windows default microphone');
+        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : systemName + ' default microphone');
     } else try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const defaultInput =
