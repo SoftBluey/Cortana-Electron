@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createBindings, closestPhrase } = require('../lib/linux-speech');
+const { createBindings, closestPhrase, defaultCapture } = require('../lib/linux-speech');
 const { SpeechController } = require('../lib/speech-controller');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -81,6 +81,19 @@ test('wake listening has no silence limit and only the wake phrase opens a reque
   assert.equal(f.events.some(event => event.channel === 'wake-activate'), true);
   assert.deepEqual(worker.sent.map(message => [message.type, message.endless]).slice(-2), [['stop', undefined], ['start', false]]);
   await f.controller.shutdown();
+});
+
+test('the microphone is read with parec, or with arecord where parec is not installed', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cortana-capture-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const name of ['pulse', 'alsa', 'empty']) fs.mkdirSync(path.join(dir, name));
+  fs.writeFileSync(path.join(dir, 'pulse', 'parec'), '');
+  fs.writeFileSync(path.join(dir, 'alsa', 'arecord'), '');
+  const chosen = (...names) => defaultCapture(names.map(name => path.join(dir, name)).join(':'))[0];
+  assert.equal(chosen('alsa', 'pulse'), 'parec');
+  assert.equal(chosen('empty', 'alsa'), 'arecord');
+  assert.equal(chosen('empty'), 'parec');
+  assert.deepEqual(defaultCapture(path.join(dir, 'alsa')).slice(1), ['-q', '-t', 'raw', '-f', 'S16_LE', '-r', '16000', '-c', '1']);
 });
 
 test('a missing model is reported before any process or microphone is started', async () => {
