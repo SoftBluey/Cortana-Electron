@@ -42,7 +42,7 @@ redistribution rights for Microsoft's artwork or voices.
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
 | `lib/linux-speech.js`, `lib/linux-speech-worker.js` | Linux recognition behind `lib/speech-controller.js`: WinRT-shaped bindings that drive a worker process, which holds the sherpa-onnx model from `speech-model/` and records the default microphone through `parec`, or `arecord` where `parec` is not installed. |
-| `lib/linux-eva.js`, `lib/linux-eva-say.c` | The Eva voice on Linux: setup copies the speech engine, runtime and Eva files from a mounted Windows installation into a private Wine prefix under the profile's `eva-voice/`, builds the C helper with `winegcc` and speaks replies through it. No Microsoft file may be added to the repository or the packages. |
+| `lib/linux-eva.js`, `lib/linux-eva-say.c` | The Eva voice on Linux: setup copies the speech engine, runtime and Eva files from a mounted Windows installation, or out of a Windows ISO with 7-Zip, into a private Wine prefix under the profile's `eva-voice/` and speaks replies through the C helper. Packages carry the helper as `lib/linux-eva-say.exe`, built with mingw-w64 by the Linux build workflow and ignored by Git; without it setup builds the helper with `winegcc`. No Microsoft file may be added to the repository or the packages. |
 | `lib/linux.js` | Linux counterparts used by `main.js` when `process.platform` is `linux`: desktop-entry application scan and launch, tool and power command mapping, `pactl` volume, MPRIS media over `dbus-send`, and the XDG autostart entry behind `lib/startup.js`. |
 | `fonts/` | Icon fallback for systems without Segoe MDL2 Assets, rebuilt with `scripts/build-icon-font.py`. Add a glyph there when the UI uses a new icon code point. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory, and default playback-device volume/mute control, respectively. Speech recognition itself runs through WinRT in JavaScript. |
@@ -81,8 +81,8 @@ desktop actions must also intercept the Linux tools (`pactl`, `dbus-send`, launc
 desktop entries); a Windows-only interception changes the real desktop on Linux.
 Helpers that start listening must replace the speech worker (`child_process.fork`),
 as `scripts/checkup.cjs` does, or they record from the real microphone. Helpers must
-not click **Set up Eva voice**: it starts Wine and copies files from a mounted Windows
-installation. Every Wine command must carry the private `WINEPREFIX`, so that no other
+not click **Set up Eva voice** or **Use a Windows ISO...**: they start Wine and copy
+files from a Windows installation or ISO. Every Wine command must carry the private `WINEPREFIX`, so that no other
 prefix on the computer is touched.
 Asset file names are case-sensitive there.
 
@@ -296,7 +296,7 @@ user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
 The only tracked CI workflow is `.github/workflows/linux-build.yml`. It runs the syntax
-check and unit tests, builds the AppImage, which Windows cannot build, and starts it once
+check and unit tests, compiles the Eva helper, builds the AppImage, which Windows cannot build, and starts it once
 with `--diagnostic-smoke` on the runner's stock Ubuntu (no libfuse2, sandbox restricted). A pushed `v*`
 tag attaches the AppImage and `SHA256SUMS-linux.txt` to that tag's release; pushing such
 a tag is therefore a publication and needs the same authorization. A manual run only
