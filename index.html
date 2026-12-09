@@ -314,13 +314,25 @@
                     </div>
                   </div>
 
-                  <p class="setting-hint">Cortana uses the default microphone in Windows Sound settings. Online dictation accepts natural phrases and needs Windows online speech recognition. Built-in commands recognise a limited set of phrases offline; you can always type a command.</p>
+                  <p class="setting-hint">Local English works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
                       <option value="dictation">Online dictation</option>
                       <option value="commands">Built-in commands (offline)</option>
+                      <option value="local">Local English (offline)</option>
                     </select>
+                  </div>
+                  <div id="local-speech-settings" hidden>
+                    <p class="setting-hint">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
+                    <div class="setting-item">
+                      <label for="speech-input-select">Microphone</label>
+                      <select id="speech-input-select"><option value="">Windows default</option></select>
+                    </div>
+                    <button id="refresh-speech-inputs" class="settings-button" type="button">Refresh microphones</button>
+                    <p id="speech-input-status" class="setting-hint" role="status"></p>
+                    <p id="local-speech-model-status" class="setting-hint" role="status"></p>
+                    <p class="setting-hint">The selected microphone closes after your request. A Bluetooth headset can still switch to hands-free audio while its microphone is open.</p>
                   </div>
                   <div class="setting-item">
                     <label for="listening-sounds-toggle">Listening sounds</label>
@@ -333,6 +345,8 @@
                       <span class="slider"></span>
                     </label>
                   </div>
+                  <p id="hey-cortana-status" class="setting-hint" role="status">Wake listening is off.</p>
+                  <p class="setting-hint">Wake listening keeps the microphone open while enabled. A Bluetooth headset may stay in hands-free audio mode. Leave it off to listen only after pressing the microphone button or shortcut.</p>
                 </div>
                 <div class="settings-section">
                   <h2>Custom Actions</h2>
@@ -628,6 +642,7 @@
             placeholder="Type here to search"
             autocomplete="off"
           ></textarea>
+          <div id="speech-text" aria-hidden="true" hidden><span id="speech-words"></span><span id="speech-gibberish"></span></div>
           <button id="mic-btn" class="mic-btn" title="Voice search">
             <img id="mic-icon" alt="Microphone" />
           </button>

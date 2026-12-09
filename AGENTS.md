@@ -34,13 +34,14 @@ redistribution rights for Microsoft's artwork or voices.
 | `renderer.js` | UI state and navigation, search and command routing, Notebook/settings/reminder views, speech playback, `GifRenderer` and `AnimationManager`. |
 | `preload.js`, `lib/ui-bridge.js` | Named `window.cortana` capabilities and the renderer's compatibility wrapper. The renderer's `ipcRenderer` variable is this wrapper, not unrestricted Electron IPC. |
 | `index.html`, `style.css` | UI markup, Content Security Policy, shared styling, motion and responsive behaviour. Browser helper scripts load before `renderer.js`; preserve their dependency order. |
-| `lib/speech-controller.js` | WinRT recognition, wake/manual capture coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
+| `lib/speech-controller.js` | Shared WinRT/local recognition lifecycle, wake/manual coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
+| `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js` | Local English recognition and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff and pinned model/checksum manifests. |
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
-| `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory, and default playback-device volume/mute control, respectively. Speech recognition itself runs through WinRT in JavaScript. |
+| `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
 | `build/installer.nsh` | NSIS hook for the installed launch target and the managed Start Menu shortcut during upgrades. |
@@ -70,8 +71,10 @@ Run commands from the repository root:
 | Command | Purpose and limits |
 | --- | --- |
 | `npm ci` | Install locked dependencies; `postinstall` runs `electron-builder install-app-deps`. |
-| `npm start` | Start source development; `prestart` ensures matching WinRT bindings. This uses the normal app profile. |
+| `npm start` | Start source development. The prestart check ensures matching WinRT bindings and prepares the pinned local speech models. This uses the normal app profile. |
 | `npm start -- --speech-debug` | Opt-in speech stage logging for deliberate troubleshooting. |
+| `npm run speech:prepare` | Download/verify pinned English recognition and wake models into ignored `.speech-models/`; required before local source listening, not microphone capture itself. |
+| `npm run speech:smoke` | Native recognition/wake fixtures and disposable-profile UI checks; no microphone by default. Add `--classic`, `--native-only --benchmark`, or `--packaged --native-only` as appropriate. `--capture-probe --native-only` deliberately opens real default capture briefly without recording audio/transcripts. |
 | `npm run check` | JavaScript syntax checks across app files, `lib`, `scripts` and `test`; not a linter or type checker. |
 | `npm test` | Node's built-in test runner over `test/*.test.cjs`. Some tests extract renderer code into a VM; passing these alone does not establish real UI/native behaviour. |
 | `npm run smoke -- --workflows` | Real Electron UI workflows in a disposable profile; default is movable mode. Microphone actions are simulated. |
@@ -82,7 +85,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Ensure bindings and build the default NSIS Windows installer into `dist/`. Does not publish a release. |
+| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the default NSIS installer into `dist/`. Publishing and auto-detected updater metadata are disabled. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
@@ -169,14 +172,36 @@ engine preference is separate from embedded results. Optional Everything file
 search uses a local HTTP service; preserve its loopback-only access. Check offline,
 timeout and unavailable-service behaviour when changing these integrations.
 
-Recognition uses `@microsoft/dynwinrt` and generated Windows bindings. Keep the
+Windows recognition uses `@microsoft/dynwinrt` and generated bindings. Keep the
 runtime and code generator versions matched, and inspect `winapp.yaml` and
 `package.json` binding inputs together. `.winapp/` is generated and ignored;
 `scripts/ensure-bindings.cjs` checks an input signature before restoring it.
 Regenerate through the existing tooling rather than editing generated bindings.
 
+The default Windows x64 path uses pinned `sherpa-onnx-node` and `node-cpal` dependencies
+in an owned `utilityProcess` that caches verified models across sessions. Keep
+native work off main/renderer and retain named IPC only. Wait for the worker to
+acknowledge microphone release before final results or another capture. If close
+fails, wait for worker exit. Preloading must never open the microphone.
+The microphone picker applies only to local recognition; unavailable saved
+inputs must not silently become a different microphone. Local wake stays opt-in,
+uses its pinned keyword model and hands the command to the same capture.
+It must not reopen WinRT capture as a fallback. Recoverable CPAL `XRUN` and
+real-time scheduling warnings are logged/coalesced, not treated as fatal input
+failures; stalls, queue overflow and unavailable/denied devices remain explicit errors.
+
+Keep the model revision, exact file set, hashes and licenses consistent across
+`lib/speech-model.js`, preparation and `extraResources`. Models are generated/
+downloaded assets under ignored `.speech-models`, never personal profile data.
+Only the required Windows capture binary belongs in the package. Use Windows
+namespaced paths for native readers and JS-owned fixture buffers for Electron's
+memory cage. Keep dependency notices/provenance review separate from local
+prototype success.
+
 Maintain one coordinated microphone lifecycle, bounded native operations,
 unsubscription/disposal and cancellation before TTS. Wake listening is opt-in.
+The compact window cancels a pending command on dismissal and re-arms wake
+once hidden. Complete the expansion before dispatching the voice command.
 Recognition failures and the physical speaker pop are documented unresolved
 problems on affected systems: mocks, initialized bindings and a successful build
 are not evidence that either is fixed. Confirm real results on affected hardware

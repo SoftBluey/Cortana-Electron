@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "8.2.1",
+  "version": "8.3.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "author": "BlueySoft",
@@ -14,11 +14,13 @@
     "smoke": "electron scripts/smoke.cjs",
     "checkup": "electron scripts/checkup.cjs",
     "start": "electron .",
-    "prestart": "node scripts/ensure-bindings.cjs",
+    "prestart": "node scripts/ensure-bindings.cjs && node scripts/ensure-speech-model.cjs",
     "postinstall": "electron-builder install-app-deps",
     "generate-bindings": "node scripts/ensure-bindings.cjs --force",
-    "dist": "node scripts/ensure-bindings.cjs && electron-builder",
-    "dist:msix": "node scripts/ensure-bindings.cjs && electron-builder --win appx",
+    "speech:prepare": "node scripts/ensure-speech-model.cjs",
+    "speech:smoke": "electron scripts/local-speech-smoke.cjs",
+    "dist": "node scripts/ensure-speech-model.cjs && node scripts/ensure-bindings.cjs && electron-builder --publish never",
+    "dist:msix": "node scripts/ensure-speech-model.cjs && node scripts/ensure-bindings.cjs && electron-builder --win appx --publish never",
     "identity:dev": "node scripts/dev-identity.cjs",
     "identity:remove": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/remove-debug-identity.ps1",
     "smoke:productivity": "electron scripts/productivity-smoke.cjs",
@@ -28,7 +30,9 @@
     "@microsoft/dynwinrt": "0.1.0-preview.24",
     "city-timezones": "^1.3.1",
     "gifuct-js": "^2.1.2",
+    "node-cpal": "1.0.0",
     "node-edge-tts": "1.2.12",
+    "sherpa-onnx-node": "2.0.3",
     "ws": "8.23.1"
   },
   "devDependencies": {
@@ -41,6 +45,7 @@
     "appId": "com.blueysoft.cortana-electron",
     "productName": "Cortana Electron",
     "icon": "assets/icon.ico",
+    "publish": null,
     "files": [
       "LICENSE",
       "main.js",
@@ -49,7 +54,16 @@
       "index.html",
       "style.css",
       "lib/**",
-      ".winapp/bindings/**"
+      ".winapp/bindings/**",
+      "!node_modules/node-cpal/bin/backend-*/**",
+      "!node_modules/node-cpal/bin/darwin-*/**",
+      "!node_modules/node-cpal/bin/linux-*/**",
+      "!node_modules/node-cpal/docs/**",
+      "!node_modules/node-cpal/examples/**"
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-win-*/**",
+      "node_modules/node-cpal/**"
     ],
     "extraResources": [
       {
@@ -67,6 +81,35 @@
       {
         "from": "synthesize-speech.ps1",
         "to": "synthesize-speech.ps1"
+      },
+      {
+        "from": "build/speech-notices",
+        "to": "speech-notices"
+      },
+      {
+        "from": ".speech-models/zipformer-en-streaming",
+        "to": "speech-models/zipformer-en-streaming",
+        "filter": [
+          "encoder-epoch-99-avg-1-chunk-16-left-64.int8.onnx",
+          "decoder-epoch-99-avg-1-chunk-16-left-64.onnx",
+          "joiner-epoch-99-avg-1-chunk-16-left-64.onnx",
+          "tokens.txt",
+          "README.md",
+          "LICENSE.txt"
+        ]
+      },
+      {
+        "from": ".speech-models/zipformer-en-wake",
+        "to": "speech-models/zipformer-en-wake",
+        "filter": [
+          "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+          "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+          "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+          "tokens.txt",
+          "keywords.txt",
+          "README.md",
+          "LICENSE.txt"
+        ]
       }
     ],
     "win": {

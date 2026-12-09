@@ -56,13 +56,31 @@ test('unit labels preserve SI abbreviations and irregular plurals', () => {
   assert.equal(vm.runInContext("convertUnit(2,'kg','m')", context), null);
 });
 test('city-time questions select the location and leave time-complexity queries alone', () => {
-  const code = source.slice(source.indexOf('const assistantSkills ='), source.indexOf('async function executeAssistantSkill('));
+  const code = source.slice(source.indexOf('function matchCalculation('), source.indexOf('async function executeAssistantSkill('));
   const context = vm.createContext({ priorityCommands: [] }); vm.runInContext(code, context);
-  for (const value of ['what time is it in Tokyo?', 'what is the time in Tokyo', "what's the time for Tokyo"]) {
+  vm.runInContext(temporal, context);
+  for (const value of ['what time is it in Tokyo?', 'what is the time in Tokyo', "what's the time for Tokyo", 'tell me the time in Tokyo']) {
     context.input = value;
     assert.equal(vm.runInContext('matchAssistantSkill(input).context.kind', context), 'location');
   }
+  assert.equal(vm.runInContext("matchAssistantSkill('tell me the time right now').context.kind", context), 'local');
   assert.equal(vm.runInContext("matchAssistantSkill('what is the time complexity of sorting')", context), null);
+});
+
+test('spoken calculations reach the existing calculator without consuming unrelated phrases', () => {
+  const code = source.slice(source.indexOf('function matchCalculation('), source.indexOf('const assistantSkills ='));
+  const evaluator = source.slice(source.indexOf('function calculateResponse('), source.indexOf('async function getWeather('));
+  const context = vm.createContext({ createAssistantResponse: (text, options) => ({ text, ...options }) });
+  vm.runInContext(temporal + code + evaluator, context);
+  for (const [input, answer] of [['4 plus 4', 8], ['What is four plus four?', 8], ['twenty four divided by six', 4],
+    ['seven times eight.', 56], ['negative 4 minus two', -6], ['How much is 2.5 multiplied by four?', 10]]) {
+    context.input = input;
+    assert.equal(vm.runInContext('calculateResponse(matchCalculation(input)).text', context), 'The answer is ' + answer + '.', input);
+  }
+  for (const input of ['plus size clothing', 'four plus four lyrics', 'four five plus six', 'times square', 'remind me to calculate four plus four']) {
+    context.input = input;
+    assert.equal(vm.runInContext('matchCalculation(input)', context), null, input);
+  }
 });
 
 function timerCommandFixture() {
@@ -87,6 +105,8 @@ test('timer duration can come before or after timer without losing units or name
     ['SET A TWO HOUR TIMER', [2, 'hour', 7200000, '']],
     ['set a timer about 2 hrs', [2, 'hr', 7200000, '']],
     ['  start a timer for 5 seconds  ', [5, 'second', 5000, '']],
+    ['Set timer for five minutes.', [5, 'minute', 300000, '']],
+    ['Start five minute timer called Tea', [5, 'minute', 300000, 'Tea']],
   ]) {
     assert.equal(fixture.run(query), true, query);
     assert.deepEqual(fixture.calls.at(-1), expected, query);

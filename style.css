@@ -51,39 +51,35 @@ body.movable-mode {
 }
 
 #app-container {
+    --panel-travel: 40px;
     position: absolute;
     bottom: 0;
     left: 0;
     width: 360px;
     height: 640px;
     opacity: 0;
-    transform: translateY(100%);
+    transform: translateY(var(--panel-travel));
     contain: paint;
     background: #171717;
-    transition: transform var(--motion-exit) cubic-bezier(.7, 0, 1, .5), opacity 83ms linear;
+    transition: transform 220ms cubic-bezier(.5, 0, .9, .65), opacity 170ms ease-in 30ms;
 }
 
 body.movable-mode #app-container {
     position: static;
     height: 100vh;
     width: 100vw;
-    opacity: 1;
-    transform: none;
 }
 
 #app-container.visible {
     opacity: 1;
     transform: none;
-    transition: transform var(--motion-enter) var(--motion-ease), opacity 167ms linear;
+    transition: transform var(--motion-enter) var(--motion-ease), opacity 210ms ease-out;
 }
 
 body.slim-mode #app-container {
-    height: 220px;
-    transition: transform var(--motion-enter) var(--motion-ease), opacity 167ms linear, height var(--motion-enter) var(--motion-ease);
-    overflow: visible;
-}
-body.slim-mode .main-container {
-    overflow: visible;
+    --panel-travel: 24px;
+    position: absolute;
+    height: min(220px, 100vh);
 }
 body.slim-mode #drag-bar,
 body.slim-mode #settings-btn,
@@ -94,19 +90,21 @@ body.slim-mode #reminder-container,
 body.slim-mode #settings-container {
     display: none;
 }
-body.slim-mode #circle-canvas {
-    top: -70px !important;
-    transform: translateX(-50%) scale(0.5) !important;
-    transition: none !important;
-}
-body.slim-mode #animation-container {
-    transition: none !important;
+body.slim-mode #animation-container #circle-canvas {
+    /* The GIF has transparent space above the ring. Align its visible pixels to the header. */
+    top: -12px;
+    transform: translateX(-50%) scale(.5);
+    transition: none;
 }
 body.slim-mode #close-btn {
     position: absolute;
     top: 8px;
     right: 8px;
     z-index: 10;
+}
+body.slim-mode #search-bar,
+body.slim-mode #speech-text {
+    max-height: 88px;
 }
 body.slim-mode #search-bar {
     pointer-events: none;
@@ -554,6 +552,43 @@ body.slim-mode #search-panel {
 #search-bar::placeholder {
     color: #a2a2a2;
     opacity: 1;
+}
+
+/* While listening, the field's text is drawn by #speech-text so recognized
+   words stay white or black and only the trailing visualizer word is gray. */
+#search-bar.speech-rendering {
+    color: transparent !important;
+    caret-color: transparent;
+    overflow: hidden;
+}
+
+#speech-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 48px 12px 45px;
+    font-size: 16px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    overflow: hidden;
+    max-height: 145px;
+    pointer-events: none;
+    color: white;
+}
+
+#speech-text[hidden] {
+    display: none;
+}
+
+#search-bar:focus + #speech-text,
+#app-container.search-panel-open .search-container #speech-text {
+    color: black;
+}
+
+#speech-gibberish {
+    color: #888888;
 }
 
 .mic-btn {
@@ -1631,7 +1666,27 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 #speech-troubleshooting:not([open]) > :not(summary) { display: none; }
 body.slim-mode #cortana-navigation { display: none; }
 body.slim-mode #cortana-container { left: 0; width: 100%; }
-@media (prefers-reduced-motion: reduce) { #cortana-navigation { transition: none; } }
+
+/* The compact voice bar stays anchored while the surrounding panel opens. */
+body.movable-mode #app-container.wake-expanding {
+    position: absolute;
+}
+#app-container.wake-expanding #cortana-container {
+    transition: left var(--motion-enter) var(--motion-ease), width var(--motion-enter) var(--motion-ease);
+}
+#app-container.wake-expanding #circle-canvas {
+    transition: top var(--motion-enter) var(--motion-ease), transform var(--motion-enter) var(--motion-ease);
+}
+#app-container.wake-expanding #cortana-navigation {
+    pointer-events: none;
+}
+#app-container.wake-expanding #content-wrapper {
+    visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+    #cortana-navigation, #app-container.wake-expanding #cortana-container,
+    #app-container.wake-expanding #circle-canvas { transition: none; }
+}
 
 /* Settings occupy the remaining pane; controls wrap instead of compressing. */
 .settings-content { padding: 0 16px; min-width: 0; container-type: inline-size; }

@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, globalShortcut } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
 const root=path.resolve(__dirname,'..'),output=path.join(root,'.verification');fs.mkdirSync(output,{recursive:true});
 const movable=process.argv.includes('--movable'),dismiss=process.argv.includes('--dismiss'),cancel=process.argv.includes('--cancel');
+const reduced=process.argv.includes('--reduced');
 const label=process.argv.find(arg=>arg.startsWith('--label='))?.slice(8)||'close';
 app.setPath('userData',fs.mkdtempSync(path.join(output,'close-')));app.setAppPath(root);app.setLoginItemSettings=()=>{};
 const shortcut='CommandOrControl+Shift+Alt+F12';let reopen;
@@ -18,12 +19,24 @@ app.whenReady().then(async()=>{
  try{
   let win;for(let i=0;i<100&&!win;i++){win=BrowserWindow.getAllWindows()[0];if(!win)await delay(50);}
   if(!win)throw Error('No window');await delay(5000);win.show();win.focus();
+  win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+   features:[{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]
+  });
   const js=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
-  await js("appContainer.classList.add('visible');window.closeProbe={events:[]};appContainer.addEventListener('transitionend',event=>{if(event.target===appContainer)closeProbe.events.push({property:event.propertyName,elapsed:event.elapsedTime});});");
+  await js(`
+   appContainer.classList.add('visible');
+   window.closeProbe={events:[]};
+   appContainer.addEventListener('transitionend', event=>{
+    if(event.target===appContainer) closeProbe.events.push({
+     property:event.propertyName, elapsed:event.elapsedTime, entering:appContainer.classList.contains('visible')
+    });
+   });
+  `);
   await delay(350);
   app.on('before-quit',()=>{
    if(quitObserved||started===undefined)return;quitObserved=true;
-   const passed=!dismiss&&!cancel&&acknowledged&&(movable||ackMs>=130);
+   const passed=!dismiss&&!cancel&&acknowledged&&(reduced||ackMs>=130);
    save({passed,dismiss,movable,viaNativeClose:process.argv.includes('--native'),acknowledged,ackMs,quitObserved});
    if(!passed)app.exit(1);
   });
@@ -31,13 +44,22 @@ app.whenReady().then(async()=>{
   if(process.argv.includes('--native'))win.close();else await js("document.getElementById('close-btn').click();");
   if(cancel){
    await delay(40);if(!reopen)throw Error('Reopen shortcut unavailable');reopen();
-   await delay(450);const visible=await js("return appContainer.classList.contains('visible');");
+   await delay(650);const visible=await js("return appContainer.classList.contains('visible');");
    const passed=win.isVisible()&&visible&&!acknowledged&&!quitObserved;
    save({passed,cancelled:true,visible:win.isVisible(),containerVisible:visible,acknowledged,quitObserved});app.exit(passed?0:1);
   }else if(dismiss){
-   await delay(600);const events=await js('return closeProbe.events;');
-   const passed=!win.isVisible()&&acknowledged&&!quitObserved&&(movable||events.some(e=>e.property==='transform'&&e.elapsed>=.13));
-   save({passed,dismiss:true,movable,ackMs,events,visible:win.isVisible(),quitObserved});app.exit(passed?0:1);
+   await delay(600);
+   const hidden=!win.isVisible();
+   if(!reopen)throw Error('Reopen shortcut unavailable');
+   reopen();
+   await delay(420);
+   const events=await js('return closeProbe.events;');
+   const motionPassed=reduced ? events.length===0 :
+    events.some(e=>!e.entering&&e.property==='transform'&&e.elapsed>=.18) &&
+    events.some(e=>e.entering&&e.property==='transform'&&e.elapsed>=.26);
+   const passed=hidden&&acknowledged&&!quitObserved&&win.isVisible()&&motionPassed;
+   save({passed,dismiss:true,movable,reduced,ackMs,events,hidden,reopened:win.isVisible(),quitObserved});
+   app.exit(passed?0:1);
   }else{
    await delay(2000);throw Error('Quit did not finish');
   }

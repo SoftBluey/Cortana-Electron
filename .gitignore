@@ -3,6 +3,7 @@ err.log
 out.log
 .winapp
 .verification/
+.speech-models/
 dist/
 node_modules/
 cortana_strings.txt

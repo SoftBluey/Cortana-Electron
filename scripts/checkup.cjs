@@ -79,6 +79,8 @@ app.whenReady().then(async () => {
       } return true;
     `);
     await run('Unconfirmed online speech consent keeps the microphone closed and typing available', `
+      const selected = await cortana.setSettings({recognitionEngine:'winrt', recognitionMode:'dictation'});
+      if (!selected.success) return selected;
       const error = await new Promise(resolve => {
         const timeout = setTimeout(() => { unsubscribe(); resolve(''); }, 3000);
         const unsubscribe = cortana.onSpeechError(message => {

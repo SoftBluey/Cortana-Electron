@@ -61,7 +61,6 @@ let heyCortanaEnabled = false;
 let everythingPort = 80;
 let blurCleanupTimer = null;
 let suppressThemeInput = false;
-let wakeTriggered = false;
 
 let activeTimerId = null;
 let timerCountdownInterval = null;
@@ -838,17 +837,30 @@ function applyMovableModeStyles(isMovable) {
 }
 
 function autoResizeSearchBar() {
-    if (!searchBar.value) {
+    const overlay = document.getElementById('speech-text');
+    if (!overlay.hidden) {
+        overlay.style.height = '';
+        searchBar.style.height = `${Math.min(Math.max(overlay.scrollHeight, 45), 145)}px`;
+        overlay.style.height = searchBar.style.height;
+        overlay.scrollTop = overlay.scrollHeight;
+    } else if (searchBar.value) {
+        searchBar.style.height = 'auto';
+        searchBar.style.height = `${Math.min(searchBar.scrollHeight, 145)}px`;
+    } else {
         searchBar.style.height = '';
-        return;
     }
+}
 
-    searchBar.style.height = 'auto';
-    searchBar.style.height =
-        Math.min(searchBar.scrollHeight, 145) + 'px';
+function clearSpeechText() {
+    const overlay = document.getElementById('speech-text');
+    overlay.hidden = true;
+    overlay.style.height = '';
+    for (const part of overlay.children) part.textContent = '';
+    searchBar.classList.remove('speech-rendering');
 }
 
 function clearSearchBar() {
+    clearSpeechText();
     searchBar.value = '';
     searchBar.style.height = '';
     autoResizeSearchBar();
@@ -889,8 +901,22 @@ window.addEventListener('DOMContentLoaded', async () => {
     setupFirstRun();
 
     let cancelWindowClose = null;
+    let wakeExpansion = null;
+    let wakeAnimations = [];
+    const navigation = document.getElementById('cortana-navigation');
+    function clearWakeMotion() {
+        for (const animation of wakeAnimations) animation.cancel();
+        wakeAnimations = [];
+        navigation.inert = false;
+        appContainer.classList.remove('wake-expanding');
+    }
     function revealAppContainer() {
-        if (cancelWindowClose) cancelWindowClose();
+        if (cancelWindowClose) {
+            cancelWindowClose();
+            if (micBtn.classList.contains('listening') || searchBar.classList.contains('speech-rendering')) resetSpeechUI();
+            if (!wakeExpansion) clearWakeMotion();
+        }
+        appContainer.inert = false;
         if (!appContainer.classList.contains('visible')) {
             // Establish the hidden position before starting the existing slide.
             void appContainer.offsetWidth;
@@ -899,14 +925,49 @@ window.addEventListener('DOMContentLoaded', async () => {
         refreshVisualActivity();
     }
 
+    function expandWakeWindow() {
+        if (wakeExpansion) return wakeExpansion;
+        if (!document.body.classList.contains('slim-mode')) return Promise.resolve(true);
+        const expansion = (async () => {
+            const fullHeight = await ipcRenderer.invoke('expand-wake-window').catch(() => false);
+            if (!fullHeight || wakeExpansion !== expansion) return false;
+            const compactHeight = appContainer.offsetHeight;
+            appContainer.classList.add('wake-expanding');
+            navigation.inert = true;
+            void appContainer.offsetHeight;
+            document.body.classList.remove('slim-mode');
+            setStateActive();
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const timing = { duration: 300, easing: 'cubic-bezier(.1,.9,.2,1)' };
+                wakeAnimations = [
+                    appContainer.animate([{ height: `${compactHeight}px` }, { height: `${fullHeight}px` }], timing),
+                    navigation.animate([
+                        { opacity: 0, transform: 'translateX(-24px)' },
+                        { opacity: 1, transform: 'none' },
+                    ], timing),
+                ];
+                await Promise.allSettled(wakeAnimations.map(animation => animation.finished));
+            }
+            if (wakeExpansion !== expansion) return false;
+            const completed = await ipcRenderer.invoke('expand-wake-window', true).catch(() => false);
+            return completed && wakeExpansion === expansion;
+        })().finally(() => {
+            if (wakeExpansion === expansion) {
+                wakeExpansion = null;
+                clearWakeMotion();
+            }
+        });
+        wakeExpansion = expansion;
+        return expansion;
+    }
+
     ipcRenderer.on('trigger-enter-animation', (event, { timeSinceHidden }) => {
-        if (wakeTriggered) {
-            wakeTriggered = false;
+        if (document.body.classList.contains('slim-mode')) {
             revealAppContainer();
-            startSpeechUI();
+            void expandWakeWindow();
             return;
         }
-        if (speechActive || document.body.classList.contains('slim-mode')) {
+        if (speechActive || wakeExpansion) {
             revealAppContainer();
             return;
         }
@@ -1044,9 +1105,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     new Image().src = drumrollSound.src;
 
     document.getElementById('close-btn').addEventListener('click', () => {
-        if (document.body.classList.contains('slim-mode')) {
-            stopSpeechRecognition();
-            document.body.classList.remove('slim-mode');
+        if (document.body.classList.contains('slim-mode') || wakeExpansion) {
             ipcRenderer.send('close-app');
             return;
         }
@@ -1057,14 +1116,32 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     });
     
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented &&
+            (document.body.classList.contains('slim-mode') || wakeExpansion)) {
+            event.preventDefault();
+            ipcRenderer.send('close-app');
+        }
+    });
+
     // Search bar event listeners
     searchBar.addEventListener('input', onSearchInput);
     searchBar.addEventListener('input', autoResizeSearchBar);
-    searchBar.addEventListener('keydown', onSearchKeyDown);
+    searchBar.addEventListener('keydown', event => {
+        if (!speechActive) return onSearchKeyDown(event);
+        if (event.isComposing) return;
+        if (event.key === 'Enter') event.preventDefault();
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            stopSpeechRecognition();
+        }
+    });
+    searchBar.addEventListener('beforeinput', () => {
+        if (speechActive) stopSpeechRecognition();
+    });
     searchBar.addEventListener('blur', () => {
-        if (speechActive) {
-            // Focus moves to the microphone/navigation controls as recognition
-            // starts. A focus notification is not a request to cancel capture.
+        if (speechActive || appContainer.inert) {
+            // Preserve the transcript while focus moves to a control or the panel dismisses.
             return;
         }
         if (!searchPanel.classList.contains('visible')) {
@@ -1090,6 +1167,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     let speechActive = false;
+    let speechUiGeneration = 0;
+    let speechReady = true;
     searchBar.addEventListener('pointerdown', () => { if (speechActive) stopSpeechRecognition(); });
     let speechFinal = '';
     let speechShuffleTimer = null;
@@ -1102,6 +1181,25 @@ window.addEventListener('DOMContentLoaded', async () => {
         return s;
     }
 
+    const speechTextEl = document.getElementById('speech-text');
+    const speechWordsEl = document.getElementById('speech-words');
+    const speechGibberishEl = document.getElementById('speech-gibberish');
+
+    // Recognized words keep the normal text colour; one gray word after them is the listening visualizer.
+    function renderSpeechText(words, visualizer = speechShuffle()) {
+        const spoken = words ? (visualizer ? `${words} ` : words) : '';
+        speechWordsEl.textContent = spoken;
+        speechGibberishEl.textContent = visualizer;
+        searchBar.classList.add('speech-rendering');
+        speechTextEl.hidden = false;
+        searchBar.value = words;
+        autoResizeSearchBar();
+    }
+
+    function stopSpeechVisualizer() {
+        if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
+    }
+
     function flashMicError() {
         setSpeechDiagnosticStatus('Error');
         micBtn.classList.add('error');
@@ -1109,6 +1207,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     function startSpeechUI() {
+        ++speechUiGeneration;
+        ++assistantRequestGeneration;
         setAlertListening(true);
         firstRun?.suspend();
         document.getElementById('speech-feedback').hidden = true;
@@ -1119,30 +1219,20 @@ window.addEventListener('DOMContentLoaded', async () => {
         requestSound.currentTime = 0;
         isBusy = false;
         speechActive = true;
+        speechReady = recognitionEngine !== 'sherpa-onnx';
         speechFinal = '';
-        setSpeechDiagnosticStatus('Listening');
+        setSpeechDiagnosticStatus(recognitionEngine === 'sherpa-onnx' ? 'Starting local speech' : 'Listening');
         clearTimeout(blurCleanupTimer);
         micBtn.classList.add('listening');
         anim.goToState(AnimationState.LISTENING_BEGIN);
-        playListeningSound(onSound);
-        searchBar.placeholder = 'Listening...';
-        searchBar.style.color = '#888888';
-        searchBar.value = speechShuffle();
+        if (recognitionEngine !== 'sherpa-onnx') playListeningSound(onSound);
         searchBar.placeholder = '';
         hideSearchPanel();
-        autoResizeSearchBar();
+        stopSpeechVisualizer();
+        renderSpeechText('', speechReady ? speechShuffle() : 'Starting local speech...');
         speechShuffleTimer = setInterval(() => {
-            if (!speechActive) return;
-            if (speechFinal) {
-                searchBar.style.color = '';
-                searchBar.value = speechFinal;
-                searchBar.placeholder = speechShuffle();
-            } else {
-                searchBar.style.color = '#888888';
-                searchBar.value = speechShuffle();
-                searchBar.placeholder = '';
-            }
-            autoResizeSearchBar();
+            if (!speechActive || !speechReady) return;
+            renderSpeechText(speechFinal);
         }, 250);
     }
 
@@ -1151,22 +1241,27 @@ window.addEventListener('DOMContentLoaded', async () => {
         ipcRenderer.send('speech-start');
     }
 
-    function stopSpeechRecognition() {
+    function resetSpeechUI({ keepPresentation = false } = {}) {
+        ++speechUiGeneration;
         speechActive = false;
         setAlertListening(false);
         setSpeechDiagnosticStatus('Idle');
-        if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
-        searchBar.style.color = '';
+        stopSpeechVisualizer();
+        if (keepPresentation) return;
+        clearSpeechText();
         clearSearchBar();
         searchBar.placeholder = 'Type here to search';
         micBtn.classList.remove('listening');
-        ipcRenderer.send('speech-stop', 'microphone/user-cancel');
+    }
+
+    function stopSpeechRecognition() {
+        resetSpeechUI();
         playListeningSound(offSound);
-        if (document.body.classList.contains('slim-mode')) {
-            document.body.classList.remove('slim-mode');
+        if (document.body.classList.contains('slim-mode') || wakeExpansion) {
             ipcRenderer.send('close-app');
             return;
         }
+        ipcRenderer.send('speech-stop', 'microphone/user-cancel');
         setStateIdle();
     }
 
@@ -1175,26 +1270,35 @@ window.addEventListener('DOMContentLoaded', async () => {
     };
 
     async function submitVoiceSearch() {
+        const generation = speechUiGeneration;
+        const requestGeneration = assistantRequestGeneration;
         speechActive = false;
         setSpeechDiagnosticStatus('Idle');
-        if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
-        searchBar.style.color = '';
+        stopSpeechVisualizer();
         micBtn.classList.remove('listening');
         ipcRenderer.send('speech-stop', 'query-submit');
         searchBar.placeholder = 'Type here to search';
-        document.body.classList.remove('slim-mode');
 
         const query = speechFinal.trim();
+        if (query && (document.body.classList.contains('slim-mode') || wakeExpansion)) {
+            resultsDisplay.replaceChildren();
+            webLinkContainer.style.display = 'none';
+            if (!await expandWakeWindow() || generation !== speechUiGeneration ||
+                requestGeneration !== assistantRequestGeneration) return;
+        }
+        clearSpeechText();
         if (handleAlertQuery(query)) { setStateIdle(); return; }
         setAlertListening(false);
         if (!query) {
             clearSearchBar();
-            setStateIdle();
+            if (document.body.classList.contains('slim-mode')) ipcRenderer.send('close-app');
+            else setStateIdle();
             return;
         }
 
         clearSearchBar();
         const categories = await generateCategorizedResults(query);
+        if (generation !== speechUiGeneration || requestGeneration !== assistantRequestGeneration) return;
         let topItem = null;
         for (const cat of categories) {
             if (cat.items.length > 0) {
@@ -1211,48 +1315,80 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
-    ipcRenderer.on('speech-result', (event, data) => {
+    ipcRenderer.on('speech-result', (_event, data) => {
         if (!speechActive) return;
+        const generation = speechUiGeneration;
         if (data.final) {
             const fullText = (data.text || '').trim();
             if (!fullText) { submitVoiceSearch(); return; }
-            recordSpeechEvent(fullText);
+            recordSpeechEvent('Final utterance received');
             setSpeechDiagnosticStatus('Recognised');
+            const submitAfterPause = () => {
+                const submit = () => {
+                    if (speechActive && generation === speechUiGeneration) void submitVoiceSearch();
+                };
+                if (document.body.classList.contains('slim-mode') || wakeExpansion) submit();
+                else setTimeout(submit, 300);
+            };
+            // Local recognition already streamed these words, so only WinRT replays them.
+            if (recognitionEngine === 'sherpa-onnx') {
+                stopSpeechVisualizer();
+                speechFinal = fullText;
+                renderSpeechText(fullText, '');
+                submitAfterPause();
+                return;
+            }
             const words = fullText.split(/\s+/);
             let wordIndex = 0;
             speechFinal = '';
-            searchBar.style.color = '';
             const typeWord = () => {
-                if (!speechActive) return;
+                if (!speechActive || generation !== speechUiGeneration) return;
                 if (wordIndex < words.length) {
                     speechFinal += (wordIndex > 0 ? ' ' : '') + words[wordIndex];
-                    searchBar.value = speechFinal;
-                    searchBar.placeholder = speechShuffle();
-                    autoResizeSearchBar();
+                    renderSpeechText(speechFinal, speechGibberishEl.textContent || speechShuffle());
                     wordIndex++;
                     setTimeout(typeWord, 200);
                 } else {
-                    setTimeout(() => {
-                        if (!speechActive) return;
-                        submitVoiceSearch();
-                    }, 300);
+                    stopSpeechVisualizer();
+                    renderSpeechText(speechFinal, '');
+                    submitAfterPause();
                 }
             };
             typeWord();
         } else {
             speechFinal = (data.text || '').trim();
+            if (speechReady && speechShuffleTimer) renderSpeechText(speechFinal, speechGibberishEl.textContent || speechShuffle());
         }
     });
 
-    ipcRenderer.on('speech-error', (event, message) => {
+    ipcRenderer.on('speech-ready', (_event, details) => {
+        if (!speechActive || recognitionEngine !== 'sherpa-onnx') return;
+        speechReady = true;
+        renderSpeechText(speechFinal);
+        setSpeechDiagnosticStatus('Listening locally');
+        lastSpeechInputLabel = details?.inputLabel || '';
+        if (speechDeviceEl && lastSpeechInputLabel) speechDeviceEl.textContent = lastSpeechInputLabel;
+        playListeningSound(onSound);
+    });
+
+    ipcRenderer.on('speech-error', (event, error) => {
         if (!speechActive) return;
+        const message = typeof error === 'string' ? error : error?.message;
+        const localAdvice = {
+            LOCAL_INPUT_MISSING: 'Your selected microphone is unavailable. Reconnect it or choose a microphone in Speech settings.',
+            LOCAL_INPUT_FAILED: "I couldn't start the microphone. Check Windows microphone access and your selected input in Speech settings.",
+            LOCAL_INPUT_STALLED: 'Your microphone stopped sending audio. Reconnect it or choose another input, then try again.',
+            LOCAL_INPUT_OVERFLOW: 'Local speech could not keep up with the microphone. Try again, or type your request.',
+            LOCAL_MODEL_MISSING: 'The offline speech model is missing. Run npm run speech:prepare for a source build, or repair the installed app.',
+            LOCAL_MODEL_INVALID: 'The offline speech model failed verification. Run npm run speech:prepare for a source build, or repair the installed app.',
+        };
         recordSpeechError(message || 'Speech error');
         console.error('[speech]', message || 'Speech error');
         stopSpeechRecognition();
         flashMicError();
-        document.getElementById('speech-feedback-message').textContent = /timed out|no speech|without a final utterance/i.test(message || '')
+        document.getElementById('speech-feedback-message').textContent = localAdvice[error?.code] || (/timed out|no speech|without a final utterance/i.test(message || '')
             ? "I couldn't hear a complete request. Try again or type your question."
-            : 'Speech recognition is unavailable right now. Try again or type your question.';
+            : 'Speech recognition is unavailable right now. Try again or type your question.');
         document.getElementById('speech-feedback').hidden = false;
         document.getElementById('speech-feedback').dataset.settingsTarget = 'recognition-mode-select';
     });
@@ -1268,7 +1404,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     micBtn.addEventListener('click', (e) => {
         e.preventDefault();
         if (settingsContainer.classList.contains('visible')) return;
-        if (micBtnBusy) return;
+        if (micBtnBusy || wakeExpansion) return;
         micBtnBusy = true;
         setTimeout(() => { micBtnBusy = false; }, 300);
         if (speechActive) {
@@ -1281,10 +1417,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     ipcRenderer.on('activate-assistant', () => { if (!speechActive) startSpeechRecognition(); });
 
     ipcRenderer.on('wake-slim', () => {
-        revealAppContainer();
-        wakeTriggered = true;
         if (settingsContainer.classList.contains('visible')) return;
         document.body.classList.add('slim-mode');
+        revealAppContainer();
         startSpeechUI();
     });
 
@@ -1297,21 +1432,26 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     ipcRenderer.on('speech-force-stop', () => {
-        if (speechActive) setAlertListening(false);
-        if (speechActive) {
-            speechActive = false;
-            if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
-            searchBar.style.color = '';
-            clearSearchBar();
-            searchBar.placeholder = 'Type here to search';
-            micBtn.classList.remove('listening');
+        const inVoiceView = speechActive || wakeExpansion || document.body.classList.contains('slim-mode') ||
+            micBtn.classList.contains('listening');
+        if (!windowVisible) {
+            appContainer.classList.remove('visible');
+            appContainer.inert = true;
         }
+        ++speechUiGeneration;
+        wakeExpansion = null;
+        clearWakeMotion();
+        if (inVoiceView) resetSpeechUI();
         cancelSpeechOutput();
         clearTimeout(finishSpeakingTimeout);
         finishSpeakingTimeout = null;
         speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
         isBusy = false;
+        if (windowVisible && document.body.classList.contains('slim-mode')) {
+            ipcRenderer.send('close-app');
+            return;
+        }
         document.body.classList.remove('slim-mode');
         setStateIdle();
     });
@@ -1477,7 +1617,13 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     ipcRenderer.on('go-idle-and-close', () => {
         if (cancelWindowClose) return;
-        if (speechActive) stopSpeechRecognition();
+        if (speechActive || wakeExpansion) resetSpeechUI({ keepPresentation: true });
+        else ++speechUiGeneration;
+        ++assistantRequestGeneration;
+        wakeExpansion = null;
+        appContainer.inert = true;
+        clearTimeout(blurCleanupTimer);
+        cancelSpeechOutput();
 
         let fallback;
         const cleanup = () => {
@@ -1502,9 +1648,10 @@ window.addEventListener('DOMContentLoaded', async () => {
         cancelWindowClose = cleanup;
         appContainer.addEventListener('transitionend', onTransitionEnd);
         appContainer.classList.remove('visible');
-        // No event is guaranteed when closing before first paint or in movable mode.
-        const immediate = document.body.classList.contains('movable-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-        fallback = setTimeout(finish, immediate ? 0 : 250);
+        // Without a rendered transition, acknowledge immediately. Bound the wait
+        // if native visibility changes before Chromium can deliver transitionend.
+        const waitingForSlide = appContainer.getAnimations().some(animation => animation.transitionProperty === 'transform');
+        fallback = setTimeout(finish, waitingForSlide ? 350 : 0);
     });
 
     ipcRenderer.on('command-failed', (event, { command }) => {
@@ -1537,10 +1684,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     ipcRenderer.on('online-speech-status', (event, { enabled }) => {
-        const banner = document.getElementById('online-speech-warning');
-        if (banner) {
-            banner.style.display = enabled ? 'none' : 'flex';
-        }
+        onlineSpeechConsent = enabled === true;
+        updateSpeechEngineControls();
+    });
+    ipcRenderer.on('hey-cortana-status', (_event, status) => {
+        document.getElementById('hey-cortana-status').textContent = status.enabled ?
+            (recognitionEngine === 'sherpa-onnx' ? 'Listening locally for Hey Cortana.' : 'Windows wake listening is active.') :
+            status.reason || 'Wake listening is paused.';
     });
 
     ipcRenderer.on('accent-color-updated', (event, color) => {
@@ -1998,9 +2148,86 @@ function recordSpeechError(message) {
     renderSpeechErrors();
 }
 
+let recognitionEngine = 'sherpa-onnx', recognitionMode = 'dictation', speechInputDeviceId = '';
+let onlineSpeechConsent = false, lastSpeechInputLabel = '';
+let localSpeechDevices = [], localSpeechInputRefresh = 0, speechSettingsRevision = 0;
+
+function applySavedSpeechPreferences(settings) {
+    recognitionEngine = settings.recognitionEngine === 'winrt' ? 'winrt' : 'sherpa-onnx';
+    recognitionMode = settings.recognitionMode || 'dictation';
+    speechInputDeviceId = settings.speechInputDeviceId || '';
+}
+
+async function refreshSavedSpeechPreferences(result, revision) {
+    if (revision !== speechSettingsRevision) return;
+    try {
+        const saved = await ipcRenderer.invoke('get-settings');
+        if (revision !== speechSettingsRevision) return;
+        applySavedSpeechPreferences(saved);
+        lastSpeechInputLabel = '';
+        updateSpeechEngineControls();
+        if (result.success) await refreshLocalSpeechInputs();
+    } catch (error) {
+        if (revision !== speechSettingsRevision) return;
+        console.error('[speech] Preference refresh failed:', error.message);
+        const feedback = document.getElementById('settings-save-error');
+        feedback.textContent = result.success ? 'Your preference was saved, but Voice settings could not refresh. Close and reopen Settings.' :
+            'Voice settings could not refresh after the failed save. Close and reopen Settings before using the microphone.';
+        feedback.hidden = false;
+        showSavedToast(result.success ? 'Saved; refresh needed' : 'Not saved', true);
+    }
+}
+
+function updateSpeechEngineControls() {
+    const local = recognitionEngine === 'sherpa-onnx';
+    document.getElementById('local-speech-settings').hidden = !local;
+    document.getElementById('hey-cortana-toggle').disabled = false;
+    document.getElementById('online-speech-warning').style.display =
+        !local && recognitionMode === 'dictation' && !onlineSpeechConsent ? 'flex' : 'none';
+    if (!local) ++localSpeechInputRefresh;
+}
+
+async function refreshLocalSpeechInputs() {
+    if (recognitionEngine !== 'sherpa-onnx') return;
+    const generation = ++localSpeechInputRefresh;
+    const select = document.getElementById('speech-input-select');
+    const status = document.getElementById('speech-input-status');
+    const model = document.getElementById('local-speech-model-status');
+    select.disabled = true;
+    status.textContent = 'Checking microphones...';
+    try {
+        const result = await ipcRenderer.invoke('get-local-speech-inputs');
+        if (generation !== localSpeechInputRefresh || recognitionEngine !== 'sherpa-onnx') return;
+        if (!result.success) { status.textContent = result.error; return; }
+        localSpeechDevices = result.inputs;
+        select.replaceChildren(new Option('Windows default', ''));
+        for (const [index, device] of localSpeechDevices.entries()) {
+            select.add(new Option(device.label || 'Microphone ' + (index + 1), device.id));
+        }
+        const missing = speechInputDeviceId && !localSpeechDevices.some(device => device.id === speechInputDeviceId);
+        if (missing) select.add(new Option('Saved microphone (unavailable)', speechInputDeviceId));
+        select.value = speechInputDeviceId;
+        status.textContent = missing ? 'Your saved microphone is unavailable. Choose another input or reconnect it.' :
+            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : 'No microphones are available. Check Windows Sound settings.';
+        model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
+            'English recognition and wake models installed. Checksums are verified before listening.' :
+            'English recognition model installed. Run npm run speech:prepare to add the local wake model.') :
+            'The English model is missing or incomplete. Source builds: run npm run speech:prepare. Installed copies: repair the installation.';
+        select.disabled = false;
+        await refreshSpeechDiagnostics();
+    } catch (error) {
+        if (generation !== localSpeechInputRefresh) return;
+        status.textContent = 'Could not list microphones. Try Refresh microphones again.';
+        console.error('[speech] Input inventory failed:', error.message);
+    }
+}
+
 async function refreshSpeechDiagnostics() {
     let deviceLabel = 'Default input device';
-    try {
+    if (recognitionEngine === 'sherpa-onnx') {
+        const input = localSpeechDevices.find(device => speechInputDeviceId ? device.id === speechInputDeviceId : device.isDefault);
+        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : 'Windows default microphone');
+    } else try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const defaultInput =
             devices.find(d => d.kind === 'audioinput' && d.deviceId === 'default') ||
@@ -2099,7 +2326,7 @@ async function showSettingsUI() {
     // Rebuilding them on navigation changed layout during the entrance.
     const startupRevision = startupChangeRevision;
     renderSpeakerOptions();
-    await Promise.all([refreshSpeechDiagnostics(), refreshSpeakerDevices()]);
+    await Promise.all([refreshSpeechDiagnostics(), refreshSpeakerDevices(), refreshLocalSpeechInputs()]);
     if (!startupToggle.disabled && startupRevision === startupChangeRevision) {
         try { const state = await ipcRenderer.invoke('get-settings');
             if (!startupToggle.disabled && startupRevision === startupChangeRevision) { startupToggle.checked = state.openAtLogin; startupWarning.textContent = state.startupStatus?.error || 'Open Cortana yourself to receive reminders when startup is off.'; startupWarning.style.display = state.openAtLogin && !state.startupStatus?.error ? 'none' : 'block'; }
@@ -2235,7 +2462,8 @@ function setupAssistantShortcutCapture() {
 async function loadAndApplySettings() {
     const settings = await ipcRenderer.invoke('get-settings');
     firstRunNeeded = settings.firstRunComplete === false;
-    document.getElementById('recognition-mode-select').value = settings.recognitionMode || 'dictation';
+    applySavedSpeechPreferences(settings);
+    document.getElementById('recognition-mode-select').value = recognitionEngine === 'sherpa-onnx' ? 'local' : recognitionMode;
     listeningSounds = settings.listeningSounds !== false;
     document.getElementById('listening-sounds-toggle').checked = listeningSounds;
     document.getElementById('close-to-tray-toggle').checked = settings.closeToTray !== false;
@@ -2297,6 +2525,7 @@ async function loadAndApplySettings() {
     useEverythingSearch = settings.useEverythingSearch === true;
     heyCortanaEnabled = settings.heyCortana === true;
     if (heyCortanaToggle) heyCortanaToggle.checked = heyCortanaEnabled;
+    updateSpeechEngineControls();
     everythingPort = settings.everythingPort || 80;
     const everythingToggle = document.getElementById('everything-toggle');
     const everythingPortInput = document.getElementById('everything-port-input');
@@ -2532,6 +2761,12 @@ async function saveSettingsPatch(patch) {
     const error = settingSaveErrors.values().next().value;
     if (error) showSettingsError(error);
     else if (!pendingSettingSaves) { document.getElementById('settings-save-error').hidden = true; showSavedToast(); }
+    if (!error && result.speechWarning) {
+        const feedback = document.getElementById('settings-save-error');
+        feedback.textContent = result.speechWarning;
+        feedback.hidden = false;
+        showSavedToast('Saved; restart Cortana', true);
+    }
     return result;
 }
 
@@ -3382,12 +3617,33 @@ function presentAssistantResponse(response) {
     });
 }
 
+function matchCalculation(query) {
+    const expression = query.trim().replace(/^(?:what(?:'s| is)|calculate|compute|how much is)\s+/i, '').replace(/\?$/, '');
+    if (/^[\d\s.+\-*/(),]+$/.test(expression)) return expression;
+    if (expression.length > 200) return null;
+
+    const operators = { plus: '+', minus: '-', negative: '-', times: '*', 'multiplied by': '*', 'divided by': '/' };
+    const words = { ...temporalNumberWords, seventy: 70, eighty: 80, ninety: 90 };
+    const normalized = expression.toLowerCase().replace(/[!.]+$/, '')
+        .replace(/\b(?:multiplied by|divided by|plus|minus|negative|times)\b/g, operator => operators[operator])
+        .replace(/\b[a-z]+(?:[ -][a-z]+)*\b/g, phrase => {
+            const parts = phrase.split(/[ -]/);
+            const [first, second] = parts.map(word => Object.hasOwn(words, word) ? words[word] : NaN);
+            if (parts.length === 1 && Number.isInteger(first)) return first;
+            if (parts.length === 2 && first >= 20 && first % 10 === 0 && second >= 1 && second <= 9) return first + second;
+            return phrase;
+        });
+    // The whole phrase must be arithmetic. Leave ordinary numbers and sentences to other commands.
+    return /^\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*[+\-*/]\s*[+-]?\s*\d+(?:\.\d+)?)+\s*$/.test(normalized)
+        ? normalized : null;
+}
+
 const assistantSkills = [
     {
         match(query) {
-            const locationMatch = query.match(/(?:(?:what's|what is) the time|what time is it) (?:in|for|at) (.+)/i);
+            const locationMatch = query.match(/(?:(?:what's|what is|tell me) the time|what time is it) (?:in|for|at) (.+)/i);
             if (locationMatch) return { kind: 'location', location: locationMatch[1] };
-            if (/^(?:what(?:'s| is) the time|what time is it)[?!.]*$/i.test(query)) return { kind: 'local' };
+            if (/^(?:(?:what's|what is|tell me) the time|what time is it)(?: (?:right )?now)?[?!.]*$/i.test(query)) return { kind: 'local' };
             return null;
         },
         execute(context) {
@@ -3396,10 +3652,8 @@ const assistantSkills = [
     },
     {
         match(query) {
-            const prefixedMatch = query.match(/^(?:what is|calculate|compute) ([\d\s\.\+\-\*\/(),]+)\??$/i);
-            if (prefixedMatch) return { expression: prefixedMatch[1] };
-            const bareMatch = query.match(/^[\d\s\.\+\-\*\/(),]+$/);
-            return bareMatch ? { expression: bareMatch[0] } : null;
+            const expression = matchCalculation(query);
+            return expression ? { expression } : null;
         },
         execute({ expression }) {
             return calculateResponse(expression);
@@ -4315,7 +4569,7 @@ const timerUnitPattern = 'minute|min|second|sec|hour|hr';
 const timerCommand = {
     // Accept both "a timer for 15 min" and "a 15 min timer" without changing routing.
     regex: new RegExp(
-        `^\\s*(?:set|start)\\s+a\\s+(?:timer\\s+(?:for\\s+)?(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?|(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?\\s+timer)(?:\\s+(?:named|called)\\s+(.{1,128}))?\\s*$`,
+        `^\\s*(?:set|start)\\s+(?:(?:a|the)\\s+)?(?:timer\\s+(?:for\\s+)?(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?|(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?\\s+timer)(?:\\s+(?:named|called)\\s+(.{1,128})|[.!]?)\\s*$`,
         'i'
     ),
     handler: match => {
@@ -5738,8 +5992,22 @@ async function setupNotebookAndSystemControls() {
         window.cortana.copyDiagnostics(JSON.stringify(data, null, 2));
         document.getElementById('speech-diagnostics-status').textContent = 'Copied environment, speech stages and error codes. No API keys or recognized speech are included.';
     };
-    document.getElementById('recognition-mode-select').onchange = event => {
-        saveSetting('recognitionMode', event.target.value);
+    document.getElementById('recognition-mode-select').onchange = async event => {
+        const generation = ++speechSettingsRevision;
+        ++localSpeechInputRefresh;
+        const value = event.target.value;
+        const patch = value === 'local' ? { recognitionEngine: 'sherpa-onnx', recognitionMode } :
+            { recognitionEngine: 'winrt', recognitionMode: value };
+        const result = await saveSettingsPatch(patch);
+        await refreshSavedSpeechPreferences(result, generation);
+    };
+    document.getElementById('refresh-speech-inputs').onclick = refreshLocalSpeechInputs;
+    document.getElementById('speech-input-select').onchange = async event => {
+        const generation = ++speechSettingsRevision;
+        ++localSpeechInputRefresh;
+        const value = event.target.value;
+        const result = await saveSetting('speechInputDeviceId', value);
+        await refreshSavedSpeechPreferences(result, generation);
     };
     document.getElementById('listening-sounds-toggle').onchange = event => {
         listeningSounds = event.target.checked;
@@ -5764,7 +6032,12 @@ async function setupNotebookAndSystemControls() {
                 if (next === null || next === inputIdentity) return;
                 const hadIdentity = inputIdentity !== null;
                 inputIdentity = next;
-                if (hadIdentity) { ipcRenderer.send('speech-device-changed'); refreshSpeechDiagnostics(); }
+                if (hadIdentity) {
+                    ipcRenderer.send('speech-device-changed');
+                    lastSpeechInputLabel = '';
+                    if (settingsContainer.classList.contains('visible')) void refreshLocalSpeechInputs();
+                    refreshSpeechDiagnostics();
+                }
             }, 750);
         });
     }
