@@ -59,7 +59,6 @@ for a feature. Keep platform limitations current in the README.
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
-| `window-transitions.ps1` | Disables DWM transitions for Cortana's Windows window so the renderer owns the Metro slide. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
 | `build/installer.nsh` | NSIS hook for the installed launch target and the managed Start Menu shortcut during upgrades. |

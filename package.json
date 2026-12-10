@@ -139,10 +139,7 @@
         {
           "from": "synthesize-speech.ps1",
           "to": "synthesize-speech.ps1"
-        },
-        {
-          "from": "window-transitions.ps1",
-          "to": "window-transitions.ps1"
+
         }
       ]
     },

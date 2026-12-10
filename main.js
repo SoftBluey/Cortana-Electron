@@ -189,7 +189,8 @@ process.stdout.on('error', (err) => {
 });
 
 let mainWindow;
-let windowTransitionsPending;
+let windowRevealTimer;
+const WINDOWS_REVEAL_DELAY_MS = 275;
 let rendererReadyForAlerts = false;
 const pendingRendererAlerts = [];
 const alerts = createAlerts({
@@ -1126,14 +1127,9 @@ function restoreWakeWindowSize() {
 }
 
 function showWindow({ wake = false } = {}) {
-  if (windowTransitionsPending) {
-    void windowTransitionsPending.then(() => {
-      if (!app.isQuitting) showWindow({ wake });
-    });
-    return;
-  }
   if (mainWindow && !mainWindow.isDestroyed()) {
-    if (!mainWindow.isVisible() && !settings.isMovable) {
+    const opening = !mainWindow.isVisible();
+    if (opening && !settings.isMovable) {
       const point = screen.getCursorScreenPoint();
       const display = screen.getDisplayNearestPoint(point);
       const { x, y, height: screenHeight } = display.workArea;
@@ -1143,7 +1139,17 @@ function showWindow({ wake = false } = {}) {
     isClosing = false;
     quitAfterDismiss = false;
     updateSpeechPause();
-    if (mainWindow.isMinimized()) mainWindow.restore();
+    const restore = mainWindow.isMinimized();
+    // Windows may zoom a newly shown HWND even when DWM transitions are disabled.
+    // Keep the native frame invisible until that entrance has finished.
+    const maskNativeEntrance = process.platform === 'win32' && !wake && (opening || restore);
+    if (maskNativeEntrance) mainWindow.setOpacity(0);
+    if (wake && windowRevealTimer) {
+      clearTimeout(windowRevealTimer);
+      windowRevealTimer = null;
+      mainWindow.setOpacity(1);
+    }
+    if (restore) mainWindow.restore();
     if (wake) {
       compactWake = true;
       if (settings.isMovable && !mainWindow.isMaximized() && !mainWindow.isFullScreen() && !fullWakeSize) {
@@ -1159,9 +1165,19 @@ function showWindow({ wake = false } = {}) {
     }
     mainWindow.show();
     mainWindow.focus();
-    if (!wake) {
+    const revealPanel = () => {
       mainWindow.webContents.send('trigger-enter-animation', { timeSinceHidden: Date.now() - lastHiddenTime });
       mainWindow.webContents.send('settings-force-close');
+    };
+    if (maskNativeEntrance) {
+      windowRevealTimer = setTimeout(() => {
+        windowRevealTimer = null;
+        if (mainWindow.isDestroyed() || !mainWindow.isVisible() || mainWindow.isMinimized()) return;
+        mainWindow.setOpacity(1);
+        if (!isClosing) revealPanel();
+      }, WINDOWS_REVEAL_DELAY_MS);
+    } else if (!wake && !windowRevealTimer) {
+      revealPanel();
     }
     mainWindow.webContents.send('online-speech-status', { enabled: onlineSpeechEnabled });
     if (!isLinux && settings.useWindowsAccent) {
@@ -2631,21 +2647,6 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
   });
 }
 
-function configureWindowsTransitions(window) {
-  if (process.platform !== 'win32') return Promise.resolve();
-  const script = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'window-transitions.ps1');
-  const handle = window.getNativeWindowHandle();
-  const hwnd = handle.length === 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
-  return new Promise(resolve => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-      '-File', script, '-WindowHandle', hwnd],
-    { windowsHide: true, timeout: 3000, maxBuffer: 8192 }, error => {
-      if (error) console.warn('Could not disable native transitions for the Cortana window:', error.message);
-      resolve();
-    });
-  });
-}
-
 function createWindow() {
   let initialColor = settings.themeColor || '#0078d7';
   if (!isLinux && settings.useWindowsAccent) {
@@ -2687,9 +2688,6 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     ...winOptions,
   });
-  if (process.platform === 'win32') {
-    windowTransitionsPending = configureWindowsTransitions(mainWindow).finally(() => { windowTransitionsPending = null; });
-  }
   if (settings.isMovable) {
     mainWindow.setMenu(null);
   }
@@ -2751,7 +2749,15 @@ function createWindow() {
     if (safe) shell.openExternal(safe);
     return { action: 'deny' };
   });
+  const resetNativeReveal = () => {
+    if (!windowRevealTimer) return;
+    clearTimeout(windowRevealTimer);
+    windowRevealTimer = null;
+    mainWindow.setOpacity(1);
+  };
+  mainWindow.on('minimize', resetNativeReveal);
   mainWindow.on('hide', () => {
+    resetNativeReveal();
     const dismissing = isClosing;
     lastHiddenTime = Date.now();
     clearTimeout(dismissTimer);
@@ -2822,6 +2828,10 @@ function createWindow() {
     for (const [channel, details] of pendingRendererAlerts.splice(0)) sendRendererAlert(channel, details);
   };
   ipcMain.on('renderer-ready', onRendererReady);
-  mainWindow.once('closed', () => ipcMain.removeListener('renderer-ready', onRendererReady));
+  mainWindow.once('closed', () => {
+    clearTimeout(windowRevealTimer);
+    windowRevealTimer = null;
+    ipcMain.removeListener('renderer-ready', onRendererReady);
+  });
   mainWindow.on('ready-to-show', () => { nativeReady = true; showWhenReady(); });
 }

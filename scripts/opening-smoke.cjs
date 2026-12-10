@@ -1,6 +1,5 @@
 // Exercise the native window and sample its rendered Metro transition.
 const { app, BrowserWindow, ipcMain } = require('electron');
-const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
@@ -27,18 +26,8 @@ ipcMain.handle = (channel, listener) => handle(channel, async (...args) => {
   return result;
 });
 
-let nativeTransition;
-const execFile = cp.execFile;
-cp.execFile = (file, args, options, callback) => {
-  if (!args?.includes('-WindowHandle')) return execFile(file, args, options, callback);
-  const started = performance.now();
-  return execFile(file, args, options, (error, ...result) => {
-    nativeTransition = { applied: !error, elapsedMs: Math.round(performance.now() - started), error: error?.message };
-    callback(error, ...result);
-  });
-};
-
-let firstShow;
+const shows = [];
+const reveals = [];
 const sample = `(() => {
   const panel = document.getElementById('app-container');
   window.openingFrames = [];
@@ -60,7 +49,12 @@ const sample = `(() => {
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 })()`;
 app.on('browser-window-created', (_event, win) => {
-  win.once('show', () => { firstShow = { settingsReplied, nativeTransition }; });
+  win.on('show', () => shows.push({ settingsReplied, opacity: win.getOpacity(), at: performance.now() }));
+  const send = win.webContents.send.bind(win.webContents);
+  win.webContents.send = (channel, ...args) => {
+    if (channel === 'trigger-enter-animation') reveals.push({ opacity: win.getOpacity(), at: performance.now() });
+    return send(channel, ...args);
+  };
   win.webContents.once('dom-ready', () => { void win.webContents.executeJavaScript(sample); });
 });
 
@@ -72,7 +66,7 @@ function hasSlide(frames) {
 }
 app.whenReady().then(async () => {
   try {
-    while (!firstShow) await delay(20);
+    while (!reveals.length) await delay(20);
     const win = BrowserWindow.getAllWindows()[0];
     await delay(750);
     const firstPaint = await win.webContents.executeJavaScript(`({
@@ -81,14 +75,25 @@ app.whenReady().then(async () => {
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
       frames: openingFrames,
     })`);
-    const passed = !firstShow.settingsReplied && firstPaint.settled && firstPaint.text.length > 0 &&
-      (!reduced || firstPaint.reduced) &&
-      (process.platform !== 'win32' || firstShow.nativeTransition?.applied) &&
+    // Reopen through the normal tray/second-instance route. Hiding directly
+    // isolates the opening test from the renderer's separate dismissal timing.
+    win.hide();
+    await delay(250);
+    app.emit('second-instance', {}, [], root);
+    while (reveals.length < 2) await delay(20);
+    await delay(350);
+    const reopened = win.isVisible() && win.getOpacity() === 1;
+    const nativeMasked = process.platform !== 'win32' || shows.length === 2 &&
+      shows.every((show, index) => show.opacity === 0 && reveals[index].opacity === 1 && reveals[index].at - show.at >= 200);
+    const passed = !shows[0].settingsReplied && firstPaint.settled && firstPaint.text.length > 0 &&
+      (!reduced || firstPaint.reduced) && nativeMasked && reopened &&
       (firstPaint.reduced ? firstPaint.frames.length > 0 && firstPaint.frames.every(frame => frame.y === 0) : hasSlide(firstPaint.frames));
-    const result = { passed, classic, firstShow, firstPaint };
+    const result = { passed, classic, shows, reveals, nativeMasked, reopened, firstPaint };
     fs.writeFileSync(path.join(output, label + '.json'), JSON.stringify(result, null, 2));
     fs.writeFileSync(path.join(output, label + '.png'), (await win.webContents.capturePage()).toPNG());
-    console.log('OPENING_SMOKE', JSON.stringify({ passed, classic, firstShow, reduced: firstPaint.reduced, frames: firstPaint.frames.length }));
+    console.log('OPENING_SMOKE', JSON.stringify({ passed, classic, nativeMasked, reopened,
+      maskedMs: reveals.map((frame, index) => Math.round(frame.at - shows[index].at)),
+      reduced: firstPaint.reduced, frames: firstPaint.frames.length }));
     app.exit(passed ? 0 : 1);
   } catch (error) { console.error(error); app.exit(1); }
 });
