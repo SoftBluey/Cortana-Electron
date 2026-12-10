@@ -1,0 +1,58 @@
+# Third-party notices for Cortana Electron 8.3.1
+
+The project distributes its own application code under GNU GPL version 3. The installer puts the project license in `resources/LICENSE.txt`. BlueySoft's earlier MIT notice is preserved for copies of code originally distributed on those terms. Each third-party component retains its own terms. This notice grants no rights in Microsoft branding, artwork, sounds, voices or online services.
+
+In the Windows installation, look beside the executable for `LICENSE.electron.txt` and `LICENSES.chromium.html`. Look under `resources/` for this notice and the directories below. In the source tree the two notice directories are under `build/`. See the [GitHub releases page](https://github.com/SoftBluey/Cortana-Electron/releases) for release-specific downloads and source information. Keep the full texts, copyright lines, disclaimers and attribution notices when redistributing the applicable components.
+
+## Desktop runtime and JavaScript packages
+
+Electron 45.6.0 is MIT licensed, copyright Electron contributors and GitHub Inc. Its Chromium distribution includes separately licensed software such as Chromium, V8 and FFmpeg. Preserve the version-matched Chromium credits and comply with the source and replacement obligations applicable to included LGPL components. [Electron license](https://github.com/electron/electron/blob/v45.6.0/LICENSE) · [FFmpeg legal information](https://ffmpeg.org/legal.html)
+
+These versions are from the Windows x64 application payload and lockfile. The 25 upstream package license files accompany their packages inside `resources/app.asar`.
+
+| Shipped packages | Declared license |
+| --- | --- |
+| @microsoft/dynwinrt 0.1.0-preview.24 (Leilei Zhang and Xiang Hong), gifuct-js 2.1.2, node-edge-tts 1.2.12 (SchneeHertz), ws 8.23.1 | MIT |
+| city-timezones 1.3.4 (Kevin Roberts) | MIT in package metadata. See `third-party-licenses/city-timezones-MIT.txt`. The origin and separate rights in `data/cityMap.json` are unconfirmed. |
+| agent-base 7.1.4, ansi-regex 5.0.1, ansi-styles 4.3.0, color-convert 2.0.1, color-name 1.1.4, debug 4.4.3, emoji-regex 8.0.0, escalade 3.2.0, https-proxy-agent 7.0.6, is-fullwidth-code-point 3.0.0, js-binary-schema-parser 2.0.3, ms 2.1.3, require-directory 2.1.1, string-width 4.2.3, strip-ansi 6.0.1, wrap-ansi 7.0.0, yargs 17.7.3 | MIT |
+| cliui 8.0.1, get-caller-file 2.0.5, y18n 5.0.8, yargs-parser 21.1.1 | ISC |
+| node-cpal 1.0.0 | ISC in upstream metadata. See `speech-notices/node-cpal-ISC.txt`. |
+| sherpa-onnx-node 2.0.3, sherpa-onnx-win-x64 2.0.3 | Apache-2.0. Full text in `speech-models/zipformer-en-streaming/LICENSE.txt`. |
+
+## Native speech and model files
+
+- The sherpa-onnx native addon and C API ship with ONNX Runtime 1.28.2. Retain Microsoft's MIT license and the separately licensed component notices in `speech-notices/ONNX-Runtime-*`. Additional upstream notices for Kaldi-derived components, OpenFst, simple-sentencepiece, Kiss FFT, utf8proc, nlohmann/json and hclust-cpp are in `third-party-licenses/Sherpa-dependency-notices.txt`. [sherpa-onnx release source](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) · [ONNX Runtime notices](https://github.com/microsoft/onnxruntime/blob/v1.28.2/ThirdPartyNotices.txt)
+- The Windows capture addon uses CPAL 0.18.2 (Apache-2.0) and Neon 1.0.0 (MIT or Apache-2.0). Preserve their texts in `speech-notices/` and the additional crate texts in `third-party-licenses/Rust-dependency-notices.txt`. The upstream package declares ISC without a separate holder notice. [node-cpal source and Cargo lock](https://github.com/saeta-eth/node-cpal/tree/v1.0.0)
+- **English recognition.** The converted Zipformer encoder, decoder, joiner and token vocabulary come from csukuangfj's June 2023 model at revision `672fbf1b30579d6585301139bb363f42a0ad4a24`. Its card and the linked Zengwei checkpoint declare Apache-2.0. The source names LibriSpeech, distributed by OpenSLR under CC BY 4.0. Credit to Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur for LibriSpeech. The installer includes selected model files and their card. [Pinned model](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/tree/672fbf1b30579d6585301139bb363f42a0ad4a24) · [Source checkpoint](https://huggingface.co/Zengwei/icefall-asr-librispeech-streaming-zipformer-2023-05-17) · [Corpus and attribution](https://www.openslr.org/12/)
+- **English wake phrase.** The encoder, decoder, joiner and tokens come from the k2-fsa release archive `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`. The included pkufool card declares Apache License 2.0 and names GigaSpeech XL as training data. The app adds its own `keywords.txt`. SpeechColab's separate database access terms restrict use of the corpus to noncommercial research and education. Downstream weight rights under those terms remain an open question. Training audio from either corpus is outside the selected payload. [Model card](https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01) · [Release archive index](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) · [Database terms](https://huggingface.co/datasets/speechcolab/gigaspeech/blob/main/README.md)
+- Each model directory contains its upstream README and an Apache-2.0 license text copied by the preparation script from sherpa-onnx v2.0.3. The cards identify the publishers' weight licenses. Preserve applicable upstream credits and identify modifications in redistributed derivatives. [Apache-2.0 §4](https://www.apache.org/licenses/LICENSE-2.0)
+
+## Linux AppImage
+
+The Linux x64 target uses `sherpa-onnx-linux-x64` and the ALSA and PulseAudio
+backends from the locked `node-cpal` package. The generated AppImage has a
+separate runtime and launcher. Confirm the exact payload, Linux-specific
+licenses and corresponding source before distributing an AppImage. The shared
+Electron, model and asset obligations above still apply.
+
+Linux uses a modified 18-glyph subset of Microsoft's Fluent UI System Icons,
+remapped to Cortana's existing icon code points. The input font and glyph map are
+at [revision 67e6dec](https://github.com/microsoft/fluentui-system-icons/tree/67e6dec1ee956af3ab4c746a2b3bb6a2e5520a44/fonts).
+The [MIT notice](fonts/LICENSE-fluent-system-icons.txt) and the font ship together.
+The [generation script](scripts/build-icon-font.py) records the remapping.
+
+## Windows installer
+
+The Windows x64 Setup inspected for 8.3.1 contains System, StdUtils, SpiderBanner, nsExec, nsis7z and WinShell plug-ins. Electron Builder 26.18.0 uses NSIS 3.0.4.1 and NSIS resources 3.4.1 for this build. The NSIS distribution contains separately licensed compression modules and plug-ins. Retain `third-party-licenses/NSIS-COPYING.txt`. StdUtils is by LoRd_MuldeR and carries LGPL-2.1-or-later with a clarification for verbatim library use through the NSIS plug-in interface. The included LGPL text is in `third-party-licenses/LGPL-2.1.txt`. [NSIS terms](https://nsis.sourceforge.io/License) · [StdUtils terms and clarification](https://nsis.sourceforge.io/StdUtils_plug-in)
+
+The installed `resources/elevate.exe` identifies Johannes Passing, copyright 2007. His published main source carries LGPL-2.1-or-later and the repository also supplies an MIT text. Both notices are reproduced in `third-party-licenses/Elevate-notices.txt`. The precise source revision and applicable grant for the packaged helper remain unconfirmed. WinShell’s upstream page describes it as freeware. Exact plug-in source versions, notice coverage and redistribution terms for components including WinShell, SpiderBanner and nsis7z remain under review. [WinShell](https://nsis.sourceforge.io/WinShell_plug-in) · [nsis7z](https://nsis.sourceforge.io/Nsis7z_plug-in) [Elevate source](https://github.com/jpassing/elevate/blob/d5cfc93d1ce06844a39d1a334a7a8081d26b6204/Elevate/main.c)
+
+The open-source texts establish the stated grants and obligations for the identified components. Exact corresponding source, patches and build configuration for all native binaries and installer plug-ins still require verification.
+
+## Artwork, voices and online services
+
+Cortana, Microsoft, Windows, Bing and Edge are Microsoft brand names. The Windows package copies the project's `assets/` directory, including material traced to the original Cortana. Some illustrations depict third-party characters. Redistribution permission for this artwork, branding, icons and audio has not been established. The source history identifies extracted Windows 10 animations and a Windows document icon. The installer also carries themed artwork, chimes and other graphics whose individual authorship or grant may be unclear. The screenshot in the project README depicts the interface. [Microsoft brand guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) · [Copyright permissions](https://www.microsoft.com/en-us/legal/intellectualproperty/copyright/permissions)
+
+Offline replies use voices installed in Windows. The Eva action in Settings opens an external download page. The current Windows package includes neither the Eva voice files nor an Eva installer. Earlier source revisions included Eva voice data. Online spoken replies send text to a Microsoft consumer service. The open-source client license covers the client code. Authorization for third-party use of the service remains unverified. Rights to use that service or redistribute Microsoft voice files require their own basis. [Microsoft Services Agreement](https://www.microsoft.com/en-us/servicesagreement)
+
+Weather data is provided by Open-Meteo under CC BY 4.0. Wikipedia extracts come from their respective articles and contributors, subject to the applicable article license and attribution terms. [Open-Meteo terms](https://open-meteo.com/en/terms) · [Open-Meteo data attribution](https://open-meteo.com/en/licence) · [Wikimedia terms of use](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)

@@ -75,6 +75,18 @@
         "to": "LICENSE.txt"
       },
       {
+        "from": "PRIVACY.md",
+        "to": "PRIVACY.md"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "build/third-party-licenses",
+        "to": "third-party-licenses"
+      },
+      {
         "from": "build/speech-notices",
         "to": "speech-notices"
       },

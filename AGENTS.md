@@ -315,6 +315,37 @@ build does not supply that identity for supported WinRT dictation. Do not imply
 that either packaging or the debug identity helper resolves the known speech
 failure. Preserve honest signing and platform-testing limitations.
 
+### Third-party notices, source and privacy
+
+- When dependencies, models or installer tools change, compare the locked
+  inputs with the actual Setup payload, including native binaries, plugins
+  and the uninstaller. Update THIRD-PARTY-NOTICES.md and preserve upstream
+  copyright, license, NOTICE and modification records. Keep the package-local
+  npm licenses and shipped Electron/Chromium credits. Verify the installed
+  resources contain the project's LICENSE.txt, the notice index, supporting
+  license texts, model cards and PRIVACY.md. Inspect every architecture and
+  installer target being released.
+- Build from a reviewed commit and record the exact commit, lockfile, tool
+  versions, commands, configuration, dependency sources and artifact hashes.
+  Prepare a matching source archive or equivalent stable access alongside the
+  installer. Include applicable installation and build scripts, changes,
+  generated inputs or their reproducible generation instructions, and exact
+  source for GPL/LGPL components, with local patches and build information.
+  Verify the linked source downloads and applicable LGPL replacement or
+  relinking requirements. A GitHub tag can identify the app source but may
+  omit native dependencies or build inputs. Review GPLv3 section 6 and the
+  applicable LGPL terms before publishing. Record gaps for the maintainer.
+- For new third-party assets, record their origin, author, redistribution grant
+  and attribution before adding them. When settings or online integrations
+  change, check PRIVACY.md against the data actually sent, its destination and
+  defaults. Keep the detailed licensing audit and private research outside
+  release artifacts and public commits.
+- Route rights complaints received through DobiNet to a private maintainer
+  follow-up. Ask for the affected work, exact file or release, basis for the
+  claim and a reply channel. Preserve the relevant evidence, acknowledge the
+  report professionally, and involve counsel and the maintainer in deciding
+  any removal, response or release action.
+
 Before authorized publication, check artifact versions, hashes and provenance
 against the reviewed target. When uploading is authorized, verify the resulting
 release's tag, notes, visibility, filenames and downloaded checksums. Verify its

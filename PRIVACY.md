@@ -1,0 +1,27 @@
+# Privacy in Cortana Electron
+
+Cortana keeps your Notebook and settings on your PC. Some features send information to online services. Your speech engine, voice and other settings determine which services are used.
+
+## Speech and spoken replies
+
+- **Local English** is the default recognizer on Windows x64 and the recognizer on Linux x64. It processes microphone audio on your PC. Turn on **Hey Cortana** to listen for the wake phrase in the background. Wake listening is off by default. A recognized command can still trigger a search, AI request or another online feature.
+- **Windows online dictation** uses Microsoft's online speech recognition and can send audio to Microsoft. It depends on your Windows microphone permissions and **Online speech recognition** setting. In **Settings → Voice**, choose Local English or use the limited **Built-in commands (offline)** mode in Windows recognition. Turn off wake listening or type your commands to control when the app uses the microphone.
+- **Edge (online)** is the default for spoken replies. Microsoft receives the text to synthesize, along with the voice and speech options. Reading a list or reminder aloud can send its text too. The app uses temporary audio files for playback. Choose **Windows (offline)** under **Spoken replies** to use an installed voice on Windows, or **System (offline)** on Linux for a local Speech Dispatcher voice. On Windows, the Eva download button opens a OneDrive link in your browser.
+
+## Online features
+
+| Feature | What the app sends |
+| --- | --- |
+| Optional AI | When enabled, the app sends the query, configured system instructions and model name to the selected endpoint. If you supplied an API key, it goes in the authorization header. AI is off by default. You can turn it off again or select a local server such as Ollama or LM Studio. |
+| Search | Google can receive unfinished text for search suggestions, independently of the browser search engine. Embedded results send your query to DuckDuckGo. Browser searches send it to the engine you selected. |
+| Weather | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and unit choices. Time lookups for cities use local data. |
+| Wikipedia and file search | Wikipedia receives the article query and the title used for the extract lookup. The optional Everything integration sends file search queries to the Everything service on localhost. |
+| Updates and external links | The app checks GitHub shortly after launch, periodically while running and when you check manually. It can open the release page in your browser. Opening external links also connects your browser to those sites. |
+
+Each online service handles the information it receives under its own terms and privacy policy.
+
+## What stays on your PC
+
+Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a local calendar file when you choose to export a reminder.
+
+Speech diagnostics are logged locally. **Settings → Troubleshooting → Copy speech diagnostics** copies recent events and environment details to your clipboard for you to review and share. The report can include the Windows build, runtime versions, audio device details, microphone permissions, file paths, speech stages and error details. The report is designed to omit recognized speech and API keys. Review it for personal details before posting, especially paths and device names.
