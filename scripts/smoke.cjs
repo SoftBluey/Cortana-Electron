@@ -716,4 +716,4 @@ app.whenReady().then(async () => {
     app.quit();
   } catch (error) { recorder?.abort(); console.error(error); app.exit(1); }
 });
-setTimeout(() => { recorder?.abort(); console.error('Smoke test timed out'); app.exit(1); }, recording ? 240000 : 120000).unref();
+setTimeout(() => { recorder?.abort(); console.error('Smoke test timed out'); app.exit(1); }, workflows || recording ? 240000 : 120000).unref();

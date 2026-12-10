@@ -39,7 +39,10 @@ app.whenReady().then(async()=>{
    await run('Offscreen cards pause while newly visible cards animate',"const before=tourFrames['reminder.gif']||0,other=tourFrames['others.gif']||0;await new Promise(r=>setTimeout(r,300));return (tourFrames['reminder.gif']||0)===before&&(tourFrames['others.gif']||0)>other;");
    win.hide();await delay(150);
    await run('Hidden tour pauses every illustration',"const before=JSON.stringify(tourFrames);await new Promise(r=>setTimeout(r,250));return JSON.stringify(tourFrames)===before;");
-   app.emit('second-instance', {}, [], root);await delay(350);
+   app.emit('second-instance', {}, [], root);
+   for(let i=0;i<60&&(!win.isVisible()||win.getOpacity()<1);i++)await delay(25);
+   if(!win.isVisible()||win.getOpacity()<1)throw Error('Tour window did not become visible again');
+   await delay(350);
    await run('Reopening resumes the same tour without revealing Home underneath',"const before=tourFrames['others.gif']||0;await new Promise(r=>setTimeout(r,200));return firstRun.visible&&animationContainer.inert&&(tourFrames['others.gif']||0)>before;");
    win.webContents.debugger.attach('1.3');
    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await delay(150);
