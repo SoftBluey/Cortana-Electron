@@ -35,8 +35,10 @@ const sample = `(() => {
     const started = performance.now();
     const sample = () => {
       const style = getComputedStyle(panel);
+      const orb = anim?.renderer;
       openingFrames.push({ y: new DOMMatrixReadOnly(style.transform).m42, opacity: Number(style.opacity),
-        visible: panel.classList.contains('visible') });
+        visible: panel.classList.contains('visible'),
+        orb: orb?._lastFrame ? anim.state + ':' + orb.currentIndex : null });
       if (performance.now() - started < 650) requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -51,11 +53,19 @@ const sample = `(() => {
 app.on('browser-window-created', (_event, win) => {
   win.on('show', () => shows.push({ settingsReplied, opacity: win.getOpacity(), at: performance.now() }));
   const send = win.webContents.send.bind(win.webContents);
-  win.webContents.send = (channel, ...args) => {
-    if (channel === 'trigger-enter-animation') reveals.push({ opacity: win.getOpacity(), at: performance.now() });
-    return send(channel, ...args);
+  const reveal = (channel, args) => {
+    reveals.push({ opacity: win.getOpacity(), at: performance.now() });
+    send(channel, ...args);
   };
-  win.webContents.once('dom-ready', () => { void win.webContents.executeJavaScript(sample); });
+  let observing = false;
+  win.webContents.send = (channel, ...args) => {
+    if (channel !== 'trigger-enter-animation') return send(channel, ...args);
+    if (observing) return reveal(channel, args);
+    observing = true;
+    // Attach in the page before forwarding the first real entrance event.
+    void win.webContents.executeJavaScript(sample).then(() => reveal(channel, args))
+      .catch(error => { console.error(error.message); app.exit(1); });
+  };
 });
 
 require('../main.js');
@@ -85,15 +95,16 @@ app.whenReady().then(async () => {
     const reopened = win.isVisible() && win.getOpacity() === 1;
     const nativeMasked = process.platform !== 'win32' || shows.length === 2 &&
       shows.every((show, index) => show.opacity === 0 && reveals[index].opacity === 1 && reveals[index].at - show.at >= 200);
+    const orbFrames = new Set(firstPaint.frames.map(frame => frame.orb).filter(Boolean)).size;
     const passed = !shows[0].settingsReplied && firstPaint.settled && firstPaint.text.length > 0 &&
-      (!reduced || firstPaint.reduced) && nativeMasked && reopened &&
+      (!reduced || firstPaint.reduced) && nativeMasked && reopened && (firstPaint.reduced || orbFrames > 1) &&
       (firstPaint.reduced ? firstPaint.frames.length > 0 && firstPaint.frames.every(frame => frame.y === 0) : hasSlide(firstPaint.frames));
-    const result = { passed, classic, shows, reveals, nativeMasked, reopened, firstPaint };
+    const result = { passed, classic, shows, reveals, nativeMasked, reopened, orbFrames, firstPaint };
     fs.writeFileSync(path.join(output, label + '.json'), JSON.stringify(result, null, 2));
     fs.writeFileSync(path.join(output, label + '.png'), (await win.webContents.capturePage()).toPNG());
     console.log('OPENING_SMOKE', JSON.stringify({ passed, classic, nativeMasked, reopened,
       maskedMs: reveals.map((frame, index) => Math.round(frame.at - shows[index].at)),
-      reduced: firstPaint.reduced, frames: firstPaint.frames.length }));
+      reduced: firstPaint.reduced, frames: firstPaint.frames.length, orbFrames }));
     app.exit(passed ? 0 : 1);
   } catch (error) { console.error(error); app.exit(1); }
 });

@@ -25,8 +25,58 @@ For changes to weather, web search or online voices, `npm run checkup -- --live`
 
 On Linux with XWayland, pass `--ozone-platform=x11` to Electron verification
 commands so they keep their original process and exit status. The cross-platform
-workflow checks the Linux AppImage on a Linux runner. Real Linux desktop,
+workflow checks the Debian package payload and launches the AppImage on a Linux runner. Real Linux desktop,
 microphone and speaker checks still need the intended hardware.
+
+## Validating on a Linux VM
+
+From the Windows checkout you want to test, run:
+
+```powershell
+node scripts/sync-linux.cjs --host your-ssh-alias --run xvfb
+```
+
+Set `CORTANA_LINUX_HOST` to reuse the SSH alias, or pass `--host` each time.
+The default remote root is `~/cortana-validation`. Override it with `--root`
+or `CORTANA_LINUX_ROOT`. The script needs Git, tar, SSH and SCP on Windows.
+It sends tracked files as they exist in the working tree, including modified
+files and deletions. List each related untracked file with its own
+`--include path/to/file`. Each run creates a new snapshot, verifies a SHA-256
+manifest on the VM, and prints its path and Git base. Keep real profiles,
+credentials and generated dependencies outside the snapshot.
+
+Run the same checks directly from a disposable Linux checkout:
+
+```sh
+bash scripts/validate-linux.sh --xvfb
+```
+
+Use `--desktop` to exercise the active graphical session or `--build` for a
+clean install, syntax checks, unit tests and packaging. The desktop mode uses
+X11 or XWayland and tests the AppImage's normal display selection and classic
+corner placement. All modes record results under the printed `.verification`
+directory. The graphical checks reuse the app's smoke scripts and report
+screenshots, native dependency checks and packaged offline inference. Test
+a fresh profile, tray behavior and audible input/output manually on the
+intended desktop. On hosts with restrictive AppArmor, configure an
+administrator-approved namespace profile for the test executables before
+running Electron. See [Ubuntu AppImage startup](README.md#ubuntu-appimage-startup)
+for the installed app.
+
+For an Ubuntu installer change, install the exact built `.deb` on the testing VM
+with `sudo apt install ./cortana-electron_VERSION_amd64.deb`. Run
+`bash scripts/smoke-linux-installed.sh --desktop` as the desktop user. The same
+script supports `--xvfb` for CI and `--wayland` for a native Wayland launch. Check the app menu
+entry, icon, notification source, classic placement and the start-at-sign-in
+setting in a disposable profile. Confirm reinstall and removal of the package
+entry and its scoped AppArmor profile. Use the XDG config and cache variables
+to isolate manual launch tests from the desktop user's existing profile.
+
+Linux packaging downloads the checksum-pinned Electron Builder AppImage
+toolset 1.2.1 to `.appimage-tools/`. It uses the static runtime and avoids
+the bundled zstd conflict with newer Ubuntu host tools. A deliberately
+configured `APPIMAGE_TOOLS_PATH` overrides this download. Windows packaging
+uses its existing installer toolchain.
 
 ## Working on speech
 

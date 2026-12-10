@@ -15,14 +15,23 @@ const {
   utilityProcess,
 } = require("electron");
 
+function hasControlChars(str) {
+  return /[\0-\x1f\x7f]/.test(str);
+}
+
 const isLinux = process.platform === 'linux';
 const appImage = isLinux && app.isPackaged && path.isAbsolute(process.env.APPIMAGE || '') &&
   !hasControlChars(process.env.APPIMAGE) ? process.env.APPIMAGE : undefined;
 
 function relaunch(extraArgs = []) {
   // Electron's default relaunch is retained for Windows and unpacked apps.
-  if (!appImage && !extraArgs.length) return app.relaunch();
-  app.relaunch({ ...(appImage && { execPath: appImage }), args: [...process.argv.slice(1), ...extraArgs] });
+  const args = [...process.argv.slice(1), ...extraArgs];
+  if (appImage) {
+    // Restart from the image on disk after its previous FUSE mount is gone.
+    return app.relaunch({ execPath: appImage, args: ['--appimage-extract-and-run', ...args] });
+  }
+  if (extraArgs.length) return app.relaunch({ args });
+  return app.relaunch();
 }
 
 // electron-builder's AppRun may inject this flag when user namespaces are unavailable.
@@ -33,9 +42,10 @@ if (isLinux && app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) {
   return;
 }
 
-// Select X11 before Chromium starts so the classic window can position itself.
-if (isLinux && process.env.XDG_SESSION_TYPE === 'wayland' && process.env.DISPLAY &&
-    !app.commandLine.hasSwitch('ozone-platform')) {
+// Electron adds its automatic backend to app.commandLine before main.js runs.
+// Only a switch on the original command line is an explicit override.
+if (isLinux && process.env.DISPLAY && app.commandLine.getSwitchValue('ozone-platform') === 'wayland' &&
+    !process.argv.some(arg => arg === '--ozone-platform' || arg.startsWith('--ozone-platform='))) {
   relaunch(['--ozone-platform=x11']);
   app.exit(0);
   return;
@@ -103,9 +113,8 @@ let notebookWritable = true;
 let remindersWritable = true;
 // Explicit diagnostic mode creates its own profile and skips Windows startup registration.
 const diagnosticSmoke = process.argv.includes('--diagnostic-smoke');
-// Linux has no Electron login-item support, so an XDG autostart entry stands in. An AppImage's
-// own executable path is temporary; the image file is the stable launch target.
-const startup = createStartup(isLinux ? { isPackaged: !!appImage, ...linux.loginItems(APP_ID) } : app,
+// Linux uses XDG autostart with the installed executable or the stable AppImage file.
+const startup = createStartup(isLinux ? { isPackaged: app.isPackaged, ...linux.loginItems(APP_ID) } : app,
   { name: APP_ID, diagnostic: diagnosticSmoke, executable: appImage || process.execPath });
 if (diagnosticSmoke) {
   const requested = process.argv.find(value => value.startsWith('--diagnostic-dir='))?.slice('--diagnostic-dir='.length);
@@ -215,7 +224,7 @@ function offerAlert(kind, label, sound) {
     const notification = new Notification({
       title,
       body: message,
-      icon: path.join(assetsPath, 'cortana.png'),
+      icon: isLinux ? iconPath : path.join(assetsPath, 'cortana.png'),
       silent: loop || Boolean(settings.speakerDeviceId),
     });
     notification.on('click', showWindow);
@@ -939,7 +948,7 @@ if (gotTheLock) {
   assetsPath = app.isPackaged
     ? path.join(process.resourcesPath, "assets")
     : path.join(__dirname, "assets");
-  iconPath = path.join(assetsPath, isLinux ? "cortana.png" : "icon.ico"); // Linux trays cannot load .ico
+  iconPath = path.join(assetsPath, isLinux ? "cortana-linux.png" : "icon.ico");
 
   await loadSettings();
   const timerFile=path.join(app.getPath('userData'),'timers.json');
@@ -991,7 +1000,7 @@ if (gotTheLock) {
   registerIpcHandlers();
 
   const startupStatus = startup.reconcile(settings.openAtLogin);
-  if (startupStatus.error) console.error('Windows startup registration failed:', startupStatus.error);
+  if (startupStatus.error) console.error('Startup registration failed:', startupStatus.error);
 
   onlineSpeechEnabled = await checkOnlineSpeechEnabled();
 
@@ -1994,10 +2003,6 @@ ipcMain.on("open-path", (event, fsPath, failureCommand) => {
   });
 
   const MAX_COMMAND_LENGTH = 4096;
-
-function hasControlChars(str) {
-  return /[\0-\x1f\x7f]/.test(str);
-}
 
 ipcMain.handle('run-action-command', (_event, command) => {
   if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || hasControlChars(command)) {

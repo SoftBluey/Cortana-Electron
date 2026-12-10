@@ -27,13 +27,20 @@ These versions are from the Windows x64 application payload and lockfile. The 25
 - **English wake phrase.** The encoder, decoder, joiner and tokens come from the k2-fsa release archive `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`. The included pkufool card declares Apache License 2.0 and names GigaSpeech XL as training data. The app adds its own `keywords.txt`. SpeechColab's separate database access terms restrict use of the corpus to noncommercial research and education. Downstream weight rights under those terms remain an open question. Training audio from either corpus is outside the selected payload. [Model card](https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01) · [Release archive index](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) · [Database terms](https://huggingface.co/datasets/speechcolab/gigaspeech/blob/main/README.md)
 - Each model directory contains its upstream README and an Apache-2.0 license text copied by the preparation script from sherpa-onnx v2.0.3. The cards identify the publishers' weight licenses. Preserve applicable upstream credits and identify modifications in redistributed derivatives. [Apache-2.0 §4](https://www.apache.org/licenses/LICENSE-2.0)
 
-## Linux AppImage
+## Linux packages
 
 The Linux x64 target uses `sherpa-onnx-linux-x64` and the ALSA and PulseAudio
-backends from the locked `node-cpal` package. The generated AppImage has a
-separate runtime and launcher. Confirm the exact payload, Linux-specific
+backends from the locked `node-cpal` package. The generated AppImage uses Electron Builder's statically linked AppImage
+runtime from the [pinned 1.2.1 tool bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/appimage%401.2.1).
+That bundle ships license texts and source information. `scripts/package-app.cjs`
+records the archive SHA-256. SquashFS tools are used to build the image. Confirm the exact payload, Linux-specific
 licenses and corresponding source before distributing an AppImage. The shared
 Electron, model and asset obligations above still apply.
+The Debian package uses Electron Builder's FPM 1.17.0 tool bundle at build time
+and includes its generated desktop entry and AppArmor profile. FPM and its Ruby
+runtime are build tools. System dependencies are resolved by the package manager.
+The Linux desktop icon is the unmodified 256-pixel image from the existing
+`assets/icon.ico` file.
 
 Linux uses a modified 18-glyph subset of Microsoft's Fluent UI System Icons,
 remapped to Cortana's existing icon code points. The input font and glyph map are

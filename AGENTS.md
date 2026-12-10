@@ -87,6 +87,17 @@ tools. On Linux the binding step exits early. Asset filenames are case-sensitive
 With a Wayland session and XWayland, use `--ozone-platform=x11` for verification
 commands so the runner keeps the original process and exit code.
 
+For cross-platform changes, use the configured Linux test VM over SSH. Set
+`CORTANA_LINUX_HOST` to its SSH alias and optionally set `CORTANA_LINUX_ROOT`
+to a home-relative directory. From the active Windows checkout, run
+`node scripts/sync-linux.cjs --run xvfb`. It sends a checksum-verified snapshot
+of the working files to a new directory. Pass `--include` for each relevant
+untracked source file. Use `--run desktop` for a deliberate real-session check
+and `--run build` when graphical testing is blocked. Keep local SSH
+configuration outside the repository. See [the contributor guide](CONTRIBUTING.md#validating-on-a-linux-vm)
+for reports, manual checks and Ubuntu prerequisites. Ask before privileged
+VM changes. Keep Chromium sandboxing enabled.
+
 Run commands from the repository root:
 
 | Command | Purpose and limits |
@@ -106,7 +117,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the NSIS installer on Windows or AppImage on Linux into `dist/`. Publishing and auto-detected updater metadata are disabled. |
+| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the Windows NSIS or Linux Debian and AppImage packages into `dist/`. Publishing and auto-detected updater metadata are disabled. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
@@ -352,8 +363,10 @@ user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
 The [cross-platform workflow](.github/workflows/linux-build.yml) verifies Windows
-and builds and checks the Linux AppImage on a Linux runner. It stores the AppImage
-and checksum as workflow artifacts. Release publication and release asset uploads
+and builds and checks the Linux packages on a Linux runner. It stores the Debian
+package, AppImage and checksums as workflow artifacts. Verify installation, desktop
+identity and the start-at-sign-in setting on the VM before shipping a Debian build.
+Release publication and release asset uploads
 remain separately authorized actions. Local desktop and audio reports are still needed.
 
 ## Writing, commits and durable context

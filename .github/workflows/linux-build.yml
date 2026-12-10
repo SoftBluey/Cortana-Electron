@@ -34,50 +34,31 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - run: npm run dist
-      - name: Verify Linux payload
+      - name: Verify and build Linux packages
+        run: bash scripts/validate-linux.sh --xvfb
+      - name: Install, launch and remove the Debian package
         run: |
-          asar=dist/linux-unpacked/resources/app.asar
-          npx --no-install asar list "$asar" > asar-files.txt
-          grep -Fx '/fonts/cortana-icons.woff' asar-files.txt
-          grep -Fx '/fonts/LICENSE-fluent-system-icons.txt' asar-files.txt
-          if grep -Ei '(^/\.winapp|^/node_modules/@microsoft/(dynwinrt|winappcli)|node-cpal/bin/(win32-|darwin-|linux-arm64)|\.exe$)' asar-files.txt; then
-            exit 1
-          fi
-          unpacked="$asar.unpacked/node_modules"
-          test -n "$(find "$unpacked/node-cpal/bin/linux-x64" -name '*.node' -print -quit)"
-          test -n "$(find "$unpacked/node-cpal/bin/backend-pulseaudio/linux-x64" -name '*.node' -print -quit)"
-          test -n "$(find "$unpacked/sherpa-onnx-linux-x64" -name '*.node' -print -quit)"
-          test -f dist/linux-unpacked/resources/LICENSE.txt
-      - name: Exercise Linux workflows in both window modes
-        run: |
-          unshare -Ur true
-          xvfb-run -a npm run smoke -- --workflows --ozone-platform=x11 --label=linux-movable
-          xvfb-run -a npm run smoke -- --workflows --classic --ozone-platform=x11 --label=linux-classic
-          xvfb-run -a npm run checkup -- --ozone-platform=x11 --label=linux-checkup
-      - name: Start the AppImage and decode an offline speech fixture
-        run: |
-          mkdir -p .verification
-          curl -fsSL --retry 3 -o .verification/sample.wav https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/test_wavs/0.wav
-          chmod +x dist/*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --ozone-platform=x11 --diagnostic-smoke --skip-speech --diagnostic-dir="$PWD/.verification" --diagnostic-local-wave="$PWD/.verification/sample.wav"
-          jq -e '.packaged and .renderer.initialized and .features.isolated and .localSpeech.textPresent and (.error == null)' .verification/cortana-smoke-*/smoke-result.json
+          sudo apt-get update
+          sudo apt-get install -y ./dist/cortana-electron_*.deb
+          trap 'sudo apt-get remove -y cortana-electron' EXIT
+          bash scripts/smoke-linux-installed.sh --xvfb
+          sudo apt-get remove -y cortana-electron
+          trap - EXIT
+          test ! -e '/opt/Cortana Electron/cortana-electron'
+          test ! -e /usr/share/applications/com.blueysoft.CortanaElectron.desktop
+          test ! -e /usr/share/icons/hicolor/256x256/apps/cortana-electron.png
+          test ! -e /etc/apparmor.d/cortana-electron
       - name: Reject a sandbox-disabled AppImage launch
         run: |
           if APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --no-sandbox --diagnostic-smoke --skip-speech --diagnostic-dir="$PWD/.verification" > .verification/sandbox.log 2>&1; then
             exit 1
           fi
           grep -F 'Chromium sandboxing is required' .verification/sandbox.log
-      - name: Write the Linux checksum
-        working-directory: dist
-        run: sha256sum Cortana-Electron-*.AppImage > SHA256SUMS-linux.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cortana-electron-linux
           path: |
             dist/Cortana-Electron-*.AppImage
+            dist/cortana-electron_*.deb
             dist/SHA256SUMS-linux.txt
           if-no-files-found: error

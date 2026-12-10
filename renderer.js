@@ -243,6 +243,7 @@ async function loadAnimation(filename, height = animationHeight()) {
 // Main supplies only presentation preferences, before the first greeting can paint.
 const initialPresentation = window.cortana.presentation || {};
 const isLinux = window.cortana.platform === 'linux';
+if (isLinux) document.documentElement.classList.add('linux');
 const systemName = isLinux ? 'System' : 'Windows';
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
 useWindowsAccent = initialPresentation.useWindowsAccent === true;
@@ -1058,7 +1059,6 @@ window.addEventListener('DOMContentLoaded', async () => {
             document.getElementById(id).closest('.setting-item').hidden = true;
         }
         document.getElementById('everything-warning').style.display = 'none';
-        document.documentElement.classList.add("linux");
         // Windows recognition does not exist here; Local English is the one recognition engine.
         for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
     }

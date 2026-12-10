@@ -156,6 +156,8 @@ test('startup uses an autostart entry and respects one disabled in desktop setti
   assert.equal((await create().change(true, async () => ({ success: true }))).state, 'enabled');
   const written = fs.readFileSync(file, 'utf8');
   assert.match(written, /^Exec="\/opt\/Cortana Electron\/cortana-electron" --hidden$/m);
+  assert.match(written, /^TryExec=\/opt\/Cortana Electron\/cortana-electron$/m);
+  assert.match(written, /^Icon=cortana-electron$/m);
   assert.deepEqual(linux.parseDesktopEntry(written), { name: 'Cortana Electron' });
 
   fs.appendFileSync(file, 'Hidden=true\n');
@@ -175,4 +177,23 @@ test('development runs never write an autostart entry', async t => {
   const startup = createStartup({ isPackaged: false, ...linux.loginItems('cortana', file) }, { platform: 'linux', name: 'cortana' });
   assert.equal((await startup.change(true, () => assert.fail('Unexpected save'))).supported, false);
   assert.equal(fs.existsSync(file), false);
+});
+
+test('launching an installed build retargets an old portable startup entry and keeps its enabled state', t => {
+  const folder = temporary(t);
+  const executable = '/opt/Cortana Electron/cortana-electron';
+  for (const enabled of [true, false]) {
+    const file = path.join(folder, enabled + '.desktop');
+    fs.writeFileSync(file, '[Desktop Entry]\nName=Cortana Electron\nExec="/home/test/Old.AppImage" --hidden\n' +
+      (enabled ? '' : 'X-GNOME-Autostart-enabled=false\n'));
+    const startup = createStartup({ isPackaged: true, ...linux.loginItems('cortana', file) },
+      { platform: 'linux', name: 'cortana', executable });
+    assert.equal(startup.status().targetChanged, true);
+    assert.equal(startup.reconcile(true).enabled, enabled);
+    assert.equal(startup.status().targetChanged, undefined);
+    const written = fs.readFileSync(file, 'utf8');
+    assert.match(written, /^TryExec=\/opt\/Cortana Electron\/cortana-electron$/m);
+    assert.match(written, /^Exec="\/opt\/Cortana Electron\/cortana-electron" --hidden$/m);
+    assert.equal(written.includes('Hidden=true'), !enabled);
+  }
 });

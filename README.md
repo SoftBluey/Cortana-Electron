@@ -79,10 +79,29 @@ session with XWayland for the classic corner placement and global shortcut. Unde
 Wayland with XWayland available, Cortana relaunches using X11 unless you choose an
 explicit Electron display backend with `--ozone-platform`.
 
-On a Linux desktop, install Git, Node.js 22.12 or newer and `tar`. Run `npm ci`
-and `npm start` from the checkout. The first launch downloads the pinned speech
-models. Run `npm run dist` on Linux to make an x64 AppImage, or obtain a workflow
-artifact for a reviewed build. To run a built image, compare its SHA-256 with
+### Install on Ubuntu
+
+Use the x64 `.deb` to install Cortana on Ubuntu. Open it with your package
+installer, or run this from the download folder after substituting the version
+shown in the filename:
+
+```sh
+sudo apt install ./cortana-electron_VERSION_amd64.deb
+```
+
+If Cortana is already open from an AppImage, use its tray menu to quit it. Open
+**Cortana Electron** from the app menu. The installed app updates any existing
+Cortana sign-in entry to point to the installed executable. In **Settings → System → Start at
+sign-in**, you can choose whether Cortana runs in the background when you log in.
+The package registers the app menu, icon and notification identity, installs
+its dependencies and loads an AppArmor profile for the installed executable
+on supported Ubuntu systems. Remove the package with `sudo apt remove
+cortana-electron`. Your settings and Notebook stay in your home directory.
+
+### Run the portable AppImage
+
+The x64 AppImage runs directly from its file. Use the `.deb` for desktop menu
+and icon integration on Ubuntu. Compare the file's SHA-256 with
 `SHA256SUMS-linux.txt` when provided, then make it executable.
 
 ```sh
@@ -108,16 +127,54 @@ must stay enabled. Cortana's own local renderer currently runs with
   Windows recognition are available in the Windows version. Copying Windows voice
   or speech components into Wine raises separate security and license questions.
 - **Desktop tools.** App launching uses GIO and detected desktop entries. Volume
-  uses `pactl`. Media controls need `dbus-send` and an MPRIS player. Lock, power
+  uses `pactl` from `pulseaudio-utils`, which the `.deb` installs. Media controls need
+  `dbus-send` and an MPRIS player. Lock, power
   and sign-out use the available systemd services. To start at sign-in, put the
   AppImage in its permanent location before enabling the XDG autostart entry.
   Everything search and Windows accent following are Windows features.
 
 Linux desktop, audio and desktop-service behaviour depend on the distribution.
-For first-time acceptance, test the exact AppImage on the intended desktop. The
+For first-time acceptance, test the shipping package on the intended desktop. The
 Linux icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
 System Icons](https://github.com/microsoft/fluentui-system-icons). The [license
 text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
+
+To build from source on Linux, install Git, Node.js 22.12 or newer and `tar`, then
+run `npm ci` and `npm start`. The first launch downloads the pinned speech
+models. Run `npm run dist` to build both the x64 `.deb` and AppImage.
+
+### Ubuntu AppImage startup
+
+Start the AppImage from a terminal if it closes immediately from the file manager.
+If it reports that Chromium sandboxing is required, Ubuntu's AppArmor policy
+may be blocking the user namespaces Chromium needs. An administrator can grant
+that permission to the verified AppImage at a fixed location:
+
+1. Compare the download with its published checksum. Copy it to a fixed,
+   administrator-owned location such as `/opt/cortana-electron/Cortana-Electron.AppImage`.
+
+   ```sh
+   sudo install -Dm755 ./Cortana-Electron-VERSION.AppImage /opt/cortana-electron/Cortana-Electron.AppImage
+   ```
+2. Create `/etc/apparmor.d/cortana-electron-appimage` with
+   `sudoedit /etc/apparmor.d/cortana-electron-appimage`. Use the exact executable
+   path as the profile attachment.
+
+   ```text
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile cortana-electron-appimage /opt/cortana-electron/Cortana-Electron.AppImage flags=(unconfined) {
+     userns,
+   }
+   ```
+
+3. Load the profile with
+   `sudo apparmor_parser -r /etc/apparmor.d/cortana-electron-appimage`,
+   then launch the AppImage at that path.
+
+The profile grants the namespace permission to that executable and keeps
+Ubuntu's system-wide restriction in place. See [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)
+for details.
 
 ## Community and license
 
