@@ -150,6 +150,12 @@
     "linux": {
       "target": [
         {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "deb",
           "arch": [
             "x64"
@@ -174,6 +180,25 @@
       ],
       "asarUnpack": [
         "node_modules/sherpa-onnx-linux-*/**"
+      ]
+    },
+    "rpm": {
+      "artifactName": "cortana-electron-${version}.${arch}.${ext}",
+      "depends": [
+        "libgtk-3.so.0()(64bit)",
+        "libatk-bridge-2.0.so.0()(64bit)",
+        "libasound.so.2()(64bit)",
+        "libgbm.so.1()(64bit)",
+        "libnss3.so()(64bit)",
+        "libXss.so.1()(64bit)",
+        "libXtst.so.6()(64bit)",
+        "libuuid.so.1()(64bit)",
+        "libsecret-1.so.0()(64bit)",
+        "libnotify.so.4()(64bit)",
+        "/usr/bin/gio",
+        "/usr/bin/gdbus",
+        "/usr/bin/pactl",
+        "xdg-utils"
       ]
     },
     "deb": {

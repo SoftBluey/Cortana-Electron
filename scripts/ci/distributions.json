@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ubuntu-24.04",
+    "image": "ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486",
+    "format": "deb",
+    "tier": "required"
+  },
+  {
+    "id": "ubuntu-26.04",
+    "image": "ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c",
+    "format": "deb",
+    "tier": "required"
+  },
+  {
+    "id": "debian-13",
+    "image": "debian:13@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9",
+    "format": "deb",
+    "tier": "required"
+  },
+  {
+    "id": "fedora-45",
+    "image": "fedora:45@sha256:53d138f25f6738257c78553d51369b662efc0e0eb1cd1556a2fe0ad5a115be88",
+    "format": "rpm",
+    "tier": "required"
+  },
+  {
+    "id": "leap-16.0",
+    "image": "opensuse/leap:16.0@sha256:78c1e227ee997f4e54aa48e2da3443dfe401afa848565cb237517f73dfe644a1",
+    "format": "rpm",
+    "tier": "required"
+  },
+  {
+    "id": "arch",
+    "image": "archlinux:base@sha256:0324bd70c1c4b19f8fbaf4e3e288445ca85fda2b511567e8696e6c395e6c6917",
+    "format": "portable",
+    "tier": "extended"
+  },
+  {
+    "id": "tumbleweed",
+    "image": "opensuse/tumbleweed:latest@sha256:b07874066a7447ba7edab8d27450bf14b4853a690c615b492c646679d301f888",
+    "format": "rpm",
+    "tier": "extended"
+  },
+  {
+    "id": "debian-12",
+    "image": "debian:12@sha256:bcaa875e17c4f1b71b5713e1ae5ae9ae71d1c4613ddd356fce7a6f5c27b6a82e",
+    "format": "deb",
+    "tier": "extended"
+  },
+  {
+    "id": "ubuntu-26.10",
+    "image": "ubuntu:26.10@sha256:ed2128eae94f1dce83f9aafb8e1dc2e3f098b5ce733ed4a13ccaf94330e3e0a8",
+    "format": "deb",
+    "tier": "extended"
+  },
+  {
+    "id": "alma-9",
+    "image": "almalinux:9@sha256:1a53e1f464e0c45e33fa151792506425d07daed052ede38b106a3926f1a73019",
+    "format": "rpm",
+    "tier": "extended"
+  }
+]

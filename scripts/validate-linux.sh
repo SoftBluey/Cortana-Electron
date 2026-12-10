@@ -3,8 +3,8 @@
 set -uo pipefail
 
 case "${1:---xvfb}" in
-  --build|--xvfb|--desktop) mode="${1:---xvfb}" ;;
-  *) printf 'Usage: bash scripts/validate-linux.sh [--build|--xvfb|--desktop]\n' >&2; exit 2 ;;
+  --build|--packages|--source|--xvfb|--desktop) mode="${1:---xvfb}" ;;
+  *) printf 'Usage: bash scripts/validate-linux.sh [--build|--packages|--source|--xvfb|--desktop]\n' >&2; exit 2 ;;
 esac
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." || exit 1
@@ -37,8 +37,13 @@ fi
 node --version > "$report/node.txt" || exit 1
 npm --version > "$report/npm.txt" || exit 1
 run npm-ci npm ci || exit 1
-run syntax npm run check || exit 1
-run unit npm test || exit 1
+if [[ $mode != --packages ]]; then
+  run syntax npm run check || exit 1
+  run unit npm test || exit 1
+fi
+if [[ $mode == --source ]]; then
+  run models npm run speech:prepare || exit 1
+else
 run packages npm run dist || exit 1
 
 verify_payload() {
@@ -60,8 +65,9 @@ run payload verify_payload || exit 1
 shopt -s nullglob
 images=(dist/Cortana-Electron-*.AppImage)
 installers=(dist/cortana-electron_*.deb)
-if (( ${#images[@]} != 1 || ${#installers[@]} != 1 )); then
-  printf 'Expected one AppImage and one Debian package in dist. Use a fresh snapshot or clear old outputs.\n' >&2
+rpms=(dist/*.rpm)
+if (( ${#images[@]} != 1 || ${#installers[@]} != 1 || ${#rpms[@]} != 1 )); then
+  printf 'Expected one AppImage , one Debian package and one RPM in dist. Use a fresh snapshot or clear old outputs.\n' >&2
   exit 1
 fi
 image=$root/${images[0]}
@@ -92,9 +98,10 @@ verify_installer() (
     test -f "$unpacked/opt/Cortana Electron/resources/LICENSE.txt"
 )
 run installer-payload verify_installer || exit 1
-(cd dist && sha256sum -- "${images[0]#dist/}" "${installers[0]#dist/}" > SHA256SUMS-linux.txt) || exit 1
+(cd dist && sha256sum -- "${images[0]#dist/}" "${installers[0]#dist/}" "${rpms[0]#dist/}" > SHA256SUMS-linux.txt) || exit 1
+fi
 
-if [[ $mode == --build ]]; then
+if [[ $mode == --build || $mode == --packages ]]; then
   printf 'desktop-workflows\tskipped (build-only mode)\npackaged-launch\tskipped (build-only mode)\n' >> "$status"
   exit 0
 fi
@@ -130,19 +137,19 @@ run opening-classic gui node_modules/.bin/electron "$opening" --classic --ozone-
 run opening-reduced gui node_modules/.bin/electron "$opening" --classic --reduced --ozone-platform=x11 || fail=1
 run checkup gui npm run checkup -- --ozone-platform=x11 --label="$prefix-checkup" || fail=1
 run productivity gui npm run smoke:productivity -- --ozone-platform=x11 --label="$prefix-productivity" || fail=1
+run offline gui node_modules/.bin/electron scripts/offline-smoke.cjs --ozone-platform=x11 --label="$prefix-offline" || fail=1
 run tour gui npm run smoke:tour -- --ozone-platform=x11 --label="$prefix-tour" || fail=1
 
-download_fixture() {
-  node -e '
-    const fs = require("node:fs");
-    const url = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/test_wavs/0.wav";
-    fetch(url, { signal: AbortSignal.timeout(90000) }).then(async response => {
-      if (!response.ok) throw new Error("Speech fixture download: HTTP " + response.status);
-      fs.writeFileSync(process.argv[1], Buffer.from(await response.arrayBuffer()));
-    }).catch(error => { console.error(error.message); process.exitCode = 1; });
-  ' "$report/sample.wav"
-}
-run fixture download_fixture || exit 1
+if [[ $mode == --source ]]; then
+  if [[ -f "$verification/$prefix-movable.json" ]]; then
+    profile=$(node -p "require(process.argv[1]).profile" "$verification/$prefix-movable.json") || exit 1
+    run restart gui npm run smoke -- --profile="$profile" --ozone-platform=x11 --label="$prefix-restart" || fail=1
+  fi
+  cat -- "$status"
+  exit "$fail"
+fi
+
+run fixture bash scripts/ci/fixture.sh "$report/sample.wav" || exit 1
 packaged() {
   local layout=$1 qa=$report/$1/.verification
   local args=() launch=()

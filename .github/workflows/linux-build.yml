@@ -4,15 +4,48 @@ on:
   push:
     branches: ['**']
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Package compatibility jobs to run
+        type: choice
+        options: [required, full]
+        default: required
+      distro:
+        description: Optional single ID from scripts/ci/distributions.json
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
-  group: linux-${{ github.workflow }}-${{ github.ref }}
+  group: linux-matrix-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          DISTRO: ${{ inputs.distro }}
+          SCOPE: ${{ inputs.scope }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          matrix=$(jq -c --arg distro "$DISTRO" --arg scope "$SCOPE" --arg branch "$BRANCH" '
+            {include: [.[] | select(if $distro != "" then .id == $distro else
+              (.tier == "required" or $scope == "full" or $branch == "codex/linux-ci") end)]}
+            | select(.include | length > 0)' scripts/ci/distributions.json)
+          test -n "$matrix" || { echo "Unknown distribution ID"; exit 2; }
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
   source:
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,20 +54,159 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-models
+          key: linux-x64-speech-${{ hashFiles('lib/speech-model.js', 'scripts/ensure-speech-model.cjs') }}
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends openbox pulseaudio pulseaudio-utils xvfb xauth x11-utils dbus-daemon
-      - run: bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --desktop
-      - name: Test summary
+      - run: bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source
+      - name: Source test summary
         if: always()
-        run: cat .verification/linux-*/status.tsv >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo '### Ubuntu 22.04 x64 · X11 / Openbox / virtual audio' >> "$GITHUB_STEP_SUMMARY"
+          if compgen -G '.verification/linux-*/status.tsv' >/dev/null; then
+            sed 's/^/    /' .verification/linux-*/status.tsv >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ubuntu-22.04-x64-source-${{ github.run_id }}
+          name: ubuntu-22.04-x64-source-${{ github.sha }}-${{ github.run_id }}
           include-hidden-files: true
           path: |
             .verification/linux-*/status.tsv
-            .verification/*-progress.json
-            .verification/*-save-error.png
+            .verification/*-movable-progress.json
+            .verification/*-classic-progress.json
+            .verification/*.png
+          retention-days: 3
+  packages:
+    needs: plan
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-models
+          key: linux-x64-speech-${{ hashFiles('lib/speech-model.js', 'scripts/ensure-speech-model.cjs') }}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rpm
+          bash scripts/validate-linux.sh --packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - if: always()
+        run: |
+          echo '### Ubuntu 22.04 x64 package generation and payload checks' >> "$GITHUB_STEP_SUMMARY"
+          if compgen -G '.verification/linux-*/status.tsv' >/dev/null; then
+            sed 's/^/    /' .verification/linux-*/status.tsv >> "$GITHUB_STEP_SUMMARY"
+          fi
+  compatibility:
+    needs: [plan, packages]
+    name: ${{ matrix.id }} · ${{ matrix.tier }} · ${{ matrix.format }} / AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    continue-on-error: ${{ matrix.tier == 'extended' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/packages
+      - name: Install and launch the exact packages in the pinned userspace
+        id: verify
+        env:
+          IMAGE: ${{ matrix.image }}
+          FORMAT: ${{ matrix.format }}
+          DISTRO: ${{ matrix.id }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          bash scripts/ci/fixture.sh "$RUNNER_TEMP/sample.wav"
+          bash scripts/ci/test-rootfs.sh
+      - if: always()
+        env:
+          DISTRO: ${{ matrix.id }}
+          TIER: ${{ matrix.tier }}
+          RESULT: ${{ steps.verify.outcome }}
+        run: |
+          echo "### $DISTRO x64 · $TIER · $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if test -f evidence/status.tsv; then sed 's/^/    /' evidence/status.tsv >> "$GITHUB_STEP_SUMMARY"; fi
+          echo 'X11 userspace; AppImage extract-and-run. Physical hardware and desktop shell integration skipped.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-${{ needs.plan.outputs.version }}-${{ matrix.id }}-x64-${{ github.sha }}-${{ github.run_id }}
+          path: evidence/
+          retention-days: 3
+  validated:
+    needs: [plan, source, packages, compatibility, desktop]
+    if: github.event_name != 'pull_request' && inputs.distro == '' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/codex/linux-ci')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          path: packages
+      - run: cd packages && sha256sum --strict -c SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validated-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+  desktop:
+    needs: [plan, packages]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/packages
+      - name: Check FUSE AppImage, installed DEB on Wayland and sandbox policy
+        run: |
+          cd "$RUNNER_TEMP/packages"
+          sha256sum --strict -c SHA256SUMS-linux.txt
+          chmod +x ./*.AppImage
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ./*.deb weston libfuse2 openbox pulseaudio xauth xvfb
+          cd "$GITHUB_WORKSPACE"
+          bash scripts/ci/linux-session.sh bash scripts/ci/desktop.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ubuntu-22.04-x64-wayland-fuse-${{ github.sha }}-${{ github.run_id }}
+          include-hidden-files: true
+          path: .verification/installed-linux-*/window.png
           retention-days: 3

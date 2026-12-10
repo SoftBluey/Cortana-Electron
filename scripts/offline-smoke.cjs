@@ -145,7 +145,7 @@ app.whenReady().then(async () => {
       const feedback=document.getElementById('speech-feedback');
       const rect=feedback.getBoundingClientRect();
       return {passed:!feedback.hidden && rect.height>50 && rect.top>=0 && rect.bottom<=innerHeight &&
-        feedback.scrollWidth<=feedback.clientWidth && document.getElementById('speech-feedback-message').textContent.includes('No Windows voice'),
+        feedback.scrollWidth<=feedback.clientWidth && document.getElementById('speech-feedback-message').textContent.includes(isLinux ? 'No offline voice' : 'No Windows voice'),
         rect:rect.toJSON(),hidden:feedback.hidden,display:getComputedStyle(feedback).display};
     `);
     win.show(); win.focus(); await delay(200);
