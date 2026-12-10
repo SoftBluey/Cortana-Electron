@@ -48,7 +48,6 @@
     "icon": "assets/icon.ico",
     "publish": null,
     "files": [
-      "LICENSE",
       "main.js",
       "preload.js",
       "renderer.js",
@@ -82,6 +81,22 @@
       {
         "from": "synthesize-speech.ps1",
         "to": "synthesize-speech.ps1"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "PRIVACY.md",
+        "to": "PRIVACY.md"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "build/third-party-licenses",
+        "to": "third-party-licenses"
       },
       {
         "from": "build/speech-notices",

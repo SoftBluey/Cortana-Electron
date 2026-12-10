@@ -1,218 +1,78 @@
 # Electron Cortana, or... Cortana Electron!
-A custom, local Cortana client built with Electron, inspired by the classic design and functionality of Microsoft's original assistant.
+Cortana Electron is an independent, community-developed Windows desktop assistant inspired by Microsoft's original Cortana.
 
-We are not affiliated with Microsoft! We do not own the licenses for Cortana. This is just a faithful recreation project.
+This project is not affiliated with, endorsed by, or sponsored by Microsoft.
 
-<img width="378" height="660" alt="Cortana Electron" src="https://github.com/user-attachments/assets/845eca5a-4a70-4358-8837-0a9818e35b58" />
+[Download Cortana Electron for Windows](https://github.com/SoftBluey/Cortana-Electron/releases/latest)
 
-### About The Project
+## About The Project
 
 As a kid, my Nana got me into tech. What was one thing she let me do? Talk to Cortana. She had a whole Microphone setup for Cortana. I miss those days, and I want Cortana back. (I love you Nana!)
 ...
 So, I decided to try and work on bringing Cortana back, the way I remember.
 
-### Install Cortana
+<img width="378" height="660" alt="Cortana Electron" src="https://github.com/user-attachments/assets/845eca5a-4a70-4358-8837-0a9818e35b58" />
 
-Download the **Setup `.exe` installer** from the [latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest), run it, and open **Cortana Electron** from the Start Menu. You can also pin it to the taskbar.
+## Getting started
 
-Enable **Start with Windows** in Settings to launch quietly in the tray. Turning it off in Windows Startup apps keeps it off when Cortana next opens.
+Grab the **Setup `.exe`** from the [latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest), run it, then open **Cortana Electron** from the Start Menu. The installer includes the English speech models. Windows 11 x64 is the tested setup. Windows 10 and Windows on ARM still need testing. See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each version.
 
-See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each release.
+On first launch, the welcome tour shows you around. Give Cortana a name to call you and a city for weather, or skip the tour and get straight to the assistant. You can revisit it under **Settings → System → Take a tour**.
 
-For speech research and planned work, see [What's next for Cortana Electron](ROADMAP.md).
+## Features
 
-### Features
+**Talking to Cortana.** Type in the search box or click the microphone to speak. On Windows x64, Local English is the default recognizer. It works offline and the microphone audio stays on your computer. Pick your microphone under **Settings → Voice**. For hands-free use, turn on **“Hey Cortana”**, say the wake phrase, then give your command when the listening window appears. Wake listening is off by default. If you switch to Windows online dictation, Microsoft may receive your speech.
 
-*   **Welcome tour:** Get to know Cortana on first launch. You can add an optional name and weather city, or skip the tour. Cortana remembers that choice across restarts and preference resets. Replay it from Settings > System > Take a tour.
-*   **Voice Search:** [Local English speech recognition](#local-english-speech-recognition) is the default on Windows x64. It can transcribe English commands offline. You can still choose Windows recognition or type commands.
-*   **"Hey Cortana" Wake Word:** Optional, off by default, using the selected Windows or local recognition engine. Opens a compact listening window when Cortana is hidden. The panel expands before running your command. Dismiss the compact window to cancel the request and resume wake listening. Local wake uses a small on-device keyword model and keeps the same microphone open for the following command.
-*   **Spoken replies** use Microsoft Edge Neural voices or an offline Windows voice like Zira. In Settings, choose **Speaker** below **Spoken replies** to send Cortana's replies, sound effects, reminders and timers to a headset or another connected output. If it disconnects, Cortana uses Windows default and keeps the saved speaker for when it reconnects. Local recognition has its own microphone picker. Windows recognition uses the default input in Windows Sound settings.
-*   **Embedded Web Search:** DuckDuckGo results appear inside Cortana. The browser search engine in Settings controls searches opened in your browser.
-*   **Optional AI replies:** Connect to an OpenAI-compatible provider with your own API key and model, or run a local server such as Ollama or LM Studio. Local servers do not need an API key unless you set one up. You can edit the model and reply instructions for any provider in Settings. Online providers receive questions that do not match a built-in command.
-*   **Notebook:** Keep local notes and named lists. Try "create a shopping list", "add milk to my shopping list", "read my shopping list", or "mark milk as done on my shopping list". Existing tasks are kept in Tasks. Duplicate item names require choosing the item in the Notebook.
-*   **My day:** Ask "my day" or open it in the Notebook for today's reminders, unfinished list items and running timers. "Call me Bluey" saves a local nickname for the summary, reminder notifications and "what is my name". The name is not added to online AI requests.
-*   **Media and volume:** "Pause music" and "play music" request the intended playback state from players that expose Windows media controls. "Mute" and "unmute" are explicit; "set volume to 30 percent" sets the default playback device. "Volume status" reads its current level.
-*   **Assistant Shortcut:** Select the shortcut button in Settings and press a combination such as Ctrl+Shift+C to record it. Choose Clear shortcut to remove it. The shortcut can optionally start voice recognition. Compatible hardware buttons can be mapped to it through device software.
-*   **Alert controls** let you dismiss or snooze Cortana's own timers and reminders. Choose **Keep alerts ringing** under Settings > Notifications to repeat the chime. Use the alert buttons, type “stop” or “snooze for 10 minutes,” or say the same commands when speech recognition is available. The assistant shortcut quiets a ringing alert. Snoozing a repeating reminder adds a one-time alert and keeps its regular schedule.
-*   **Background Preference:** Keep Cortana in the notification area for reminders and timers, or choose to quit when dismissed. They alert while Cortana runs. On restart, overdue timers alert once and recurring reminders deliver one overdue alert and advance to their next occurrence.
-*   **Built-in Skills:**
-    *   **Weather:** Ask "weather in Chicago" for current conditions, or save a weather city in Settings and ask "my weather". Weather needs an internet connection.
-    *   **Calculator:** Type “12 * 3” or say “four plus four” or “twenty four divided by six”.
-    *   **Time Lookup:** Ask for the time locally ("What time is it?") or in a city ("What is the time in Tokyo"). Supports 12-hour and 24-hour formats.
-    *   **Jokes:** Ask Cortana to tell you a joke.
-    *   **Reminders:** Try "remind me to call Nana tomorrow at 3 pm" or "remind me to stretch every Friday at 3 pm". The form supports daily, weekdays and weekly repeats. Weekly repeats use the selected date's weekday.
-    *   **Timers:** Run up to 20 timers. Both "set a timer for 15 min" and "set a 15 min timer" work; add a name with "set a five minute timer named tea". Use "show timers" or "cancel tea timer". Timers survive quitting and restarting. Cancellation asks you to choose when more than one is running.
-    *   **More:** Cortana can launch applications, tell you the day, and give you a drumroll!
+**Spoken replies.** Cortana uses Microsoft Edge Neural voices by default. These need an internet connection because the reply text goes to the speech service. For an offline voice such as Microsoft Zira, choose **Windows (offline)** under **Spoken replies**. The voices you see depend on what Windows has installed. The **Speaker** setting lets you choose where you hear Cortana’s replies, chimes and alerts.
 
-### Built With
+**Notebook and My day.** The Notebook keeps your notes, tasks and named lists on this computer. You can add groceries by voice, have Cortana read the list back, then check things off in the Notebook. Open **My day** for today’s reminders, unfinished items and running timers together.
 
-*   [Electron](https://www.electronjs.org/)
-*   [@microsoft/dynwinrt](https://www.npmjs.com/package/@microsoft/dynwinrt) - Windows recognition and media controls
-*   [sherpa-onnx-node](https://www.npmjs.com/package/sherpa-onnx-node) and [node-cpal](https://www.npmjs.com/package/node-cpal) - Local English speech recognition
-*   [node-edge-tts](https://www.npmjs.com/package/node-edge-tts)
-*   HTML5
-*   CSS3
-*   Vanilla JavaScript
+**Reminders and timers.** Set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
 
----
+**Around the desktop.** Cortana can open apps, look up the time in another city, do arithmetic and check the weather. She can change the volume of your default playback device and ask the current player to pause, resume or skip a track if it supports that Windows media command. Record an **Assistant keyboard shortcut** in Settings to bring her up from another app. Enable **Shortcut starts listening** if you want to speak as soon as you press it.
 
-### Build it yourself
+**Startup and background operation.** Turn on **Start with Windows** in the installed app to launch quietly in the notification area when you sign in. The background preference controls what happens when you dismiss Cortana. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
 
-#### Prerequisites
+**Search and optional AI.** DuckDuckGo results appear inside Cortana. The browser search engine setting applies when you send a search to your browser. Built-in commands work without an AI account. If you want AI replies for other questions, connect an OpenAI-compatible provider in Settings or choose a local server such as Ollama or LM Studio. Questions handled by AI go to the provider you select. Search suggestions can send what you type to Google before you submit it. See the [privacy notes](PRIVACY.md) for details on speech, search, weather and other online features.
 
-Use Windows and [Node.js](https://nodejs.org/) 22.12 or newer. The tested environment is Windows 11 x64; Windows 10 and ARM64 still need testing.
+## Things to try
 
-Edge TTS (the default voice engine) works out of the box with an internet connection. If you prefer offline speech, choose Windows (offline) under Settings > Spoken replies and make sure you have at least one speech language installed in Windows.
+- “Create a shopping list”, then “add milk to my shopping list”.
+- “Remind me to stretch every Friday at 3 pm”. Review the reminder and save it.
+- “Set a five minute timer named tea”. Later, ask “show timers”.
+- “What time is it in Tokyo?” or “weather in Chicago”.
+- Type `4+4` or ask “what is four plus four?”
+- “Pause music” or “set volume to 30 percent”.
 
-When a selected Edge voice fails to generate or play, Cortana explains that it is using your Windows voice for that reply. Your saved engine and voice choices stay in place. Regular Microsoft Zira is the local default, with Zira Desktop as a fallback when needed. When Eva Mobile is available, it follows the same speaker setting as other Windows voices. Cortana keeps an unavailable Eva preference so it can use that voice when Windows exposes it again. Updates preserve existing voice assets.
+## Known limitations and troubleshooting
 
-#### Installation & Running
+- **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local English on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
+- **Bluetooth audio sounds different?** Wake listening keeps the microphone open, which can put a headset in hands-free mode. Switch wake off and use the microphone button or shortcut for individual requests. Some systems also have an unresolved speaker pop when listening starts.
+- **Missing a spoken reply?** Check the selected speaker. If an Edge voice is unavailable, Cortana tries an installed Windows voice. For offline replies, make sure Windows has a speech voice installed.
 
-1.  **Clone the repo:**
-    ```sh
-    git clone https://github.com/SoftBluey/Cortana-Electron
-    ```
-2.  **Navigate to the project directory:**
-    ```sh
-    cd Cortana-Electron
-    ```
-3.  **Install NPM packages:**
-    ```sh
-    npm ci
-    ```
-4.  **Run the app in development mode:**
-    ```sh
-    npm start
-    ```
+## Built with
 
-### Local English speech recognition
+The interface uses HTML, CSS and vanilla JavaScript inside [Electron](https://www.electronjs.org/). Local recognition uses [sherpa-onnx-node](https://www.npmjs.com/package/sherpa-onnx-node), with [node-cpal](https://www.npmjs.com/package/node-cpal) for microphone input. [dynwinrt](https://www.npmjs.com/package/@microsoft/dynwinrt) connects to Windows recognition and media controls, and [node-edge-tts](https://www.npmjs.com/package/node-edge-tts) supplies the online voices.
 
-Local English is the default on **Windows x64**. Setup includes both speech models.
-Upgrades move the previous Windows dictation default to Local English and keep
-Windows offline commands selected for anyone already using that mode. You can
-choose Windows recognition in **Settings > Voice > Speech recognition**.
+## Build it yourself
 
-For a source checkout, `npm start` prepares the pinned models after `npm ci`.
-Run `npm run speech:prepare` directly to prepare them without starting Cortana.
+For the tested Windows 11 x64 setup, install [Node.js](https://nodejs.org/) **22.12 or newer** and Git, then run these commands in a terminal.
 
 ```sh
-npm run speech:prepare
+git clone https://github.com/SoftBluey/Cortana-Electron
+cd Cortana-Electron
+npm ci
 npm start
 ```
 
-The first preparation downloads about 88 MiB into the ignored `.speech-models`
-folder and verifies every file's SHA-256 checksum. Later runs reuse verified
-files. No voice assets or Windows speech privacy settings are changed.
+The first source run needs internet access to restore the Windows bindings and download about 88 MiB for the English speech models. Model preparation uses the Windows `tar.exe` command. To build the Windows installer, run `npm run dist` from the repository root. You’ll find the Setup executable in `dist/`.
 
-Choose your **Microphone** under **Settings > Voice**. Use the microphone button or the
-assistant shortcut with its listening option enabled. The first load can take a
-few seconds. Wait for **Starting local speech...** to clear if you see it. Cortana
-keeps the model in a background process and releases the microphone after each
-request. The model unloads after 15 idle minutes. As you
-speak, the words appear in sentence case with one changing gray word at the end.
-Cortana shows the final transcript immediately.
+See the [contributor guide](CONTRIBUTING.md) for development checks and speech troubleshooting, or the [roadmap](ROADMAP.md) for research and planned work.
 
-To try local wake, enable **"Hey Cortana" wake word** with local speech selected.
-Close Settings, allow a few seconds for the listener to start, then say
-**"Hey Cortana"**. Once the listening field appears, say your request. Wake
-capture is paused while Settings is open and during spoken replies;
-Voice settings show that state rather than claiming the microphone is active.
-Cortana preloads the keyword model when you enable wake, then reuses it and the
-command model between captures. After **Hey Cortana**, the same microphone stream
-continues into the request. A pause after the wake phrase leaves Cortana
-listening for your command. All recognition audio stays on the device. If an open
-microphone keeps your Bluetooth headset in hands-free audio mode, turn wake off
-and use the microphone button or shortcut instead.
+## Community and license
 
-Recognition runs locally without Windows online dictation, package identity,
-an API key or a GPU. Built-in commands can work offline; enabled AI and web
-features still follow their existing network behavior. Spoken replies and the
-saved speaker/voice settings are unchanged.
+Come say hi to BlueySoft in [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). For bugs and feature requests, please use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues).
 
-Real capture probes now verify microphone startup, audio packets and release for
-both manual and wake listening. The original startup failure was caused by
-treating a recoverable Windows audio-buffer `XRUN` as a fatal error; those events
-are now counted in diagnostics while capture continues. Stalled input and real
-device, permission or overflow failures still stop listening.
+The project’s original source code is licensed under the [GNU General Public License v3.0](LICENSE). Third-party materials remain subject to their own licenses and intellectual property rights. The project’s license does not grant rights to Microsoft’s intellectual property. See the [third-party notices](THIRD-PARTY-NOTICES.md).
 
-Synthetic tests retained "what time is it" and its wake-prefixed form, but still
-misrecognized some timer phrases. They do not establish spoken accuracy,
-audible output or Bluetooth stereo recovery. Keep using typed commands when needed, and
-include **Copy speech diagnostics** when reporting a failure.
-
-#### Hardware requirements and performance
-
-There is **no verified minimum CPU or RAM specification yet**. The prototype
-uses Windows x64 and CPU inference, with no GPU or online speech account required.
-Its recognition model is about 71 MiB and its wake model about 5.8 MiB. Speech
-worker memory has been around 200-250 MiB in fixture checks. Recent real-capture
-probes used about 242-250 MiB for manual input and 264-274 MiB for wake, in
-addition to Electron's memory; wake keeps the command model resident too.
-
-Those measurements were taken on a **Ryzen 7 5700 (eight cores) with 64 GB RAM**,
-not a low-end PC. A cold model load took several seconds. A four-core/8 GB machine is
-a planned test target, **not a demonstrated minimum or a performance guarantee**.
-Low-end CPU, memory-pressure and long-running wake tests are still needed.
-
-### Build the Windows installer
-
-To create the `.exe` installer:
-
-``` sh
-npm run dist
-```
-
-The installer is saved in `dist`. The build prepares and bundles the verified
-English model, retains only the required Windows capture binary, and explicitly
-does not publish. Building does not run Setup or replace your existing Cortana installation. Development
-runs do not add Electron to Windows startup; **Start with Windows** is available
-in the installed app.
-
-### Development checks
-
-```sh
-npm run check
-npm test
-npm run smoke -- --workflows
-npm run speech:smoke
-npm run speech:smoke -- --classic
-npx --no-install electron scripts/offline-smoke.cjs --label=offline
-npm run checkup -- --live
-```
-
-The smoke test checks interface workflows with a temporary profile and saves its results under `.verification`. It does not change your normal settings or Windows startup registration. Microphone actions are simulated.
-
-The default speech smoke uses real native recognition and keyword spotting on synthetic Windows-voice WAVs and
-the actual interface in a disposable profile. It does not open a microphone or
-play audio. Add `--native-only --benchmark` to record synthetic model comparisons,
-or `--packaged --native-only` after `npm run dist` to check bundled native loading
-and model resolution. The synthetic benchmark is not a promotion or hardware
-acceptance test.
-
-For deliberate microphone troubleshooting, add `--capture-probe --native-only`.
-This explicitly opens the real default microphone briefly for manual and wake
-capture, reports packet counts and clean release, and stores no audio or recognized
-speech. Do not use it when microphone access is outside the task's scope.
-
-The offline check blocks HTTP(S) requests in its test process and checks local commands, timer phrasing, Notebook saves and speech fallback. Audio and desktop actions are simulated. Add `--classic` for the classic window mode.
-
-The checkup adds command, timer, reminder, conversion, response-cancellation and local AI integration checks. `--live` also tests weather, embedded search, Wikipedia, Edge speech synthesis, release checks and Everything availability. Desktop actions are recorded without executing them; the checkup uses a temporary profile and no personal API keys. Omit `--live` to skip the explicit service checks.
-
-### Known limitations and troubleshooting
-
-Windows online dictation and the listening-related speaker pop remain unresolved
-on affected systems. Local English can still mishear some phrases, and wake
-accuracy and Bluetooth stereo recovery need wider hardware testing. Typed
-commands, Notebook and text-to-speech remain available.
-
-Microsoft's [WinRT speech documentation](https://learn.microsoft.com/en-us/windows/apps/develop/input/speech-recognition) requires package identity, which the current NSIS installer does not provide. A temporary development identity and focused window have recognized built-in commands in a hardware probe, but free-form dictation still failed in that setup. This is not a verified workaround for the installed app, and updating dynwinrt alone does not resolve recognition.
-
-If Windows is still loading its voices, a spoken reply waits briefly for them. If no local voice is available, or Windows reports a playback failure, Cortana shows a message with a shortcut to spoken-reply settings. Your saved voice choice is kept, including an unavailable Eva voice.
-
-If you run into a speech problem, open **Settings > Troubleshooting > Copy speech diagnostics** and include the details in your report. Diagnostics include the full Windows build, selected engine, window focus and recognition stages. For Windows recognition, they also include package identity and online-consent failures; Windows can report `UserCanceled` even when you did not press Cancel. Local speech verifies its model before opening capture and reports setup, input and worker failures without silently switching providers. The diagnostics omit recognized speech, window titles and API keys.
-
-Cortana's alert controls cover alerts created in this app. Windows Clock alarms use Windows Clock's own controls. Headset buttons that can send a keyboard shortcut through their device software can use Cortana's assistant shortcut.
-
-For questions or to reach BlueySoft, join [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). Use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues) for Cortana bug reports and feature requests.
-
-### This project is licensed under the GNU General Public License v3.0, see the LICENSE file for details.
+For intellectual property concerns, contact BlueySoft through the [DobiNet community](https://discord.gg/PenwDkZNtb) and ask for a private follow-up.
