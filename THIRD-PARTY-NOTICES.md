@@ -27,6 +27,27 @@ These versions are from the Windows x64 application payload and lockfile. The 25
 - **English wake phrase.** The encoder, decoder, joiner and tokens come from the k2-fsa release archive `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`. The included pkufool card declares Apache License 2.0 and names GigaSpeech XL as training data. The app adds its own `keywords.txt`. SpeechColab's separate database access terms restrict use of the corpus to noncommercial research and education. Downstream weight rights under those terms remain an open question. Training audio from either corpus is outside the selected payload. [Model card](https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01) · [Release archive index](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) · [Database terms](https://huggingface.co/datasets/speechcolab/gigaspeech/blob/main/README.md)
 - Each model directory contains its upstream README and an Apache-2.0 license text copied by the preparation script from sherpa-onnx v2.0.3. The cards identify the publishers' weight licenses. Preserve applicable upstream credits and identify modifications in redistributed derivatives. [Apache-2.0 §4](https://www.apache.org/licenses/LICENSE-2.0)
 
+## Linux packages
+
+The Linux x64 target uses `sherpa-onnx-linux-x64` and the ALSA and PulseAudio
+backends from the locked `node-cpal` package. The generated AppImage uses Electron Builder's statically linked AppImage
+runtime from the [pinned 1.2.1 tool bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/appimage%401.2.1).
+That bundle ships license texts and source information. `scripts/package-app.cjs`
+records the archive SHA-256. SquashFS tools are used to build the image. Confirm the exact payload, Linux-specific
+licenses and corresponding source before distributing an AppImage. The shared
+Electron, model and asset obligations above still apply.
+The Debian package uses Electron Builder's FPM 1.17.0 tool bundle at build time
+and includes its generated desktop entry and AppArmor profile. FPM and its Ruby
+runtime are build tools. System dependencies are resolved by the package manager.
+The Linux desktop icon is the unmodified 256-pixel image from the existing
+`assets/icon.ico` file.
+
+Linux uses a modified 18-glyph subset of Microsoft's Fluent UI System Icons,
+remapped to Cortana's existing icon code points. The input font and glyph map are
+at [revision 67e6dec](https://github.com/microsoft/fluentui-system-icons/tree/67e6dec1ee956af3ab4c746a2b3bb6a2e5520a44/fonts).
+The [MIT notice](fonts/LICENSE-fluent-system-icons.txt) and the font ship together.
+The [generation script](scripts/build-icon-font.py) records the remapping.
+
 ## Windows installer
 
 The Windows x64 Setup inspected for 8.3.1 contains System, StdUtils, SpiderBanner, nsExec, nsis7z and WinShell plug-ins. Electron Builder 26.18.0 uses NSIS 3.0.4.1 and NSIS resources 3.4.1 for this build. The NSIS distribution contains separately licensed compression modules and plug-ins. Retain `third-party-licenses/NSIS-COPYING.txt`. StdUtils is by LoRd_MuldeR and carries LGPL-2.1-or-later with a clarification for verbatim library use through the NSIS plug-in interface. The included LGPL text is in `third-party-licenses/LGPL-2.1.txt`. [NSIS terms](https://nsis.sourceforge.io/License) · [StdUtils terms and clarification](https://nsis.sourceforge.io/StdUtils_plug-in)

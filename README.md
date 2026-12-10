@@ -19,6 +19,8 @@ Grab the **Setup `.exe`** from the [latest release](https://github.com/SoftBluey
 
 On first launch, the welcome tour shows you around. Give Cortana a name to call you and a city for weather, or skip the tour and get straight to the assistant. You can revisit it under **Settings → System → Take a tour**.
 
+For Linux x64 setup and requirements, see [Cortana on Linux](#cortana-on-linux).
+
 ## Features
 
 **Talking to Cortana.** Type in the search box or click the microphone to speak. On Windows x64, Local English is the default recognizer. It works offline and the microphone audio stays on your computer. Pick your microphone under **Settings → Voice**. For hands-free use, turn on **“Hey Cortana”**, say the wake phrase, then give your command when the listening window appears. Wake listening is off by default. If you switch to Windows online dictation, Microsoft may receive your speech.
@@ -68,6 +70,111 @@ npm start
 The first source run needs internet access to restore the Windows bindings and download about 88 MiB for the English speech models. Model preparation uses the Windows `tar.exe` command. To build the Windows installer, run `npm run dist` from the repository root. You’ll find the Setup executable in `dist/`.
 
 See the [contributor guide](CONTRIBUTING.md) for development checks and speech troubleshooting, or the [roadmap](ROADMAP.md) for research and planned work.
+
+## Cortana on Linux
+
+Linux x64 is a secondary platform. Cortana uses the same typed commands, Notebook,
+reminders, timers, search and optional AI features. Use an X11 desktop or a Wayland
+session with XWayland for the classic corner placement and global shortcut. Under
+Wayland with XWayland available, Cortana relaunches using X11 unless you choose an
+explicit Electron display backend with `--ozone-platform`.
+
+### Install on Ubuntu
+
+Use the x64 `.deb` to install Cortana on Ubuntu. Open it with your package
+installer, or run this from the download folder after substituting the version
+shown in the filename:
+
+```sh
+sudo apt install ./cortana-electron_VERSION_amd64.deb
+```
+
+If Cortana is already open from an AppImage, use its tray menu to quit it. Open
+**Cortana Electron** from the app menu. The installed app updates any existing
+Cortana sign-in entry to point to the installed executable. In **Settings → System → Start at
+sign-in**, you can choose whether Cortana runs in the background when you log in.
+The package registers the app menu, icon and notification identity, installs
+its dependencies and loads an AppArmor profile for the installed executable
+on supported Ubuntu systems. Remove the package with `sudo apt remove
+cortana-electron`. Your settings and Notebook stay in your home directory.
+
+### Run the portable AppImage
+
+The x64 AppImage runs directly from its file. Use the `.deb` for desktop menu
+and icon integration on Ubuntu. Compare the file's SHA-256 with
+`SHA256SUMS-linux.txt` when provided, then make it executable.
+
+```sh
+chmod +x Cortana-Electron-VERSION.AppImage
+./Cortana-Electron-VERSION.AppImage
+```
+
+Replace `VERSION` with the version in the filename. The AppImage needs an
+Electron-compatible desktop and a host policy that permits Chromium to use
+unprivileged user namespaces. If FUSE mounting is unavailable, use
+`APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. Chromium's global sandbox
+must stay enabled. Cortana's own local renderer currently runs with
+`sandbox: false`, context isolation and a named preload bridge.
+
+- **Speech recognition.** Local English handles dictation and optional **Hey Cortana**.
+  Microphone audio is processed on your computer. A recognized command can still
+  use web services or the configured AI provider. Native capture requires glibc 2.34
+  or newer and uses PulseAudio or PipeWire's PulseAudio compatibility, with ALSA
+  as a fallback. Wake listening is off by default.
+- **Spoken replies.** Edge voices send reply text to Microsoft's service. The offline
+  system-voice option uses Speech Dispatcher and a locally installed voice such as
+  eSpeak NG. Local voice playback uses the system default output. Windows Eva and
+  Windows recognition are available in the Windows version. Copying Windows voice
+  or speech components into Wine raises separate security and license questions.
+- **Desktop tools.** App launching uses GIO and detected desktop entries. Volume
+  uses `pactl` from `pulseaudio-utils`, which the `.deb` installs. Media controls need
+  `dbus-send` and an MPRIS player. Lock, power
+  and sign-out use the available systemd services. To start at sign-in, put the
+  AppImage in its permanent location before enabling the XDG autostart entry.
+  Everything search and Windows accent following are Windows features.
+
+Linux desktop, audio and desktop-service behaviour depend on the distribution.
+For first-time acceptance, test the shipping package on the intended desktop. The
+Linux icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
+System Icons](https://github.com/microsoft/fluentui-system-icons). The [license
+text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
+
+To build from source on Linux, install Git, Node.js 22.12 or newer and `tar`, then
+run `npm ci` and `npm start`. The first launch downloads the pinned speech
+models. Run `npm run dist` to build both the x64 `.deb` and AppImage.
+
+### Ubuntu AppImage startup
+
+Start the AppImage from a terminal if it closes immediately from the file manager.
+If it reports that Chromium sandboxing is required, Ubuntu's AppArmor policy
+may be blocking the user namespaces Chromium needs. An administrator can grant
+that permission to the verified AppImage at a fixed location:
+
+1. Compare the download with its published checksum. Copy it to a fixed,
+   administrator-owned location such as `/opt/cortana-electron/Cortana-Electron.AppImage`.
+
+   ```sh
+   sudo install -Dm755 ./Cortana-Electron-VERSION.AppImage /opt/cortana-electron/Cortana-Electron.AppImage
+   ```
+2. Create `/etc/apparmor.d/cortana-electron-appimage` with
+   `sudoedit /etc/apparmor.d/cortana-electron-appimage`. Use the exact executable
+   path as the profile attachment.
+
+   ```text
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile cortana-electron-appimage /opt/cortana-electron/Cortana-Electron.AppImage flags=(unconfined) {
+     userns,
+   }
+   ```
+
+3. Load the profile with
+   `sudo apparmor_parser -r /etc/apparmor.d/cortana-electron-appimage`,
+   then launch the AppImage at that path.
+
+The profile grants the namespace permission to that executable and keeps
+Ubuntu's system-wide restriction in place. See [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)
+for details.
 
 ## Community and license
 

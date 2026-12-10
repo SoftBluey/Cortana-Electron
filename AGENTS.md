@@ -26,6 +26,22 @@ notice intact unless the task specifically calls for changing them. Preserve
 [LICENSE](LICENSE) (GPL-3.0) and existing asset credits; do not invent ownership or
 redistribution rights for Microsoft's artwork or voices.
 
+## Platform support
+
+Windows 11 x64 is the primary development, design and acceptance platform. Linux
+x64 is a secondary target. Preserve the Windows interface, both window modes and
+existing native integrations. Share the renderer, commands, persistence, speech
+controller and local speech worker where practical. Keep desktop services behind
+platform checks and use Windows implementations for WinRT, accent colours, Eva,
+Everything, startup and Windows packaging.
+
+Evaluate shared changes against both platforms. Keep platform fixtures portable
+when they test shared logic and isolate native tests to the platform they exercise.
+Windows installation, development and packaging use the normal Node.js and Windows
+tooling. Linux builds and optional font maintenance have their own tooling. Record
+the actual desktop, packaging and hardware checks before claiming Linux support
+for a feature. Keep platform limitations current in the README.
+
 ## Where things live
 
 | Area | Responsibility |
@@ -36,6 +52,7 @@ redistribution rights for Microsoft's artwork or voices.
 | `index.html`, `style.css` | UI markup, Content Security Policy, shared styling, motion and responsive behaviour. Browser helper scripts load before `renderer.js`; preserve their dependency order. |
 | `lib/speech-controller.js` | Shared WinRT/local recognition lifecycle, wake/manual coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
 | `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js` | Local English recognition and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff and pinned model/checksum manifests. |
+| `lib/linux.js` | Linux desktop entry lookup and GIO launch, volume, MPRIS, system actions and XDG autostart. |
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
@@ -62,9 +79,24 @@ For significant or destructive changes, establish a suitable backup or recovery
 path first. Fix causes, and include nearby improvements when they directly support
 the task; avoid speculative rewrites and unrelated cleanup.
 
-Use Windows and Node.js **22.12 or newer**, as specified by `package.json` and the
+Use Node.js **22.12 or newer**, as specified by `package.json` and the
 README. Windows 11 x64 is the documented tested environment; Windows 10 and ARM64
 need their own acceptance evidence. Use the lockfile for reproducible installs.
+On Windows use `npm ci` with optional dependencies enabled for the pinned WinRT
+tools. On Linux the binding step exits early. Asset filenames are case-sensitive.
+With a Wayland session and XWayland, use `--ozone-platform=x11` for verification
+commands so the runner keeps the original process and exit code.
+
+For cross-platform changes, use the configured Linux test VM over SSH. Set
+`CORTANA_LINUX_HOST` to its SSH alias and optionally set `CORTANA_LINUX_ROOT`
+to a home-relative directory. From the active Windows checkout, run
+`node scripts/sync-linux.cjs --run xvfb`. It sends a checksum-verified snapshot
+of the working files to a new directory. Pass `--include` for each relevant
+untracked source file. Use `--run desktop` for a deliberate real-session check
+and `--run build` when graphical testing is blocked. Keep local SSH
+configuration outside the repository. See [the contributor guide](CONTRIBUTING.md#validating-on-a-linux-vm)
+for reports, manual checks and Ubuntu prerequisites. Ask before privileged
+VM changes. Keep Chromium sandboxing enabled.
 
 Run commands from the repository root:
 
@@ -85,7 +117,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the default NSIS installer into `dist/`. Publishing and auto-detected updater metadata are disabled. |
+| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the Windows NSIS or Linux Debian and AppImage packages into `dist/`. Publishing and auto-detected updater metadata are disabled. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
@@ -330,8 +362,12 @@ release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
-There are no tracked CI workflows in this checkout: local reports remain necessary,
-and adding automation should serve a demonstrated need.
+The [cross-platform workflow](.github/workflows/linux-build.yml) verifies Windows
+and builds and checks the Linux packages on a Linux runner. It stores the Debian
+package, AppImage and checksums as workflow artifacts. Verify installation, desktop
+identity and the start-at-sign-in setting on the VM before shipping a Debian build.
+Release publication and release asset uploads
+remain separately authorized actions. Local desktop and audio reports are still needed.
 
 ## Writing, commits and durable context
 

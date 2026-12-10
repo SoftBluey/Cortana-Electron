@@ -1,0 +1,64 @@
+name: Cross-platform verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify and build Linux packages
+        run: bash scripts/validate-linux.sh --xvfb
+      - name: Install, launch and remove the Debian package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/cortana-electron_*.deb
+          trap 'sudo apt-get remove -y cortana-electron' EXIT
+          bash scripts/smoke-linux-installed.sh --xvfb
+          sudo apt-get remove -y cortana-electron
+          trap - EXIT
+          test ! -e '/opt/Cortana Electron/cortana-electron'
+          test ! -e /usr/share/applications/com.blueysoft.CortanaElectron.desktop
+          test ! -e /usr/share/icons/hicolor/256x256/apps/cortana-electron.png
+          test ! -e /etc/apparmor.d/cortana-electron
+      - name: Reject a sandbox-disabled AppImage launch
+        run: |
+          if APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --no-sandbox --diagnostic-smoke --skip-speech --diagnostic-dir="$PWD/.verification" > .verification/sandbox.log 2>&1; then
+            exit 1
+          fi
+          grep -F 'Chromium sandboxing is required' .verification/sandbox.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cortana-electron-linux
+          path: |
+            dist/Cortana-Electron-*.AppImage
+            dist/cortana-electron_*.deb
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error

@@ -4,3 +4,8 @@
 - ONNX Runtime 1.28.2 uses MIT. See its license and third-party notices in this directory.
 - CPAL 0.18.2 uses Apache-2.0. Neon 1.0.0 is available under MIT or Apache-2.0. Their license files are included here.
 - node-cpal 1.0.0 declares ISC in its [package metadata](https://registry.npmjs.org/node-cpal/1.0.0). See the [upstream v1.0.0 source](https://github.com/saeta-eth/node-cpal/tree/v1.0.0). The package and source tag do not contain a separate copyright notice.
+
+On Linux x64, the AppImage uses the platform's sherpa-onnx package and the
+node-cpal ALSA and PulseAudio backends. Before publishing an AppImage, review
+the pinned binaries and launcher for Linux-specific upstream notices, exact
+corresponding source and redistribution obligations in the actual artifact.

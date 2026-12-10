@@ -4,9 +4,9 @@ Cortana keeps your Notebook and settings on your PC. Some features send informat
 
 ## Speech and spoken replies
 
-- **Local English** is the default recognizer on Windows x64. It processes microphone audio on your PC. Turn on **Hey Cortana** to listen for the wake phrase in the background. Wake listening is off by default. A recognized command can still trigger a search, AI request or another online feature.
+- **Local English** is the default recognizer on Windows x64 and the recognizer on Linux x64. It processes microphone audio on your PC. Turn on **Hey Cortana** to listen for the wake phrase in the background. Wake listening is off by default. A recognized command can still trigger a search, AI request or another online feature.
 - **Windows online dictation** uses Microsoft's online speech recognition and can send audio to Microsoft. It depends on your Windows microphone permissions and **Online speech recognition** setting. In **Settings → Voice**, choose Local English or use the limited **Built-in commands (offline)** mode in Windows recognition. Turn off wake listening or type your commands to control when the app uses the microphone.
-- **Edge (online)** is the default for spoken replies. Microsoft receives the text to synthesize, along with the voice and speech options. Reading a list or reminder aloud can send its text too. The app uses temporary audio files for playback. Choose **Windows (offline)** under **Spoken replies** to use an installed voice. The Eva download button opens a OneDrive link in your browser.
+- **Edge (online)** is the default for spoken replies. Microsoft receives the text to synthesize, along with the voice and speech options. Reading a list or reminder aloud can send its text too. The app uses temporary audio files for playback. Choose **Windows (offline)** under **Spoken replies** to use an installed voice on Windows, or **System (offline)** on Linux for a local Speech Dispatcher voice. On Windows, the Eva download button opens a OneDrive link in your browser.
 
 ## Online features
 

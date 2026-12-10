@@ -74,7 +74,7 @@ const appRoot = window.cortana.assetRoot;
 const cortanaIcon = path.join(appRoot, 'cortana.png');
 const searchIconPng = path.join(appRoot, 'search.png');
 const settingsIconPng = path.join(appRoot, 'settings.png');
-const closeIconPng = path.join(appRoot, 'close.png');
+const closeIconPng = path.join(appRoot, 'Close.png');
 const bingPng = path.join(appRoot, 'bing.png');
 const documentPng = path.join(appRoot, 'document.png');
 const micIconPath = path.join(appRoot, 'Microphone.png');
@@ -242,6 +242,9 @@ async function loadAnimation(filename, height = animationHeight()) {
 
 // Main supplies only presentation preferences, before the first greeting can paint.
 const initialPresentation = window.cortana.presentation || {};
+const isLinux = window.cortana.platform === 'linux';
+if (isLinux) document.documentElement.classList.add('linux');
+const systemName = isLinux ? 'System' : 'Windows';
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
 useWindowsAccent = initialPresentation.useWindowsAccent === true;
 idleGreetingMode = initialPresentation.idleGreetingMode || idleGreetingMode;
@@ -1049,6 +1052,16 @@ window.addEventListener('DOMContentLoaded', async () => {
     themeColorPicker = document.getElementById('theme-color-picker');
     useAccentToggle = document.getElementById('use-accent-toggle');
     heyCortanaToggle = document.getElementById('hey-cortana-toggle');
+    if (isLinux) {
+        // Same layout on Linux; index.html carries replacements for wording that names Windows.
+        for (const element of document.querySelectorAll('[data-linux]')) element.textContent = element.dataset.linux;
+        for (const id of ['use-accent-toggle', 'everything-toggle']) {
+            document.getElementById(id).closest('.setting-item').hidden = true;
+        }
+        document.getElementById('everything-warning').style.display = 'none';
+        // Windows recognition does not exist here; Local English is the one recognition engine.
+        for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
+    }
     movableToggle = document.getElementById('movable-toggle');
     pitchSlider = document.getElementById('pitch-slider');
     rateSlider = document.getElementById('rate-slider');
@@ -1376,7 +1389,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const message = typeof error === 'string' ? error : error?.message;
         const localAdvice = {
             LOCAL_INPUT_MISSING: 'Your selected microphone is unavailable. Reconnect it or choose a microphone in Speech settings.',
-            LOCAL_INPUT_FAILED: "I couldn't start the microphone. Check Windows microphone access and your selected input in Speech settings.",
+            LOCAL_INPUT_FAILED: `I couldn't start the microphone. Check ${isLinux ? 'your system sound settings' : 'Windows microphone access'} and your selected input in Speech settings.`,
             LOCAL_INPUT_STALLED: 'Your microphone stopped sending audio. Reconnect it or choose another input, then try again.',
             LOCAL_INPUT_OVERFLOW: 'Local speech could not keep up with the microphone. Try again, or type your request.',
             LOCAL_MODEL_MISSING: 'The offline speech model is missing. Run npm run speech:prepare for a source build, or repair the installed app.',
@@ -1720,6 +1733,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     animationContainer.className = 'idle';
     new ResizeObserver(([entry])=>document.getElementById('app-container').style.setProperty('--search-height', `${entry.target.getBoundingClientRect().height}px`)).observe(document.querySelector('.search-container'));
+    // Returning users can see the initial panel once its handlers are wired.
+    // A fresh profile waits for the tour to be ready before its first reveal.
+    if (initialPresentation.firstRunComplete === true) window.cortana.rendererReady('paint');
     await Promise.all([setupNotebookAndSystemControls(), loadAndApplySettings(),
         initialPresentation.firstRunComplete === false ? Promise.resolve() :
             anim.goToState(AnimationState.ENTRANCE).catch(error => console.warn('Initial orb could not be loaded:', error.message))]);
@@ -2200,7 +2216,7 @@ async function refreshLocalSpeechInputs() {
         if (generation !== localSpeechInputRefresh || recognitionEngine !== 'sherpa-onnx') return;
         if (!result.success) { status.textContent = result.error; return; }
         localSpeechDevices = result.inputs;
-        select.replaceChildren(new Option('Windows default', ''));
+        select.replaceChildren(new Option(systemName + ' default', ''));
         for (const [index, device] of localSpeechDevices.entries()) {
             select.add(new Option(device.label || 'Microphone ' + (index + 1), device.id));
         }
@@ -2208,7 +2224,7 @@ async function refreshLocalSpeechInputs() {
         if (missing) select.add(new Option('Saved microphone (unavailable)', speechInputDeviceId));
         select.value = speechInputDeviceId;
         status.textContent = missing ? 'Your saved microphone is unavailable. Choose another input or reconnect it.' :
-            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : 'No microphones are available. Check Windows Sound settings.';
+            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : `No microphones are available. Check ${isLinux ? 'your system sound' : 'Windows Sound'} settings.`;
         model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
             'English recognition and wake models installed. Checksums are verified before listening.' :
             'English recognition model installed. Run npm run speech:prepare to add the local wake model.') :
@@ -2226,7 +2242,7 @@ async function refreshSpeechDiagnostics() {
     let deviceLabel = 'Default input device';
     if (recognitionEngine === 'sherpa-onnx') {
         const input = localSpeechDevices.find(device => speechInputDeviceId ? device.id === speechInputDeviceId : device.isDefault);
-        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : 'Windows default microphone');
+        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : systemName + ' default microphone');
     } else try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const defaultInput =
@@ -2254,14 +2270,14 @@ function renderSpeakerOptions() {
     const devices = speakerDevices || [];
     const selected = speakerOutput.selected;
     const missing = selected && !devices.some(device => device.deviceId === selected);
-    select.replaceChildren(new Option('Windows default', ''));
+    select.replaceChildren(new Option(systemName + ' default', ''));
     for (const [index, device] of devices.entries()) {
         select.add(new Option(device.label || 'Speaker ' + (index + 1), device.deviceId));
     }
     if (missing) select.add(new Option('Saved speaker', selected));
     select.value = selected;
     status.textContent = speakerDevices === null ? '' :
-        missing ? 'Saved speaker is unavailable. Cortana is using Windows default.' : '';
+        missing ? 'Saved speaker is unavailable. Cortana is using ' + systemName + ' default.' : '';
     status.hidden = !status.textContent;
 }
 
@@ -2522,7 +2538,7 @@ async function loadAndApplySettings() {
     rate = settings.rate || 1;
     rateSlider.value = rate;
 
-    useEverythingSearch = settings.useEverythingSearch === true;
+    useEverythingSearch = !isLinux && settings.useEverythingSearch === true;
     heyCortanaEnabled = settings.heyCortana === true;
     if (heyCortanaToggle) heyCortanaToggle.checked = heyCortanaEnabled;
     updateSpeechEngineControls();
@@ -2879,6 +2895,7 @@ async function onResetAllSettings() {
 }
 
 async function refreshEvaVoiceStatus() {
+    if (isLinux) return;
     if (!evaVoiceContainer || !evaVoiceStatus) return;
     let status;
     try {
@@ -2928,7 +2945,7 @@ async function onStartupToggleChanged() {
     } catch (_) {
         startupToggle.checked = !isEnabled;
         startupToggle.disabled = false;
-        startupWarning.textContent = 'Windows could not update startup. Try again.';
+        startupWarning.textContent = isLinux ? 'Could not update start at sign-in. Try again.' : 'Windows could not update startup. Try again.';
         startupWarning.style.display = 'block';
     }
 }
@@ -3302,13 +3319,15 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         availableVoices = voices;
         currentVoice = resolveVoice(voices, preferredVoiceName);
         if (!currentVoice) {
-            showSpeechOutputError('No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.');
+            showSpeechOutputError(window.cortana?.platform === 'linux'
+                ? 'No offline voice is available. Check that Speech Dispatcher and a voice are installed.'
+                : 'No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.');
             finish();
             return;
         }
         const voice = currentVoice;
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
-        if (speakerOutput.selected) {
+        if (window.cortana?.platform !== 'linux' && speakerOutput.selected) {
             const fallback = () => {
                 showSpeechOutputError('The Windows voice could not play through the selected speaker. Using Windows default for this reply.');
                 useDefault();
@@ -3324,7 +3343,9 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         useDefault();
     } catch (_) {
         if (generation !== outputGeneration) return;
-        showSpeechOutputError('Windows spoken replies are unavailable right now. Check your voice in Settings.');
+        showSpeechOutputError(window.cortana?.platform === 'linux'
+            ? 'Offline spoken replies are unavailable right now. Check your voice in Settings.'
+            : 'Windows spoken replies are unavailable right now. Check your voice in Settings.');
         finish();
     }
 }

@@ -7,3 +7,4 @@ out.log
 dist/
 node_modules/
 cortana_strings.txt
+/.appimage-tools/

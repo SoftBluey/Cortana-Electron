@@ -63,7 +63,7 @@ async function ensureWakeModel({ directory = wakeModelDirectory(), fetchFile = f
     report('Preparing the pinned English Cortana wake model.');
     await downloadModelFile(staging, WAKE_ARCHIVE, fetchFile);
     const extracted = WAKE_FILES.filter(file => !file.content && !file.url);
-    await execFile('tar.exe', ['-xf', path.toNamespacedPath(path.join(staging, WAKE_ARCHIVE.name)),
+    await execFile(process.platform === 'win32' ? 'tar.exe' : 'tar', ['-xf', path.toNamespacedPath(path.join(staging, WAKE_ARCHIVE.name)),
       '-C', path.toNamespacedPath(staging), '--strip-components=1',
       ...extracted.map(file => `${WAKE_ARCHIVE.prefix}/${file.name}`)], { windowsHide: true, timeout: 30000 });
     for (const file of WAKE_FILES) {
