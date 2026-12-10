@@ -56,7 +56,7 @@ api.wikipediaLookup = (...args) => ipcRenderer.invoke('wikipedia-lookup',...args
 api.closeApp = (...args) => ipcRenderer.send('close-app',...args);
 api.expandWakeWindow = complete => ipcRenderer.invoke('expand-wake-window', complete === true);
 api.hideWindow = (...args) => ipcRenderer.send('hide-window',...args);
-api.rendererReady = () => ipcRenderer.send('renderer-ready');
+api.rendererReady = phase => ipcRenderer.send('renderer-ready', phase === 'paint' ? 'paint' : 'interactive');
 api.installEvaVoice = (...args) => ipcRenderer.send('install-eva-voice',...args);
 api.openExternalLink = (...args) => ipcRenderer.send('open-external-link',...args);
 api.openPath = (...args) => ipcRenderer.send('open-path',...args);

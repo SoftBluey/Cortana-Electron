@@ -1,62 +1,83 @@
-# Builds the Linux AppImage on a Linux runner; it cannot be built on Windows.
-# Publishing a release attaches the AppImage and its checksum to it; the workflow never creates
-# a release itself. A manual run only keeps them as a workflow artifact.
-name: Linux build
+name: Cross-platform verification
 
 on:
-  release:
-    types: [published]
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  appimage:
-    runs-on: ubuntu-latest
+  windows:
+    runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - name: Build the Eva helper
-        # A Windows program, so setting up the Eva voice needs Wine but not its development tools.
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run dist
+      - name: Verify Linux payload
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 > /dev/null
-          x86_64-w64-mingw32-gcc -municode -mconsole -O2 -static -o lib/linux-eva-say.exe lib/linux-eva-say.c -lole32 -luuid -ladvapi32
-      - name: Build the AppImage
+          asar=dist/linux-unpacked/resources/app.asar
+          npx --no-install asar list "$asar" > asar-files.txt
+          grep -Fx '/fonts/cortana-icons.woff' asar-files.txt
+          grep -Fx '/fonts/LICENSE-fluent-system-icons.txt' asar-files.txt
+          if grep -Ei '(^/\.winapp|^/node_modules/@microsoft/(dynwinrt|winappcli)|node-cpal/bin/(win32-|darwin-|linux-arm64)|\.exe$)' asar-files.txt; then
+            exit 1
+          fi
+          unpacked="$asar.unpacked/node_modules"
+          test -n "$(find "$unpacked/node-cpal/bin/linux-x64" -name '*.node' -print -quit)"
+          test -n "$(find "$unpacked/node-cpal/bin/backend-pulseaudio/linux-x64" -name '*.node' -print -quit)"
+          test -n "$(find "$unpacked/sherpa-onnx-linux-x64" -name '*.node' -print -quit)"
+          test -f dist/linux-unpacked/resources/LICENSE.txt
+      - name: Exercise Linux workflows in both window modes
         run: |
-          npm run dist
-          npx --no-install asar list dist/linux-unpacked/resources/app.asar | grep -q '^/lib/linux-eva-say.exe$'
-      - name: Write the checksum
-        working-directory: dist
-        run: sha256sum *.AppImage > SHA256SUMS-linux.txt
-      - name: Start the AppImage as a new Ubuntu user would
-        # A stock Ubuntu has no libfuse2 and blocks Chromium's sandbox for downloaded programs;
-        # the AppImage has to start anyway and recognise a recording from the speech model's own tests.
+          unshare -Ur true
+          xvfb-run -a npm run smoke -- --workflows --ozone-platform=x11 --label=linux-movable
+          xvfb-run -a npm run smoke -- --workflows --classic --ozone-platform=x11 --label=linux-classic
+          xvfb-run -a npm run checkup -- --ozone-platform=x11 --label=linux-checkup
+      - name: Start the AppImage and decode an offline speech fixture
         run: |
-          sudo apt-get remove -y --purge libfuse2t64 > /dev/null 2>&1 || true
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          mkdir -p .verification
+          curl -fsSL --retry 3 -o .verification/sample.wav https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/test_wavs/0.wav
           chmod +x dist/*.AppImage
-          mkdir -p "$PWD/.verification"
-          curl -fsSL -o .verification/sample.wav https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/test_wavs/0.wav
-          xvfb-run -a dist/*.AppImage --diagnostic-smoke --diagnostic-dir="$PWD/.verification" --diagnostic-local-wave="$PWD/.verification/sample.wav" | tee smoke.log
-          grep -q '"initialized":true' smoke.log
-          grep -q '"textPresent":true' smoke.log
-      - uses: actions/upload-artifact@v7
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --ozone-platform=x11 --diagnostic-smoke --skip-speech --diagnostic-dir="$PWD/.verification" --diagnostic-local-wave="$PWD/.verification/sample.wav"
+          jq -e '.packaged and .renderer.initialized and .features.isolated and .localSpeech.textPresent and (.error == null)' .verification/cortana-smoke-*/smoke-result.json
+      - name: Reject a sandbox-disabled AppImage launch
+        run: |
+          if APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --no-sandbox --diagnostic-smoke --skip-speech --diagnostic-dir="$PWD/.verification" > .verification/sandbox.log 2>&1; then
+            exit 1
+          fi
+          grep -F 'Chromium sandboxing is required' .verification/sandbox.log
+      - name: Write the Linux checksum
+        working-directory: dist
+        run: sha256sum Cortana-Electron-*.AppImage > SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cortana-electron-linux
           path: |
-            dist/*.AppImage
+            dist/Cortana-Electron-*.AppImage
             dist/SHA256SUMS-linux.txt
           if-no-files-found: error
-      - name: Attach to the release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" dist/*.AppImage dist/SHA256SUMS-linux.txt --clobber

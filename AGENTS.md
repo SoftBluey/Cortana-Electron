@@ -9,8 +9,7 @@ code, tests or relevant documentation rather than adding ceremony here.
 ## Project identity
 
 Cortana Electron is a Windows desktop recreation of the classic Cortana assistant,
-built with Electron, vanilla JavaScript, HTML and CSS. It also runs on Linux, with
-the Windows integrations mapped to Linux counterparts and offline voice recognition. It combines typed and voice
+built with Electron, vanilla JavaScript, HTML and CSS. It combines typed and voice
 commands, local Notebook data, reminders and timers, Windows integrations, web
 search and optional replies from an OpenAI-compatible provider. Local AI servers
 are supported; an online AI account is not required for built-in commands.
@@ -27,6 +26,22 @@ notice intact unless the task specifically calls for changing them. Preserve
 [LICENSE](LICENSE) (GPL-3.0) and existing asset credits; do not invent ownership or
 redistribution rights for Microsoft's artwork or voices.
 
+## Platform support
+
+Windows 11 x64 is the primary development, design and acceptance platform. Linux
+x64 is a secondary target. Preserve the Windows interface, both window modes and
+existing native integrations. Share the renderer, commands, persistence, speech
+controller and local speech worker where practical. Keep desktop services behind
+platform checks and use Windows implementations for WinRT, accent colours, Eva,
+Everything, startup and Windows packaging.
+
+Evaluate shared changes against both platforms. Keep platform fixtures portable
+when they test shared logic and isolate native tests to the platform they exercise.
+Windows installation, development and packaging use the normal Node.js and Windows
+tooling. Linux builds and optional font maintenance have their own tooling. Record
+the actual desktop, packaging and hardware checks before claiming Linux support
+for a feature. Keep platform limitations current in the README.
+
 ## Where things live
 
 | Area | Responsibility |
@@ -37,15 +52,14 @@ redistribution rights for Microsoft's artwork or voices.
 | `index.html`, `style.css` | UI markup, Content Security Policy, shared styling, motion and responsive behaviour. Browser helper scripts load before `renderer.js`; preserve their dependency order. |
 | `lib/speech-controller.js` | Shared WinRT/local recognition lifecycle, wake/manual coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
 | `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js` | Local English recognition and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff and pinned model/checksum manifests. |
+| `lib/linux.js` | Linux desktop entry lookup and GIO launch, volume, MPRIS, system actions and XDG autostart. |
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
 | `lib/lists.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
-| `lib/linux-eva.js`, `lib/linux-eva-say.c` | The Eva voice on Linux: setup copies the speech engine, runtime and Eva files from a mounted Windows installation, or out of a Windows ISO with 7-Zip, into a private Wine prefix under the profile's `eva-voice/` and speaks replies through the C helper. Packages carry the helper as `lib/linux-eva-say.exe`, built with mingw-w64 by the Linux build workflow and ignored by Git; without it setup builds the helper with `winegcc`. No Microsoft file may be added to the repository or the packages. |
-| `lib/linux.js` | Linux counterparts used by `main.js` when `process.platform` is `linux`: desktop-entry application scan and launch, tool and power command mapping, `pactl` volume, MPRIS media over `dbus-send`, and the XDG autostart entry behind `lib/startup.js`. |
-| `fonts/` | Icon fallback for systems without Segoe MDL2 Assets, rebuilt with `scripts/build-icon-font.py`. Add a glyph there when the UI uses a new icon code point. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
+| `window-transitions.ps1` | Disables DWM transitions for Cortana's Windows window so the renderer owns the Metro slide. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
 | `build/installer.nsh` | NSIS hook for the installed launch target and the managed Start Menu shortcut during upgrades. |
@@ -66,25 +80,13 @@ For significant or destructive changes, establish a suitable backup or recovery
 path first. Fix causes, and include nearby improvements when they directly support
 the task; avoid speculative rewrites and unrelated cleanup.
 
-Use Windows or Linux and Node.js **22.12 or newer**, as specified by `package.json`
-and the README. Windows 11 x64 and Arch Linux x64 with KDE Plasma are the documented
-tested environments; Windows 10, ARM64 and other Linux desktops need their own
-acceptance evidence. Use the lockfile for reproducible installs.
-
-On Linux the WinRT binding tools are skipped at install and `prestart`, and Local
-English is the only recognition engine: the worker captures through `node-cpal`'s
-PulseAudio backend (PipeWire included) and falls back to ALSA. On a Wayland
-session `main.js` relaunches itself with `--ozone-platform=x11`, which detaches from
-the command that started it: pass `--ozone-platform=x11` to smoke, checkup and other
-Electron helpers so they keep their output and exit code. Helpers that simulate
-desktop actions must also intercept the Linux tools (`pactl`, `dbus-send`, launched
-desktop entries); a Windows-only interception changes the real desktop on Linux.
-Helpers that start listening must first select Windows recognition, as
-`scripts/checkup.cjs` does, or Local English opens the real microphone. Helpers must
-not click **Set up Eva voice** or **Use a Windows ISO...**: they start Wine and copy
-files from a Windows installation or ISO. Every Wine command must carry the private `WINEPREFIX`, so that no other
-prefix on the computer is touched.
-Asset file names are case-sensitive there.
+Use Node.js **22.12 or newer**, as specified by `package.json` and the
+README. Windows 11 x64 is the documented tested environment; Windows 10 and ARM64
+need their own acceptance evidence. Use the lockfile for reproducible installs.
+On Windows use `npm ci` with optional dependencies enabled for the pinned WinRT
+tools. On Linux the binding step exits early. Asset filenames are case-sensitive.
+With a Wayland session and XWayland, use `--ozone-platform=x11` for verification
+commands so the runner keeps the original process and exit code.
 
 Run commands from the repository root:
 
@@ -105,7 +107,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the default NSIS installer into `dist/`, or an AppImage on Linux. Publishing and auto-detected updater metadata are disabled. |
+| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the NSIS installer on Windows or AppImage on Linux into `dist/`. Publishing and auto-detected updater metadata are disabled. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
@@ -198,7 +200,7 @@ runtime and code generator versions matched, and inspect `winapp.yaml` and
 `scripts/ensure-bindings.cjs` checks an input signature before restoring it.
 Regenerate through the existing tooling rather than editing generated bindings.
 
-The default Windows x64 and Linux x64 path uses pinned `sherpa-onnx-node` and `node-cpal` dependencies
+The default Windows x64 path uses pinned `sherpa-onnx-node` and `node-cpal` dependencies
 in an owned `utilityProcess` that caches verified models across sessions. Keep
 native work off main/renderer and retain named IPC only. Wait for the worker to
 acknowledge microphone release before final results or another capture. If close
@@ -319,13 +321,10 @@ release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
-The only tracked CI workflow is `.github/workflows/linux-build.yml`. It runs the syntax
-check and unit tests, compiles the Eva helper, builds the AppImage, which Windows cannot build, and starts it once
-with `--diagnostic-smoke` on the runner's stock Ubuntu (no libfuse2, sandbox restricted), where it must
-transcribe a recording from the pinned model's test files. Publishing a
-release attaches the AppImage and `SHA256SUMS-linux.txt` to it; the workflow never creates
-a release or a tag. A manual run only stores a workflow artifact. It has no microphone, speakers or desktop session, so local
-reports remain necessary, and further automation should serve a demonstrated need.
+The [cross-platform workflow](.github/workflows/linux-build.yml) verifies Windows
+and builds and checks the Linux AppImage on a Linux runner. It stores the AppImage
+and checksum as workflow artifacts. Release publication and release asset uploads
+remain separately authorized actions. Local desktop and audio reports are still needed.
 
 ## Writing, commits and durable context
 

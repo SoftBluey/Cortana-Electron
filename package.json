@@ -51,24 +51,18 @@
     "icon": "assets/icon.ico",
     "publish": null,
     "files": [
-      "LICENSE",
       "main.js",
       "preload.js",
       "renderer.js",
       "index.html",
       "style.css",
       "lib/**",
-      "fonts/**",
-      ".winapp/bindings/**",
       "!node_modules/@microsoft/dynwinrt-codegen/**",
       "!node_modules/@microsoft/winappcli/**",
-      "!node_modules/node-cpal/bin/!(${platform}-x64|backend-pulseaudio)/**",
-      "!node_modules/node-cpal/bin/backend-pulseaudio/!(${platform}-x64)/**",
       "!node_modules/node-cpal/docs/**",
       "!node_modules/node-cpal/examples/**"
     ],
     "asarUnpack": [
-      "node_modules/sherpa-onnx-{win,linux}-*/**",
       "node_modules/node-cpal/**"
     ],
     "extraResources": [
@@ -77,16 +71,8 @@
         "to": "assets"
       },
       {
-        "from": "speech.ps1",
-        "to": "speech.ps1"
-      },
-      {
-        "from": "media.ps1",
-        "to": "media.ps1"
-      },
-      {
-        "from": "synthesize-speech.ps1",
-        "to": "synthesize-speech.ps1"
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
       },
       {
         "from": "build/speech-notices",
@@ -119,17 +105,60 @@
       }
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "files": [
+        ".winapp/bindings/**",
+        "!node_modules/node-cpal/bin/backend-*/**",
+        "!node_modules/node-cpal/bin/darwin-*/**",
+        "!node_modules/node-cpal/bin/linux-*/**"
+      ],
+      "asarUnpack": [
+        "node_modules/sherpa-onnx-win-*/**"
+      ],
+      "extraResources": [
+        {
+          "from": "speech.ps1",
+          "to": "speech.ps1"
+        },
+        {
+          "from": "media.ps1",
+          "to": "media.ps1"
+        },
+        {
+          "from": "synthesize-speech.ps1",
+          "to": "synthesize-speech.ps1"
+        },
+        {
+          "from": "window-transitions.ps1",
+          "to": "window-transitions.ps1"
+        }
+      ]
     },
     "toolsets": {
       "appimage": "1.0.3"
     },
     "linux": {
-      "target": "AppImage",
-      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/cortana.png",
       "category": "Utility",
       "artifactName": "Cortana-Electron-${version}.${ext}",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "files": [
+        "fonts/**",
+        "!node_modules/@microsoft/dynwinrt/**",
+        "!node_modules/node-cpal/bin/!(linux-x64|backend-pulseaudio)/**",
+        "!node_modules/node-cpal/bin/backend-pulseaudio/!(linux-x64)/**"
+      ],
+      "asarUnpack": [
+        "node_modules/sherpa-onnx-linux-*/**"
+      ]
     },
     "nsis": {
       "include": "build/installer.nsh",

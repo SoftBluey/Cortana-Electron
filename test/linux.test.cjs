@@ -7,12 +7,28 @@ const linux = require('../lib/linux');
 const { createMedia } = require('../lib/media');
 const { createStartup } = require('../lib/startup');
 
-const temporary = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cortana-linux-test-'));
+function temporary(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cortana-linux-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
 const entry = (name, extra = '') => `[Desktop Entry]\nType=Application\nName=${name}\nName[de]=Falsch\nExec=/usr/bin/${name.toLowerCase()} --new %U\n${extra}\n[Desktop Action other]\nName=Other\nExec=other\n`;
 
-test('desktop entries give the unlocalized name and a command without field codes', () => {
-  assert.deepEqual(linux.parseDesktopEntry(entry('Files')), { name: 'Files', exec: '/usr/bin/files --new' });
-  assert.equal(linux.parseDesktopEntry('[Desktop Entry]\nType=Application\nName=Odd\nExec=sh -c "echo 100%% %f"').exec, 'sh -c "echo 100% "');
+test('desktop entries give the unlocalized name and support D-Bus activation', () => {
+  assert.deepEqual(linux.parseDesktopEntry(entry('Files')), { name: 'Files' });
+  assert.deepEqual(linux.parseDesktopEntry('[Desktop Entry]\nType=Application\nName=Bus\nDBusActivatable=true'), { name: 'Bus' });
+});
+
+test('discovered desktop entries are delegated to GIO as a single path argument', async t => {
+  const app = path.join(temporary(t), 'Example with spaces.desktop');
+  fs.writeFileSync(app, entry('Example'));
+  const calls = [];
+  const launch = async (file, args) => calls.push([file, ...args]);
+  assert.equal(await linux.launchApplication(app, launch), true);
+  assert.deepEqual(calls, [['gio', 'launch', app]]);
+  fs.writeFileSync(app, entry('Example', 'Hidden=true'));
+  assert.equal(await linux.launchApplication(app, launch), false);
+  assert.equal(calls.length, 1);
 });
 
 test('hidden, terminal, link and incomplete entries are not offered as applications', () => {
@@ -21,8 +37,8 @@ test('hidden, terminal, link and incomplete entries are not offered as applicati
   assert.equal(linux.parseDesktopEntry('[Desktop Action other]\nName=Other\nExec=other'), null);
 });
 
-test('application scan reads nested folders and lets the user folder override system entries', async () => {
-  const root = temporary();
+test('application scan reads nested folders and lets the user folder override system entries', async t => {
+  const root = temporary(t);
   const [user, system] = ['user', 'system'].map(name => path.join(root, name, 'applications'));
   fs.mkdirSync(path.join(system, 'kde'), { recursive: true });
   fs.mkdirSync(user, { recursive: true });
@@ -31,9 +47,10 @@ test('application scan reads nested folders and lets the user folder override sy
   fs.writeFileSync(path.join(system, 'removed.desktop'), entry('Removed'));
   fs.writeFileSync(path.join(user, 'editor.desktop'), entry('My Editor'));
   fs.writeFileSync(path.join(user, 'removed.desktop'), entry('Removed', 'Hidden=true'));
+  fs.writeFileSync(path.join(user, 'kde-paint.desktop'), entry('Paint', 'Hidden=true'));
   const applications = await linux.scanApplications([user, system, path.join(root, 'missing')]);
-  assert.deepEqual([...applications], [['My Editor', path.join(user, 'editor.desktop')], ['Paint', path.join(system, 'kde', 'paint.desktop')]]);
-  assert.deepEqual(linux.applicationFolders({ XDG_DATA_HOME: '/h', XDG_DATA_DIRS: '/a:/b:/a' }), ['/h/applications', '/a/applications', '/b/applications']);
+  assert.deepEqual([...applications], [['My Editor', path.join(user, 'editor.desktop')]]);
+  assert.deepEqual(linux.applicationFolders({ XDG_DATA_HOME: '/h', XDG_DATA_DIRS: '/a:/b:/a' }), ['/h', '/a', '/b'].map(folder => path.join(folder, 'applications')));
 });
 
 test('Windows tool names open the first installed Linux equivalent', async () => {
@@ -48,12 +65,17 @@ test('Windows tool names open the first installed Linux equivalent', async () =>
   for (const unknown of ['rm -rf /', 'constructor', '']) assert.deepEqual(linux.toolCandidates(unknown), []);
 });
 
-test('lock and power requests are translated, other commands pass through', () => {
-  assert.match(linux.systemCommand('rundll32.exe user32.dll,LockWorkStation'), /^loginctl lock-session/);
-  assert.match(linux.systemCommand('shutdown /s /t 10'), /poweroff/);
-  assert.match(linux.systemCommand('shutdown /r /t 10'), /reboot/);
-  assert.match(linux.systemCommand('shutdown /l'), /terminate-session/);
-  for (const command of ['echo hi', 'toString']) assert.equal(linux.systemCommand(command), command);
+test('only known lock and power requests reach the system tools without a shell', async () => {
+  const calls = [];
+  const run = async (file, args) => calls.push([file, ...args]);
+  const delay = async ms => calls.push(['delay', ms]);
+  assert.equal(await linux.runSystemCommand('rundll32.exe user32.dll,LockWorkStation', run, delay), true);
+  assert.equal(await linux.runSystemCommand('shutdown /l', run, delay), true);
+  assert.equal(await linux.runSystemCommand('shutdown /s /t 10', run, delay), true);
+  assert.equal(await linux.runSystemCommand('shutdown /r /t 10', run, delay), true);
+  for (const command of ['echo hi', 'toString']) assert.equal(await linux.runSystemCommand(command, run, delay), false);
+  assert.deepEqual(calls, [['loginctl', 'lock-session', 'self'], ['loginctl', 'terminate-session', 'self'],
+    ['delay', 10000], ['systemctl', 'poweroff'], ['delay', 10000], ['systemctl', 'reboot']]);
 });
 
 function pactl(state) {
@@ -126,15 +148,15 @@ test('media requests without a player explain that nothing is open', async () =>
   assert.equal((await unavailable.control('play')).success, false);
 });
 
-test('startup uses an autostart entry and respects one disabled in desktop settings', async () => {
-  const file = path.join(temporary(), 'autostart', 'cortana-electron.desktop');
+test('startup uses an autostart entry and respects one disabled in desktop settings', async t => {
+  const file = path.join(temporary(t), 'autostart', 'cortana-electron.desktop');
   const create = () => createStartup({ isPackaged: true, ...linux.loginItems('cortana', file) },
     { platform: 'linux', name: 'cortana', executable: '/opt/Cortana Electron/cortana-electron' });
   assert.equal(create().status().state, 'unregistered');
   assert.equal((await create().change(true, async () => ({ success: true }))).state, 'enabled');
   const written = fs.readFileSync(file, 'utf8');
   assert.match(written, /^Exec="\/opt\/Cortana Electron\/cortana-electron" --hidden$/m);
-  assert.deepEqual(linux.parseDesktopEntry(written), { name: 'Cortana Electron', exec: '"/opt/Cortana Electron/cortana-electron" --hidden' });
+  assert.deepEqual(linux.parseDesktopEntry(written), { name: 'Cortana Electron' });
 
   fs.appendFileSync(file, 'Hidden=true\n');
   assert.equal(create().reconcile(true).state, 'disabled');
@@ -148,8 +170,8 @@ test('startup uses an autostart entry and respects one disabled in desktop setti
   assert.equal(fs.existsSync(file), false);
 });
 
-test('development runs never write an autostart entry', async () => {
-  const file = path.join(temporary(), 'autostart', 'cortana-electron.desktop');
+test('development runs never write an autostart entry', async t => {
+  const file = path.join(temporary(t), 'autostart', 'cortana-electron.desktop');
   const startup = createStartup({ isPackaged: false, ...linux.loginItems('cortana', file) }, { platform: 'linux', name: 'cortana' });
   assert.equal((await startup.change(true, () => assert.fail('Unexpected save'))).supported, false);
   assert.equal(fs.existsSync(file), false);

@@ -179,7 +179,6 @@
                     <select id="tts-engine-select">
                       <option value="system" data-linux="System (offline)">Windows (offline)</option>
                       <option value="edge" selected>Edge (online)</option>
-                      <option value="eva" id="tts-engine-eva" hidden>Cortana voice (Eva, offline)</option>
                     </select>
                   </div>
                   <div class="setting-item">
@@ -244,17 +243,8 @@
                         id="install-eva-voice-btn"
                         class="settings-button"
                         style="margin-top: 0"
-                        data-linux="Set up Eva voice"
                       >
                         Download Eva voice installer
-                      </button>
-                      <button
-                        id="eva-image-btn"
-                        class="settings-button"
-                        style="margin-top: 0"
-                        hidden
-                      >
-                        Use a Windows ISO...
                       </button>
                     </div>
                   </div>
@@ -267,7 +257,7 @@
                     />
                   </div>
                   <div class="setting-item">
-                    <label for="use-accent-toggle" data-linux="Use system accent colour">Use Windows accent colour</label>
+                    <label for="use-accent-toggle">Use Windows accent colour</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="use-accent-toggle" />
                       <span class="slider"></span>
@@ -334,7 +324,7 @@
                     </select>
                   </div>
                   <div id="local-speech-settings" hidden>
-                    <p class="setting-hint" data-linux="Local speech uses sherpa-onnx on this computer; nothing you say is sent online. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
+                    <p class="setting-hint" data-linux="Local speech processes microphone audio on this computer. Commands can still use online services. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
                     <div class="setting-item">
                       <label for="speech-input-select">Microphone</label>
                       <select id="speech-input-select"><option value="" data-linux="System default">Windows default</option></select>

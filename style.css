@@ -1,12 +1,19 @@
-/* Segoe MDL2 Assets ships only with Windows. Elsewhere its icons come from a small subset of
-   Microsoft's MIT-licensed Fluent System Icons mapped to the same code points; see
-   scripts/build-icon-font.py. */
+/* Linux uses a subset of Fluent UI System Icons. Windows uses its installed Segoe font. */
 @font-face {
-    font-family: 'Segoe MDL2 Assets';
-    src: local('Segoe MDL2 Assets'), url('fonts/cortana-icons.woff') format('woff');
+    font-family: 'Cortana Linux Icons';
+    src: url('fonts/cortana-icons.woff') format('woff');
+}
+
+:root.linux {
+    --cortana-icon-font: 'Cortana Linux Icons';
+}
+
+.linux .setting-item[hidden] {
+    display: none;
 }
 
 :root {
+    --cortana-icon-font: 'Segoe MDL2 Assets';
     --primary-color: #0078d7;
     --primary-text-color: white;
     --hue-rotate-deg: 0deg;
@@ -1000,7 +1007,7 @@ body.slim-mode #search-panel {
 .settings-header > button { flex: 0 0 45px; margin-right: 10px; }
 
 #settings-back-btn {
-    font-family: 'Segoe MDL2 Assets', 'Segoe UI Symbol';
+    font-family: var(--cortana-icon-font), 'Segoe UI Symbol';
     font-size: 16px;
     background: transparent;
     border: none;
@@ -1140,7 +1147,7 @@ body.slim-mode #search-panel {
     cursor: pointer;
     font-size: 16px;
     padding: 2px 4px;
-    font-family: 'Segoe MDL2 Assets', 'Segoe UI Symbol';
+    font-family: var(--cortana-icon-font), 'Segoe UI Symbol';
 }
 .action-item-controls button:hover {
     color: white;
@@ -1569,7 +1576,7 @@ body.movable-mode #settings-btn {
 .alert-clock {
     padding-top: 4px;
     text-align: center;
-    font: 20px/1 'Segoe MDL2 Assets', 'Segoe UI Symbol';
+    font: 20px/1 var(--cortana-icon-font), 'Segoe UI Symbol';
     color: var(--primary-color);
 }
 #cortana-alert-confirmation .alert-clock { padding: 0; font-size: 16px; }
@@ -1599,16 +1606,16 @@ body.movable-mode #settings-btn {
 #speech-feedback { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 2px solid var(--primary-color); background: #242424; color: white; font-size: 13px; line-height: 1.5; max-height: 180px; overflow-y: auto; }
 #speech-feedback-message { flex: 1 1 100%; overflow-wrap: anywhere; }
 #speech-feedback button { background: #333; border: 1px solid #777; color: white; padding: 5px 8px; cursor: pointer; }
-#speech-feedback-dismiss { margin-left: auto; font-family: 'Segoe MDL2 Assets'; }
+#speech-feedback-dismiss { margin-left: auto; font-family: var(--cortana-icon-font); }
 /* Classic Cortana Notebook, sharing the existing flat Windows controls. */
 [hidden] { display: none !important; }
 button:focus-visible, [role="button"]:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-#notebook-btn { position: absolute; left: 0; top: 0; width: 45px; height: 45px; z-index: 10; background: transparent; border: 0; color: #aaa; font: 16px 'Segoe MDL2 Assets'; cursor: pointer; -webkit-app-region: no-drag; }
+#notebook-btn { position: absolute; left: 0; top: 0; width: 45px; height: 45px; z-index: 10; background: transparent; border: 0; color: #aaa; font: 16px var(--cortana-icon-font); cursor: pointer; -webkit-app-region: no-drag; }
 #notebook-btn:hover { background: #3e3e3e; color: white; }
 body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; }
 #notebook-sidebar { position: absolute; inset: 0; z-index: 19; background: #171717; color: white; display: flex; flex-direction: column; }
 #notebook-sidebar h1 { font-size: 18px; font-weight: 400; }
-#notebook-back { width: 45px; height: 45px; border: 0; background: transparent; color: white; font: 16px 'Segoe MDL2 Assets'; cursor: pointer; }
+#notebook-back { width: 45px; height: 45px; border: 0; background: transparent; color: white; font: 16px var(--cortana-icon-font); cursor: pointer; }
 .notebook-content { padding: 12px 20px 20px; overflow-y: auto; flex: 1; }
 .notebook-content { font-size: 15px; line-height: 1.5; }
 .notebook-content h2 { font-size: 20px; font-weight: 400; margin: 12px 0; }
@@ -1632,13 +1639,16 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 .todo-item input[type="checkbox"] { appearance: none; flex: 0 0 20px; width: 20px; height: 20px; margin: 0; border: 2px solid #aaa; border-radius: 0; background: transparent; color: var(--primary-text-color); cursor: pointer; }
 .todo-item input[type="checkbox"]:hover { border-color: white; }
 .todo-item input[type="checkbox"]:checked { border-color: var(--primary-color); background: var(--primary-color); }
-.todo-item input[type="checkbox"]:checked::before { content: '\E73E'; display: block; font: 14px/16px 'Segoe MDL2 Assets'; text-align: center; }
+.todo-item input[type="checkbox"]:checked::before { content: '\E73E'; display: block; font: 14px/16px var(--cortana-icon-font); text-align: center; }
 .todo-item input:checked + label { text-decoration: line-through; color: #aaa; }
-.notebook-icon-button { width: 32px; height: 32px; padding: 0; font: 14px 'Segoe MDL2 Assets'; }
+.notebook-icon-button { width: 32px; height: 32px; padding: 0; font: 14px var(--cortana-icon-font); }
 .notebook-reminder { border-bottom: 1px solid #333; padding: 12px 0; display: flex; gap: 8px; align-items: center; }
 .notebook-reminder span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #notebook-save-status { color: #aaa; min-height: 20px; margin-top: 10px; }
-@media (prefers-reduced-motion: reduce) { #app-container, #settings-container, .search-panel { transition-duration: 0.01s; } }
+@media (prefers-reduced-motion: reduce) {
+    #app-container, #app-container.visible { transition: none; }
+    #settings-container, .search-panel { transition-duration: 0.01s; }
+}
 
 /* 1607-style persistent rail. Expanded labels overlay rather than rescale text. */
 #cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 208px; z-index: 30; background: #101010; overflow: hidden; clip-path: inset(0 160px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
@@ -1648,7 +1658,7 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 #cortana-navigation button { padding: 0; gap: 0; }
 #cortana-navigation button:hover { background: #292929; }
 #cortana-navigation button[aria-current="page"] { background: color-mix(in srgb, var(--primary-color) 65%, #101010); }
-.rail-icon { font: 16px 'Segoe MDL2 Assets'; width: 48px; flex-shrink: 0; text-align: center; }
+.rail-icon { font: 16px var(--cortana-icon-font); width: 48px; flex-shrink: 0; text-align: center; }
 .rail-label { font-size: 14px; white-space: nowrap; }
 .navigation-bottom { position: absolute; bottom: 0; width: 100%; }
 #cortana-container { left: 48px; width: calc(100% - 48px); }
@@ -1659,7 +1669,7 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 .notebook-directory { margin: 0 -12px; }
 .notebook-directory button { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: white; text-align: left; padding: 8px 14px; font-size: 14px; cursor: pointer; }
 .notebook-directory button:hover { background: #303030; }
-.directory-icon, .directory-arrow { font: 16px 'Segoe MDL2 Assets'; }
+.directory-icon, .directory-arrow { font: 16px var(--cortana-icon-font); }
 .directory-icon { width: 20px; }
 .directory-arrow { margin-left: auto; font-size: 10px; color: #aaa; }
 .notebook-directory hr { border: 0; border-top: 1px solid #3a3a3a; margin: 8px 14px; }

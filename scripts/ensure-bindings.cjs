@@ -6,6 +6,19 @@ const { execFileSync } = require('node:child_process');
 if (process.platform !== 'win32') process.exit(0);
 const root = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
+// npm skips these optional Windows-only tools elsewhere. On Windows require the
+// declared versions even when a previous generated binding happens to be cached.
+for (const name of ['@microsoft/dynwinrt', '@microsoft/dynwinrt-codegen', '@microsoft/winappcli']) {
+  const expected = pkg.optionalDependencies?.[name] ?? pkg.dependencies[name];
+  let installed;
+  try { installed = require(name + '/package.json').version; } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  }
+  if (installed !== expected) {
+    console.error(`Windows bindings require ${name}@${expected} (found ${installed ?? 'nothing'}). Run npm ci --include=optional, then retry.`);
+    process.exit(1);
+  }
+}
 const inputs = JSON.stringify({ runtime: pkg.dependencies['@microsoft/dynwinrt'],
   generator: pkg.optionalDependencies['@microsoft/dynwinrt-codegen'], cli: pkg.optionalDependencies['@microsoft/winappcli'],
   bindings: pkg.winapp.jsBindings }) + fs.readFileSync(path.join(root, 'winapp.yaml'), 'utf8');

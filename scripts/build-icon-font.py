@@ -2,9 +2,9 @@
 """Rebuild fonts/cortana-icons.woff, the icon fallback for systems without Segoe MDL2 Assets.
 
 Takes the glyphs Cortana uses from Microsoft's MIT-licensed Fluent System Icons
-(https://github.com/microsoft/fluentui-system-icons, fonts/FluentSystemIcons-Regular.ttf and
-.json) and maps them to the Segoe MDL2 Assets code points used in index.html, style.css and
-renderer.js. Needs fontTools:
+(https://github.com/microsoft/fluentui-system-icons/tree/67e6dec1ee956af3ab4c746a2b3bb6a2e5520a44/fonts,
+FluentSystemIcons-Regular.ttf and FluentSystemIcons-Regular.json). The selected glyphs map
+to the Segoe MDL2 Assets code points used by Cortana. Needs fontTools:
 
     python3 scripts/build-icon-font.py FluentSystemIcons-Regular.ttf FluentSystemIcons-Regular.json
 """

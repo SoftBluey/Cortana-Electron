@@ -18,15 +18,14 @@ Download the **Setup `.exe` installer** from the [latest release](https://github
 Enable **Start with Windows** in Settings to launch quietly in the tray. Turning it off in Windows Startup apps keeps it off when Cortana next opens.
 
 See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each release.
-
-On Linux, Cortana runs from an AppImage that you can build yourself. See [Cortana on Linux](#cortana-on-linux).
+For Linux x64 setup and requirements, see [Cortana on Linux](#cortana-on-linux).
 
 For speech research and planned work, see [What's next for Cortana Electron](ROADMAP.md).
 
 ### Features
 
 *   **Welcome tour:** Get to know Cortana on first launch. You can add an optional name and weather city, or skip the tour. Cortana remembers that choice across restarts and preference resets. Replay it from Settings > System > Take a tour.
-*   **Voice Search:** [Local English speech recognition](#local-english-speech-recognition) is the default on Windows x64 and Linux x64. It can transcribe English commands offline. You can still choose Windows recognition or type commands.
+*   **Voice Search:** [Local English speech recognition](#local-english-speech-recognition) is the default on Windows x64. It can transcribe English commands offline. You can still choose Windows recognition or type commands.
 *   **"Hey Cortana" Wake Word:** Optional, off by default, using the selected Windows or local recognition engine. Opens a compact listening window when Cortana is hidden. The panel expands before running your command. Dismiss the compact window to cancel the request and resume wake listening. Local wake uses a small on-device keyword model and keeps the same microphone open for the following command.
 *   **Spoken replies** use Microsoft Edge Neural voices or an offline Windows voice like Zira. In Settings, choose **Speaker** below **Spoken replies** to send Cortana's replies, sound effects, reminders and timers to a headset or another connected output. If it disconnects, Cortana uses Windows default and keeps the saved speaker for when it reconnects. Local recognition has its own microphone picker. Windows recognition uses the default input in Windows Sound settings.
 *   **Embedded Web Search:** DuckDuckGo results appear inside Cortana. The browser search engine in Settings controls searches opened in your browser.
@@ -51,7 +50,6 @@ For speech research and planned work, see [What's next for Cortana Electron](ROA
 *   [Electron](https://www.electronjs.org/)
 *   [@microsoft/dynwinrt](https://www.npmjs.com/package/@microsoft/dynwinrt) - Windows recognition and media controls
 *   [sherpa-onnx-node](https://www.npmjs.com/package/sherpa-onnx-node) and [node-cpal](https://www.npmjs.com/package/node-cpal) - Local English speech recognition
-*   [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) - Icons on systems without Segoe MDL2 Assets
 *   [node-edge-tts](https://www.npmjs.com/package/node-edge-tts)
 *   HTML5
 *   CSS3
@@ -63,7 +61,7 @@ For speech research and planned work, see [What's next for Cortana Electron](ROA
 
 #### Prerequisites
 
-Use Windows or Linux and [Node.js](https://nodejs.org/) 22.12 or newer. The tested environments are Windows 11 x64 and Arch Linux x64 with KDE Plasma; Windows 10, ARM64 and other Linux desktops still need testing.
+Use Windows and [Node.js](https://nodejs.org/) 22.12 or newer. The tested environment is Windows 11 x64; Windows 10 and ARM64 still need testing.
 
 Edge TTS (the default voice engine) works out of the box with an internet connection. If you prefer offline speech, choose Windows (offline) under Settings > Spoken replies and make sure you have at least one speech language installed in Windows.
 
@@ -90,7 +88,7 @@ When a selected Edge voice fails to generate or play, Cortana explains that it i
 
 ### Local English speech recognition
 
-Local English is the default on **Windows x64** and **Linux x64**. Setup and the AppImage include both speech models.
+Local English is the default on **Windows x64**. Setup includes both speech models.
 Upgrades move the previous Windows dictation default to Local English and keep
 Windows offline commands selected for anyone already using that mode. You can
 choose Windows recognition in **Settings > Voice > Speech recognition**.
@@ -171,28 +169,53 @@ does not publish. Building does not run Setup or replace your existing Cortana i
 runs do not add Electron to Windows startup; **Start with Windows** is available
 in the installed app.
 
-On Linux the same command builds an AppImage in `dist` instead. The AppImage cannot be built on Windows, so the **Linux build** workflow builds it on GitHub: publishing a release attaches the AppImage and its SHA-256 checksum to it, and a manual run from the Actions tab keeps them as a downloadable artifact without releasing anything.
-
 ### Cortana on Linux
 
-The AppImage runs as downloaded: make it executable and start it. It brings its own speech recognition and needs no extra packages on a normal desktop; it has been started, with speech recognition loading, on Ubuntu 22.04 and 26.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch. On older systems such as Ubuntu 20.04 it starts and typed commands work, but voice recognition needs glibc 2.34 or newer. Wine is only used by the optional Eva voice described below.
+Linux x64 is a secondary platform. Cortana uses the same typed commands, Notebook,
+reminders, timers, search and optional AI features. Use an X11 desktop or a Wayland
+session with XWayland for the classic corner placement and global shortcut. Under
+Wayland with XWayland available, Cortana relaunches using X11 unless you choose an
+explicit Electron display backend with `--ozone-platform`.
 
-Typed commands, the Notebook, reminders, timers, web search, weather, optional AI replies and Edge spoken replies work the same as on Windows. The desktop features use their Linux counterparts:
+On a Linux desktop, install Git, Node.js 22.12 or newer and `tar`. Run `npm ci`
+and `npm start` from the checkout. The first launch downloads the pinned speech
+models. Run `npm run dist` on Linux to make an x64 AppImage, or obtain a workflow
+artifact for a reviewed build. To run a built image, compare its SHA-256 with
+`SHA256SUMS-linux.txt` when provided, then make it executable.
 
-*   **Opening apps:** Cortana finds the applications in your desktop's menu. "Open settings", "open calculator", "open notepad", "open task manager", "open command prompt" and "open file explorer" open the matching tool on KDE Plasma, GNOME, Xfce, Cinnamon, MATE or LXQt.
-*   **Volume and media:** Volume and mute need `pactl` (PulseAudio or PipeWire). "Pause music", "next track" and friends reach any player that supports MPRIS, which covers most music players and browsers.
-*   **Lock, shut down, restart and sign out** use `loginctl` and `systemctl`.
-*   **Start at sign-in** is available in the AppImage. Move the AppImage to its permanent place first, because the startup entry points at that file.
-*   **Voice recognition and "Hey Cortana"** use the same [Local English speech recognition](#local-english-speech-recognition) as on Windows: speech is recognised on your computer and never sent anywhere, and you can choose the microphone in Settings. Microphones are listed through PulseAudio or PipeWire, or through ALSA where neither is running. Windows recognition does not exist on Linux, so Local English is the only choice there. `npm start` and `npm run dist` download the pinned speech models into `.speech-models`; the AppImage includes them.
-*   **The Eva voice**, the original Cortana voice, belongs to Windows, so it cannot come with this app. You can set it up from your own copy of Windows 10 or 11 in English (United States): open Settings and choose **Use a Windows ISO...** to pick an installation ISO, or mount a Windows partition and choose **Set up Eva voice**. Cortana copies Windows' speech engine and the Eva voice into a private [Wine](https://www.winehq.org/) prefix in its profile (about 450 MB) and then offers **Cortana voice (Eva, offline)** under Spoken replies. This needs Wine, and for an ISO also 7-Zip and about 7 GB of free space while setup runs. The ISO or partition is only read, and nothing from it is included in this project. Cortana's prerecorded phrases are not part of a stock Windows, so every reply is synthesized. When running from source, setup builds its helper with `winegcc` unless `lib/linux-eva-say.exe` has been built with mingw-w64, as the Linux build workflow does.
-*   **Offline voice:** Install Speech Dispatcher and a voice such as eSpeak NG to use the offline option under Spoken replies. This has not been tested yet.
+```sh
+chmod +x Cortana-Electron-VERSION.AppImage
+./Cortana-Electron-VERSION.AppImage
+```
 
-What does not work yet:
+Replace `VERSION` with the version in the filename. The AppImage needs an
+Electron-compatible desktop and a host policy that permits Chromium to use
+unprivileged user namespaces. If FUSE mounting is unavailable, use
+`APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. Chromium's global sandbox
+must stay enabled. Cortana's own local renderer currently runs with
+`sandbox: false`, context isolation and a named preload bridge.
 
-*   **Sending an offline voice to a chosen speaker** and **Everything file search** are Windows-only. File search still looks through Documents, Desktop and Downloads.
-*   A few error messages still mention Windows.
+- **Speech recognition.** Local English handles dictation and optional **Hey Cortana**.
+  Microphone audio is processed on your computer. A recognized command can still
+  use web services or the configured AI provider. Native capture requires glibc 2.34
+  or newer and uses PulseAudio or PipeWire's PulseAudio compatibility, with ALSA
+  as a fallback. Wake listening is off by default.
+- **Spoken replies.** Edge voices send reply text to Microsoft's service. The offline
+  system-voice option uses Speech Dispatcher and a locally installed voice such as
+  eSpeak NG. Local voice playback uses the system default output. Windows Eva and
+  Windows recognition are available in the Windows version. Copying Windows voice
+  or speech components into Wine raises separate security and license questions.
+- **Desktop tools.** App launching uses GIO and detected desktop entries. Volume
+  uses `pactl`. Media controls need `dbus-send` and an MPRIS player. Lock, power
+  and sign-out use the available systemd services. To start at sign-in, put the
+  AppImage in its permanent location before enabling the XDG autostart entry.
+  Everything search and Windows accent following are Windows features.
 
-On a Wayland session Cortana restarts itself under XWayland, because Wayland does not let an app place its own window in the corner or reliably take a global shortcut. To pick the display backend yourself, start it with `--ozone-platform=wayland` or `--ozone-platform=x11`.
+Linux desktop, audio and desktop-service behaviour depend on the distribution.
+For first-time acceptance, test the exact AppImage on the intended desktop. The
+Linux icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
+System Icons](https://github.com/microsoft/fluentui-system-icons). The [license
+text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
 
 ### Development checks
 
@@ -205,8 +228,6 @@ npm run speech:smoke -- --classic
 npx --no-install electron scripts/offline-smoke.cjs --label=offline
 npm run checkup -- --live
 ```
-
-On a Wayland session, add `--ozone-platform=x11` to the smoke and checkup commands (for example `npm run smoke -- --workflows --ozone-platform=x11`). Without it the app restarts itself under XWayland and the command loses track of the result.
 
 The smoke test checks interface workflows with a temporary profile and saves its results under `.verification`. It does not change your normal settings or Windows startup registration. Microphone actions are simulated.
 

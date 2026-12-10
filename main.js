@@ -1,3 +1,4 @@
+const path = require("path");
 const {
   app,
   BrowserWindow,
@@ -14,28 +15,38 @@ const {
   utilityProcess,
 } = require("electron");
 
-// AppImages must restart through the image itself; its mounted executable disappears on exit.
+const isLinux = process.platform === 'linux';
+const appImage = isLinux && app.isPackaged && path.isAbsolute(process.env.APPIMAGE || '') &&
+  !hasControlChars(process.env.APPIMAGE) ? process.env.APPIMAGE : undefined;
+
 function relaunch(extraArgs = []) {
-  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), ...extraArgs] });
+  // Electron's default relaunch is retained for Windows and unpacked apps.
+  if (!appImage && !extraArgs.length) return app.relaunch();
+  app.relaunch({ ...(appImage && { execPath: appImage }), args: [...process.argv.slice(1), ...extraArgs] });
 }
 
-// Wayland cannot place the docked window or reliably grab the assistant shortcut, and
-// Chromium picks its display backend before this script runs, so restart under XWayland.
-// Pass --ozone-platform yourself to choose a backend and skip the restart.
-if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland' && process.env.DISPLAY &&
+// electron-builder's AppRun may inject this flag when user namespaces are unavailable.
+if (isLinux && app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) {
+  dialog.showErrorBox('Cortana Electron could not start',
+    'Chromium sandboxing is required. Check your distribution’s unprivileged user namespace policy.');
+  app.exit(1);
+  return;
+}
+
+// Select X11 before Chromium starts so the classic window can position itself.
+if (isLinux && process.env.XDG_SESSION_TYPE === 'wayland' && process.env.DISPLAY &&
     !app.commandLine.hasSwitch('ozone-platform')) {
   relaunch(['--ozone-platform=x11']);
   app.exit(0);
+  return;
 }
 
-// Chromium only lists offline voices on Linux when Speech Dispatcher is switched on.
-if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
+if (isLinux) app.commandLine.appendSwitch('enable-speech-dispatcher');
 
 // Keep Chromium's classic (non-Fluent) scrollbar renderer. Must run before
 // app.whenReady()/any window is created.
 app.commandLine.appendSwitch("disable-features", "FluentScrollbar,FluentOverlayScrollbar");
 
-const path = require("path");
 const { pathToFileURL } = require("node:url");
 const https = require("https");
 const http = require("http");
@@ -71,12 +82,7 @@ const { createTimers } = require('./lib/timers');
 const { createStartup } = require('./lib/startup');
 const { validSpeakerId } = require('./lib/audio-device-policy');
 const { createAlerts } = require('./lib/alerts');
-const linux = require('./lib/linux');
-const isLinux = process.platform === 'linux';
-// The Eva voice on Linux lives in a private Wine prefix inside the profile; created on first use so the profile path is final.
-let linuxEva = null;
-const eva = () => linuxEva ??= require('./lib/linux-eva').create({
-  dataDir: path.join(app.getPath('userData'), 'eva-voice'), source: path.join(__dirname, 'lib', 'linux-eva-say.c') });
+const linux = isLinux ? require('./lib/linux') : null;
 const APP_ID = 'com.blueysoft.cortana-electron';
 const atomicWriteFile = createWriter();
 const generatedTtsFiles = new Set();
@@ -99,8 +105,8 @@ let remindersWritable = true;
 const diagnosticSmoke = process.argv.includes('--diagnostic-smoke');
 // Linux has no Electron login-item support, so an XDG autostart entry stands in. An AppImage's
 // own executable path is temporary; the image file is the stable launch target.
-const startup = createStartup(isLinux ? { isPackaged: app.isPackaged, ...linux.loginItems(APP_ID) } : app,
-  { name: APP_ID, diagnostic: diagnosticSmoke, executable: process.env.APPIMAGE || process.execPath });
+const startup = createStartup(isLinux ? { isPackaged: !!appImage, ...linux.loginItems(APP_ID) } : app,
+  { name: APP_ID, diagnostic: diagnosticSmoke, executable: appImage || process.execPath });
 if (diagnosticSmoke) {
   const requested = process.argv.find(value => value.startsWith('--diagnostic-dir='))?.slice('--diagnostic-dir='.length);
   if (requested && (!path.isAbsolute(requested) || path.basename(requested) !== '.verification')) {
@@ -160,7 +166,7 @@ function registerAssistantHotkey(accelerator) {
       showWindow();
       if (settings.hotkeyStartsListening) mainWindow.webContents.send('activate-assistant');
     });
-    if (!registered) return { success: false, error: 'This shortcut is already in use by Windows or another app. Choose a different combination.' };
+    if (!registered) return { success: false, error: isLinux ? 'This shortcut is already in use. Choose a different combination.' : 'This shortcut is already in use by Windows or another app. Choose a different combination.' };
     if (registeredHotkey) globalShortcut.unregister(registeredHotkey);
     registeredHotkey = accelerator;
     return { success: true, accelerator };
@@ -183,6 +189,7 @@ process.stdout.on('error', (err) => {
 });
 
 let mainWindow;
+let windowTransitionsPending;
 let rendererReadyForAlerts = false;
 const pendingRendererAlerts = [];
 const alerts = createAlerts({
@@ -306,16 +313,16 @@ function readRegistryDword(key, value) {
 
 // Re-check consent for every manual dictation attempt because it can change at runtime.
 async function checkOnlineSpeechEnabled() {
-  if (isLinux) return true; // Linux has no Windows recognition, and so no online speech consent to read.
+  if (process.platform !== 'win32') return false;
   return await readRegistryDword('HKCU\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy', 'HasAccepted') === 1;
 }
 
 async function speechEnvironment() {
   const release = os.release();
-  windowsBuildRead ??= readRegistryDword('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'UBR');
+  if (!isLinux) windowsBuildRead ??= readRegistryDword('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'UBR');
   const revision = await windowsBuildRead;
   return { platform: process.platform, arch: process.arch, os: release,
-    windowsBuild: revision === null ? release : `${release}.${revision}`,
+    windowsBuild: isLinux ? null : revision === null ? release : `${release}.${revision}`,
     versions: process.versions, packaged: app.isPackaged, microphoneAccess: systemPreferences.getMediaAccessStatus?.('microphone') ?? 'unknown' };
 }
 
@@ -635,10 +642,10 @@ async function loadReminders() {
 }
 
 const VALID_ENUMS = {
-  recognitionEngine: ['winrt', 'sherpa-onnx'],
+  recognitionEngine: isLinux ? ['sherpa-onnx'] : ['winrt', 'sherpa-onnx'],
   recognitionMode: ['dictation', 'commands'],
   searchEngine: ['bing', 'duckduckgo', 'google', 'brave', 'ecosia'],
-  ttsEngine: ['edge', 'system', 'eva'],
+  ttsEngine: ['edge', 'system'],
   timeFormat: ['12', '24'],
   weatherUnits: ['metric', 'imperial'],
   idleGreetingMode: ['random', 'specific', 'custom'],
@@ -931,7 +938,7 @@ if (gotTheLock) {
   assetsPath = app.isPackaged
     ? path.join(process.resourcesPath, "assets")
     : path.join(__dirname, "assets");
-  iconPath = path.join(assetsPath, process.platform === 'win32' ? "icon.ico" : "icon.png"); // Linux trays cannot load .ico
+  iconPath = path.join(assetsPath, isLinux ? "cortana.png" : "icon.ico"); // Linux trays cannot load .ico
 
   await loadSettings();
   const timerFile=path.join(app.getPath('userData'),'timers.json');
@@ -966,7 +973,7 @@ if (gotTheLock) {
   powerMonitor.on('suspend', () => { systemSuspended = true; updateSpeechPause(); });
   powerMonitor.on('resume', () => { systemSuspended = false; updateSpeechPause(); });
 
-  systemPreferences.on('accent-color-changed', (event, newColor) => {
+  if (!isLinux) systemPreferences.on('accent-color-changed', (event, newColor) => {
     if (mainWindow && !mainWindow.isDestroyed() && settings.useWindowsAccent) {
       const normalized = normalizeAccentColor(newColor);
       if (normalized) mainWindow.webContents.send('accent-color-updated', normalized);
@@ -1067,7 +1074,6 @@ if (gotTheLock) {
     app.isQuitting = true;
     globalShortcut.unregisterAll();
     windowsSynthesis?.abort();
-    linuxEva?.shutdown();
     clearInterval(appScanInterval);
     clearInterval(updateCheckInterval);
     reminders.forEach(clearReminderTimeout);
@@ -1120,6 +1126,12 @@ function restoreWakeWindowSize() {
 }
 
 function showWindow({ wake = false } = {}) {
+  if (windowTransitionsPending) {
+    void windowTransitionsPending.then(() => {
+      if (!app.isQuitting) showWindow({ wake });
+    });
+    return;
+  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (!mainWindow.isVisible() && !settings.isMovable) {
       const point = screen.getCursorScreenPoint();
@@ -1152,7 +1164,7 @@ function showWindow({ wake = false } = {}) {
       mainWindow.webContents.send('settings-force-close');
     }
     mainWindow.webContents.send('online-speech-status', { enabled: onlineSpeechEnabled });
-    if (settings.useWindowsAccent) {
+    if (!isLinux && settings.useWindowsAccent) {
       try {
         const accent = normalizeAccentColor(systemPreferences.getAccentColor());
         if (accent) mainWindow.webContents.send('accent-color-updated', accent);
@@ -1329,8 +1341,9 @@ function parseDuckDuckGoHTML(html) {
 // Desktop entries Cortana found are launched; anything else opens with its default app.
 // Resolves to an error message, or '' on success, like shell.openPath.
 async function openDesktopPath(target) {
-  if (isLinux && [...applicationCache.values()].includes(target)) {
-    return await linux.launchApplication(target) ? '' : 'Application could not be opened.';
+  if (isLinux && path.extname(target).toLowerCase() === '.desktop') {
+    const discovered = [...applicationCache.values()].includes(target);
+    return discovered && await linux.launchApplication(target) ? '' : 'Application could not be opened.';
   }
   return shell.openPath(target);
 }
@@ -1390,6 +1403,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle("get-accent-color", () => {
+    if (isLinux) return { success: false };
     try {
       const accent = systemPreferences.getAccentColor();
       return { success: true, color: normalizeAccentColor(accent) };
@@ -1803,7 +1817,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   });
 
   ipcMain.handle("search-files", async (event, query) => {
-    if (settings.useEverythingSearch) {
+    if (!isLinux && settings.useEverythingSearch) {
       try {
         const port = settings.everythingPort || 80;
         const results = await queryEverything(query, port);
@@ -1836,6 +1850,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   });
 
   ipcMain.handle("check-everything", async () => {
+    if (isLinux) return false;
     try {
       const port = settings.everythingPort || 80;
       await queryEverything("test", port);
@@ -1894,7 +1909,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   ipcMain.handle(
   'open-application-fallback',
   async (event, appName) => {
-    if (!isSafeFallbackAppName(appName)) {
+    if (isLinux || !isSafeFallbackAppName(appName)) {
       return {
         success: false,
         error: 'Invalid application name.',
@@ -1981,7 +1996,7 @@ ipcMain.on("run-command", (event, command) => {
     if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || hasControlChars(command)) {
       return;
     }
-    exec(isLinux ? linux.systemCommand(command) : command, (error) => {
+    const onFailure = error => {
       if (error) {
         console.error(`Failed to execute command "${command}":`, error);
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1990,7 +2005,13 @@ ipcMain.on("run-command", (event, command) => {
           });
         }
       }
-    });
+    };
+    if (isLinux) {
+      if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return;
+      linux.runSystemCommand(command).then(success => {
+        if (!success) onFailure(new Error('The desktop could not complete this system command.'));
+      });
+    } else exec(command, onFailure);
   });
 
   const MS_SETTINGS_URI_WHITELIST = new Set([
@@ -2068,6 +2089,8 @@ ipcMain.on("run-special-command", (event, command) => {
     }
 
     if (isLinux) {
+      if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+          (command.startsWith('ms-settings:') && !MS_SETTINGS_URI_WHITELIST.has(command))) return;
       linux.openTool(command).then(started => {
         if (!started && !event.sender.isDestroyed()) event.sender.send('command-failed', { command: 'open-application' });
       });
@@ -2120,7 +2143,6 @@ ipcMain.on("run-special-command", (event, command) => {
   const SHOW_DIALOG_OPERATIONS = {
   reminderAudio: { properties: ['openFile'], filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }] },
   application: { properties: ['openFile'], filters: [{ name: 'Applications', extensions: isLinux ? ['*'] : ['exe', 'lnk'] }] },
-  windowsImage: { title: 'Choose a Windows 10 or 11 ISO', properties: ['openFile'], filters: [{ name: 'Windows ISO or system image', extensions: ['iso', 'wim', 'esd'] }] },
   default: { properties: ['openFile'], filters: [{ name: 'Files', extensions: ['*'] }] },
 };
 
@@ -2255,18 +2277,11 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
   });
 
   ipcMain.handle("eva-voice-status", () => {
-    return isLinux ? eva().status() : getEvaVoiceStatus();
+    return isLinux ? { installed: false } : getEvaVoiceStatus();
   });
 
-  ipcMain.on("install-eva-voice", (event, image) => {
-    if (isLinux) {
-      // Sets Eva up from a Windows installation on this computer, or from the Windows ISO the user
-      // chose; the status above reports the outcome.
-      if (event.sender !== mainWindow?.webContents) return;
-      if (image === undefined) eva().setup();
-      else if (typeof image === 'string' && path.isAbsolute(image) && /\.(iso|wim|esd)$/i.test(image)) eva().setup(image);
-      return;
-    }
+  ipcMain.on("install-eva-voice", () => {
+    if (isLinux) return;
     shell.openExternal(
       "https://1drv.ms/u/c/cc24422cfecfe7e7/IQAX0v0tjg8NTpyzs86pQkGMAQC965RCdWrZ5ZDlgwgrxWk?e=PunN2I"
     );
@@ -2406,26 +2421,8 @@ const VALID_TTS_VOICES = [
 ];
 
 ipcMain.handle('synthesize-windows-tts', async (event, request) => {
+  if (isLinux) return { success: false };
   const { text, voice, language, pitch, rate } = request || {};
-  if (isLinux) {
-    // The only Windows voice on Linux is Eva, spoken by Windows' own engine under Wine.
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
-        typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_TEXT_LENGTH ||
-        ![pitch, rate].every(value => Number.isFinite(value) && value >= 0.1 && value <= 2)) return { success: false };
-    windowsSynthesis?.abort();
-    const controller = windowsSynthesis = new AbortController();
-    const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
-    try {
-      await eva().synthesize(text, filename, { rate, pitch, signal: controller.signal });
-      generatedTtsFiles.add(filename);
-      return { success: true, filePath: filename };
-    } catch (_) {
-      await fs.unlink(filename).catch(() => {});
-      return { success: false };
-    } finally {
-      if (windowsSynthesis === controller) windowsSynthesis = null;
-    }
-  }
   const valid = event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame &&
     settings.speakerDeviceId && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
     typeof voice === 'string' && voice.length > 0 && voice.length <= 256 &&
@@ -2634,9 +2631,24 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
   });
 }
 
+function configureWindowsTransitions(window) {
+  if (process.platform !== 'win32') return Promise.resolve();
+  const script = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'window-transitions.ps1');
+  const handle = window.getNativeWindowHandle();
+  const hwnd = handle.length === 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
+  return new Promise(resolve => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', script, '-WindowHandle', hwnd],
+    { windowsHide: true, timeout: 3000, maxBuffer: 8192 }, error => {
+      if (error) console.warn('Could not disable native transitions for the Cortana window:', error.message);
+      resolve();
+    });
+  });
+}
+
 function createWindow() {
   let initialColor = settings.themeColor || '#0078d7';
-  if (settings.useWindowsAccent) {
+  if (!isLinux && settings.useWindowsAccent) {
     try { initialColor = normalizeAccentColor(systemPreferences.getAccentColor()) || initialColor; } catch (_) {}
   }
   const presentation = { themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
@@ -2675,6 +2687,9 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     ...winOptions,
   });
+  if (process.platform === 'win32') {
+    windowTransitionsPending = configureWindowsTransitions(mainWindow).finally(() => { windowTransitionsPending = null; });
+  }
   if (settings.isMovable) {
     mainWindow.setMenu(null);
   }
@@ -2775,30 +2790,34 @@ function createWindow() {
   mainWindow.webContents.on('did-start-loading', () => { rendererReadyForAlerts = false; });
   mainWindow.loadFile(page);
   mainWindow.webContents.on('did-finish-load', () => {
-    if (settings.useWindowsAccent) {
+    if (!isLinux && settings.useWindowsAccent) {
       try {
         const accent = normalizeAccentColor(systemPreferences.getAccentColor());
         if (accent) mainWindow.webContents.send('accent-color-updated', accent);
       } catch (_) {}
     }
   });
-  let nativeReady = false, rendererReady = false, started = false;
+  let nativeReady = false, paintReady = false, rendererReady = false, started = false;
   const showWhenReady = () => {
-    if (started || !nativeReady || !rendererReady) return;
+    if (started || !nativeReady || !paintReady) return;
     started = true;
-    if (!isSilentStart) showWindow();
-    setTimeout(() => {
-      if (app.isQuitting) return;
-      speech.initialize();
-      speech.setWake(settings.heyCortana).catch(error => logSpeech('wake-startup-failed', errorDetails(error)));
-    }, 500);
+    if (!isSilentStart && !app.isQuitting) showWindow();
   };
-  const onRendererReady = event => {
+  const onRendererReady = (event, phase) => {
     if (event.sender !== mainWindow.webContents) return;
-    rendererReady = true;
-    rendererReadyForAlerts = true;
+    paintReady = true;
     if (isSilentStart && !mainWindow.isVisible()) event.sender.send('window-visibility', false);
-    showWhenReady();
+    void showWhenReady();
+    if (phase === 'paint') return;
+    if (!rendererReady) {
+      rendererReady = true;
+      setTimeout(() => {
+        if (app.isQuitting) return;
+        speech.initialize();
+        speech.setWake(settings.heyCortana).catch(error => logSpeech('wake-startup-failed', errorDetails(error)));
+      }, 500);
+    }
+    rendererReadyForAlerts = true;
     event.sender.send('alert-state', alerts.state());
     for (const [channel, details] of pendingRendererAlerts.splice(0)) sendRendererAlert(channel, details);
   };

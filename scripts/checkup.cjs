@@ -83,26 +83,38 @@ app.whenReady().then(async () => {
         if (!new RegExp(expected,'i').test(resultsDisplay.textContent)) return {query,text:resultsDisplay.textContent};
       } return true;
     `);
-    await run('Unconfirmed online speech consent keeps the microphone closed and typing available', `
-      const selected = await cortana.setSettings({recognitionEngine:'winrt', recognitionMode:'dictation'});
-      if (!selected.success) return selected;
-      const error = await new Promise(resolve => {
-        const timeout = setTimeout(() => { unsubscribe(); resolve(''); }, 3000);
-        const unsubscribe = cortana.onSpeechError(message => {
-          clearTimeout(timeout); unsubscribe(); resolve(message);
+    if (process.platform === 'linux') {
+      await run('Linux exposes only Local English and keeps Windows voice and search settings out of view', `
+        const before = await cortana.getSettings();
+        const rejected = await cortana.setSettings({recognitionEngine:'winrt'});
+        const foreignTts = await cortana.setSettings({ttsEngine:'eva'});
+        const mode = [...document.querySelectorAll('#recognition-mode-select option:not([hidden])')];
+        return !rejected.success && !foreignTts.success && before.recognitionEngine === 'sherpa-onnx' &&
+          (await cortana.getSettings()).recognitionEngine === 'sherpa-onnx' &&
+          mode.length === 1 && mode[0].value === 'local' &&
+          document.documentElement.classList.contains('linux') &&
+          document.getElementById('everything-toggle').closest('.setting-item').hidden;
+      `);
+    } else {
+      await run('Unconfirmed online speech consent keeps the microphone closed and typing available', `
+        const selected = await cortana.setSettings({recognitionEngine:'winrt', recognitionMode:'dictation'});
+        if (!selected.success) return selected;
+        const error = await new Promise(resolve => {
+          const timeout = setTimeout(() => { unsubscribe(); resolve(''); }, 3000);
+          const unsubscribe = cortana.onSpeechError(message => {
+            clearTimeout(timeout); unsubscribe(); resolve(message);
+          });
+          cortana.speechStart();
         });
-        cortana.speechStart();
-      });
-      const { environment, events } = await cortana.speechDiagnostics();
-      // Linux has no Windows recognition and so no consent gate; choosing it must fail the same
-      // way, before listening, and leave typing usable.
-      const failure = events.find(event => event.stage === 'manual-failed' && (isLinux ? /Windows recognition is not available/.test(event.message) : event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED'));
-      processQuery('12 * 3');
-      await new Promise(resolve => setTimeout(resolve, 50));
-      return { passed: !!failure && !events.some(event => event.stage === 'manual-listening') &&
-        error.includes(isLinux ? 'Windows recognition is not available' : 'did not open the microphone') && resultsDisplay.textContent.includes('36') &&
-        environment.windowsBuild.startsWith(environment.os), windowsBuild: environment.windowsBuild };
-    `);
+        const { environment, events } = await cortana.speechDiagnostics();
+        const failure = events.find(event => event.stage === 'manual-failed' && event.code === 'ONLINE_SPEECH_CONSENT_UNCONFIRMED');
+        processQuery('12 * 3');
+        await new Promise(resolve => setTimeout(resolve, 50));
+        return { passed: !!failure && !events.some(event => event.stage === 'manual-listening') &&
+          error.includes('did not open the microphone') && resultsDisplay.textContent.includes('36') &&
+          environment.windowsBuild.startsWith(environment.os), windowsBuild: environment.windowsBuild };
+      `);
+    }
     await run('Malformed calculator decimals do not produce a numeric answer', `
       return calculateResponse('1.2.3 + 4').isError && calculateResponse('2..5').isError || {answer:calculateResponse('1.2.3 + 4')};
     `);

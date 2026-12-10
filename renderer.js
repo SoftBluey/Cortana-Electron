@@ -15,7 +15,7 @@ let allPanelItems = [];
 let reminderContainer, reminderTextInput, reminderTimeInput, reminderSoundInput, reminderSaveBtn, reminderCancelBtn, reminderSoundBrowseBtn;
 
 let settingsContainer, settingsBtn, settingsBackBtn, voiceSelect, startupToggle, startupWarning, voiceWarning, searchEngineSelect, themeColorPicker, movableToggle, pitchSlider, rateSlider, resetVoiceBtn, resetReminderSoundBtn, resetThemeBtn, resetAllBtn, reminderSoundSettingInput, reminderSoundBrowseSettingBtn, reminderSoundResetSettingBtn;
-let evaVoiceContainer, evaVoiceStatus, installEvaVoiceBtn, evaImageBtn;
+let evaVoiceContainer, evaVoiceStatus, installEvaVoiceBtn;
 let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
@@ -1054,6 +1054,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (isLinux) {
         // Same layout on Linux; index.html carries replacements for wording that names Windows.
         for (const element of document.querySelectorAll('[data-linux]')) element.textContent = element.dataset.linux;
+        for (const id of ['use-accent-toggle', 'everything-toggle']) {
+            document.getElementById(id).closest('.setting-item').hidden = true;
+        }
+        document.getElementById('everything-warning').style.display = 'none';
+        document.documentElement.classList.add("linux");
         // Windows recognition does not exist here; Local English is the one recognition engine.
         for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
     }
@@ -1067,7 +1072,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     evaVoiceContainer = document.getElementById('eva-voice-container');
     evaVoiceStatus = document.getElementById('eva-voice-status');
     installEvaVoiceBtn = document.getElementById('install-eva-voice-btn');
-    evaImageBtn = document.getElementById('eva-image-btn');
 
     speechDeviceEl = document.getElementById('speech-input-device');
     speechStatusEl = document.getElementById('speech-recognition-status');
@@ -1526,7 +1530,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     resetThemeBtn.addEventListener('click', onResetThemeColors);
     resetAllBtn.addEventListener('click', onResetAllSettings);
     installEvaVoiceBtn.addEventListener('click', onInstallEvaVoice);
-    evaImageBtn.addEventListener('click', onInstallEvaFromImage);
     
     aiToggle.addEventListener('change', onAIChanged);
     openaiApiKeyInput.addEventListener('input', onOpenAIKeyChanged);
@@ -1730,6 +1733,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     animationContainer.className = 'idle';
     new ResizeObserver(([entry])=>document.getElementById('app-container').style.setProperty('--search-height', `${entry.target.getBoundingClientRect().height}px`)).observe(document.querySelector('.search-container'));
+    // Returning users can see the initial panel once its handlers are wired.
+    // A fresh profile waits for the tour to be ready before its first reveal.
+    if (initialPresentation.firstRunComplete === true) window.cortana.rendererReady('paint');
     await Promise.all([setupNotebookAndSystemControls(), loadAndApplySettings(),
         initialPresentation.firstRunComplete === false ? Promise.resolve() :
             anim.goToState(AnimationState.ENTRANCE).catch(error => console.warn('Initial orb could not be loaded:', error.message))]);
@@ -2532,7 +2538,7 @@ async function loadAndApplySettings() {
     rate = settings.rate || 1;
     rateSlider.value = rate;
 
-    useEverythingSearch = settings.useEverythingSearch === true;
+    useEverythingSearch = !isLinux && settings.useEverythingSearch === true;
     heyCortanaEnabled = settings.heyCortana === true;
     if (heyCortanaToggle) heyCortanaToggle.checked = heyCortanaEnabled;
     updateSpeechEngineControls();
@@ -2889,6 +2895,7 @@ async function onResetAllSettings() {
 }
 
 async function refreshEvaVoiceStatus() {
+    if (isLinux) return;
     if (!evaVoiceContainer || !evaVoiceStatus) return;
     let status;
     try {
@@ -2898,7 +2905,6 @@ async function refreshEvaVoiceStatus() {
     }
     evaVoiceContainer.style.display = 'flex';
     evaVoiceStatus.style.color = '#a2a2a2';
-    if (isLinux) { showLinuxEvaStatus(status); return; }
     if (status.installed) {
         evaVoiceStatus.textContent = 'Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.';
     } else {
@@ -2907,36 +2913,8 @@ async function refreshEvaVoiceStatus() {
     installEvaVoiceBtn.hidden = status.installed;
 }
 
-// On Linux Eva is set up from a Windows installation on this computer and runs under Wine.
-let evaSetupRequested = false;
-function showLinuxEvaStatus(status) {
-    document.getElementById('tts-engine-eva').hidden = !status.installed;
-    installEvaVoiceBtn.hidden = status.installed || status.busy || !status.source;
-    evaImageBtn.hidden = status.installed || status.busy;
-    const needs = 'This needs Wine and about 450 MB of disk space; reading an ISO also needs 7-Zip and about 7 GB of free space while it runs.';
-    evaVoiceStatus.textContent = status.installed ? 'Installed. Choose "Cortana voice (Eva, offline)" under Spoken replies to use it.'
-        : status.busy ? 'Setting up Eva. This takes about a minute...'
-        : status.error ? `Eva could not be set up: ${status.error}`
-        : status.source ? `Not installed. Eva can be set up from the Windows installation at ${status.source}, or from a Windows ISO. ${needs}`
-        : `Eva, the original Cortana voice, comes with Windows. Set it up from an English (United States) Windows 10 or 11 ISO, or mount a Windows partition and reopen Settings. ${needs}`;
-    if (status.busy) { setTimeout(refreshEvaVoiceStatus, 2000); return; }
-    if (evaSetupRequested && status.installed) { ttsEngineSelect.value = 'eva'; onTtsEngineChanged(); }
-    evaSetupRequested = false;
-}
-
-// Linux: set Eva up from a Windows ISO the user picks.
-async function onInstallEvaFromImage() {
-    const result = await ipcRenderer.invoke('show-open-dialog', 'windowsImage').catch(() => null);
-    const image = result && !result.canceled && result.filePaths && result.filePaths[0];
-    if (!image) return;
-    evaSetupRequested = true;
-    ipcRenderer.send('install-eva-voice', image);
-    refreshEvaVoiceStatus();
-}
-
 function onInstallEvaVoice() {
     if (!installEvaVoiceBtn || !evaVoiceStatus) return;
-    if (isLinux) { evaSetupRequested = true; ipcRenderer.send('install-eva-voice'); refreshEvaVoiceStatus(); return; }
     ipcRenderer.send('install-eva-voice');
     evaVoiceStatus.textContent = 'Opening the Eva voice download page...';
     evaVoiceStatus.style.color = '#a2a2a2';
@@ -2967,7 +2945,7 @@ async function onStartupToggleChanged() {
     } catch (_) {
         startupToggle.checked = !isEnabled;
         startupToggle.disabled = false;
-        startupWarning.textContent = 'Windows could not update startup. Try again.';
+        startupWarning.textContent = isLinux ? 'Could not update start at sign-in. Try again.' : 'Windows could not update startup. Try again.';
         startupWarning.style.display = 'block';
     }
 }
@@ -2985,7 +2963,7 @@ function onSearchEngineChanged() {
 function updateTtsEngineUI() {
     const isEdge = ttsEngine === 'edge';
     edgeVoiceContainer.style.display = isEdge ? 'flex' : 'none';
-    voiceSelect.parentElement.style.display = ttsEngine === 'system' ? 'flex' : 'none';
+    voiceSelect.parentElement.style.display = isEdge ? 'none' : 'flex';
     // Pitch and rate sliders work for Edge TTS too — don't hide them
 }
 
@@ -3278,8 +3256,7 @@ async function speak(text, onSpeechEndCallback) {
         // Await microphone teardown before synthesis or playback, including Bluetooth devices.
         await ipcRenderer.invoke('tts-begin');
         if (generation !== outputGeneration) return;
-        if (ttsEngine === 'eva') await speakEva(text, finish, generation);
-        else if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
+        if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
         else await speakSystem(text, finish, generation);
     } catch (error) {
         console.error('Speech output failed:', error);
@@ -3301,18 +3278,6 @@ async function speakEdge(text, finish, generation) {
         showSpeechOutputError('The selected Edge voice could not play. Using your Windows voice for this reply.');
         void speakSystem(text, finish, generation);
     });
-}
-
-// Eva on Linux: the main process has Windows' own engine speak the reply to a file.
-async function speakEva(text, finish, generation) {
-    const result = await ipcRenderer.invoke('synthesize-windows-tts', { text, pitch, rate }).catch(() => ({ success: false }));
-    if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
-    const fallback = () => {
-        showSpeechOutputError('The Eva voice is unavailable. Using another voice for this reply.');
-        return navigator.onLine ? speakEdge(text, finish, generation) : speakSystem(text, finish, generation);
-    };
-    if (result.success) playGeneratedSpeech(result.filePath, finish, generation, () => void fallback());
-    else return fallback();
 }
 
 function playGeneratedSpeech(filename, finish, generation, onFailure) {
@@ -3354,13 +3319,15 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         availableVoices = voices;
         currentVoice = resolveVoice(voices, preferredVoiceName);
         if (!currentVoice) {
-            showSpeechOutputError('No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.');
+            showSpeechOutputError(window.cortana?.platform === 'linux'
+                ? 'No offline voice is available. Check that Speech Dispatcher and a voice are installed.'
+                : 'No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.');
             finish();
             return;
         }
         const voice = currentVoice;
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
-        if (speakerOutput.selected) {
+        if (window.cortana?.platform !== 'linux' && speakerOutput.selected) {
             const fallback = () => {
                 showSpeechOutputError('The Windows voice could not play through the selected speaker. Using Windows default for this reply.');
                 useDefault();
@@ -3376,7 +3343,9 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         useDefault();
     } catch (_) {
         if (generation !== outputGeneration) return;
-        showSpeechOutputError('Windows spoken replies are unavailable right now. Check your voice in Settings.');
+        showSpeechOutputError(window.cortana?.platform === 'linux'
+            ? 'Offline spoken replies are unavailable right now. Check your voice in Settings.'
+            : 'Windows spoken replies are unavailable right now. Check your voice in Settings.');
         finish();
     }
 }
