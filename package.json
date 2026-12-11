@@ -148,6 +148,7 @@
       "appimage": "1.0.3"
     },
     "linux": {
+      "maintainer": "BlueySoft <221927717+SoftBluey@users.noreply.github.com>",
       "target": [
         {
           "target": "rpm",
@@ -203,7 +204,6 @@
     },
     "deb": {
       "artifactName": "cortana-electron_${version}_${arch}.${ext}",
-      "maintainer": "BlueySoft <221927717+SoftBluey@users.noreply.github.com>",
       "synopsis": "Cortana Electron desktop assistant",
       "depends": [
         "libgtk-3-0t64 | libgtk-3-0",

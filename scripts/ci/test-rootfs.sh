@@ -17,6 +17,7 @@ sudo cp -- "$RUNNER_TEMP/sample.wav" "$root/qa/"
 # Mount only in a private mount namespace. No source, home or Docker socket is shared.
 sudo unshare --mount --pid --fork --propagation private bash -euo pipefail -c '
   root=$1
+  mount --bind "$root" "$root"
   mount -t proc proc "$root/proc"
   mount -t tmpfs tmpfs "$root/dev"
   for dev in null zero random urandom full tty; do
@@ -29,7 +30,11 @@ sudo unshare --mount --pid --fork --propagation private bash -euo pipefail -c '
   ln -s pts/ptmx "$root/dev/ptmx"
   ln -s /proc/self/fd "$root/dev/fd"
   mount -t sysfs -o ro sysfs "$root/sys"
-  chroot "$root" env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root LC_ALL=C LANG=C bash /qa/distro.sh "$2" "$3" "$4"
+  cd "$root"
+  pivot_root . .
+  umount -l .
+  cd /
+  exec env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root LC_ALL=C LANG=C bash /qa/distro.sh "$2" "$3" "$4"
 ' bash "$root" "$DISTRO" "$FORMAT" "$VERSION" || result=$?
 mkdir -p evidence
 sudo find "$root/results" -maxdepth 1 -type f \( -name '*.png' -o -name '*.tsv' \) -exec cp -t evidence -- {} +
