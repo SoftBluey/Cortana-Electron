@@ -33,11 +33,11 @@ The [Linux verification workflow](.github/workflows/linux-build.yml) runs on bra
 | Environment (x86-64) | Routine checks |
 | --- | --- |
 | Ubuntu 22.04 hosted VM | Locked install, syntax, unit tests, movable and classic Electron workflows, reduced-motion opening, Notebook/productivity, tour, checkup, offline commands and restart persistence. Xvfb, Openbox, D-Bus and virtual PulseAudio devices provide a disposable desktop. |
-| Ubuntu 24.04 and 26.04, Debian 13 | Required DEB installation, dependencies, desktop entry/icon, packaged renderer, native speech fixture and removal. Each also launches the extracted AppImage. |
+| Ubuntu 24.04 and 26.04, Debian 13 | Required DEB installation, dependencies, desktop entry/icon, packaged renderer, settings saved to disk, native speech fixture and removal. Each also launches the extracted AppImage. |
 | Fedora 45, openSUSE Leap 16.0 | Required RPM installation and the same packaged probes. Debian 13 and Fedora 45 also check a clean source installation and native modules in a separate image. |
 | Debian 12, Ubuntu 26.10, AlmaLinux 9, Arch Linux, openSUSE Tumbleweed | Extended userspace probes. Arch runs the AppImage. The remaining entries also test their native installer. |
 | Linux Mint 22.3 Cinnamon edition | Extended DEB and AppImage probes using the official live ISO userspace. Its size makes it an on-demand check. |
-| Ubuntu 22.04 hosted desktop probes | Normal FUSE-mounted AppImage, rejection of disabled Chromium sandboxing, and installed DEB under the headless Weston Wayland compositor. |
+| Ubuntu 22.04 hosted desktop probes | Normal FUSE-mounted AppImage, Speech Dispatcher synthesis measured at a virtual speaker, rejection of disabled Chromium sandboxing, and installed DEB under the headless Weston Wayland compositor. |
 
 The build compiles no custom Electron runtime. It packages the locked x64 distribution on Ubuntu 22.04, checks the payload and hashes both bundled speech models. Each distribution uses the same checksummed packages, a fresh tester account and the hosted kernel. Its packaged probe has no access to the development checkout. The speech test decodes a checksum-pinned WAV without physical capture. X11 tests exercise classic placement. Native Wayland uses the movable window.
 

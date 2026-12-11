@@ -32,7 +32,8 @@ probe() {
   cp /qa/sample.wav "$qa/"
   echo "Running $label"
   timeout -k 5s 80s "$@" --ozone-platform="$backend" --diagnostic-smoke --skip-speech \
-    --diagnostic-screenshot --diagnostic-dir="$qa" --diagnostic-local-wave="$qa/sample.wav"
+    --diagnostic-expected-sha256=c8b3baa4cf2d40ca2c784ceca2648722df1068811a6d05123ee40573a4fc09ab \
+    --diagnostic-screenshot --diagnostic-settings --diagnostic-dir="$qa" --diagnostic-local-wave="$qa/sample.wav"
   python3 - "$qa" "$version" "$backend" "$label" <<'PY'
 import json, pathlib, sys
 qa, version, backend, label = sys.argv[1:]
@@ -40,10 +41,11 @@ report, = pathlib.Path(qa).glob("cortana-smoke-*/smoke-result.json")
 data = json.loads(report.read_text())
 assert data["packaged"] and not data.get("error"), data.get("error")
 assert data["features"]["version"] == version and data["features"]["isolated"]
+assert data["settingsPersisted"]
 assert data["features"]["timers"] and data["features"]["lists"]
 assert data["features"]["media"]["success"] and data["localSpeech"]["inputCount"] > 0
 assert data["renderer"]["initialized"] and data["renderer"]["notebookReady"]
-assert data["localSpeech"]["textPresent"] and data["microphoneTestSkipped"]
+assert data["localSpeech"]["fixtureMatched"] and data["microphoneTestSkipped"]
 assert data["window"]["backend"] == backend
 if label == "installed-classic":
     bounds, area = (data["window"][key] for key in ("bounds", "workArea"))
