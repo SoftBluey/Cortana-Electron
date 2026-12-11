@@ -139,19 +139,33 @@ jobs:
         id: verify
         env:
           IMAGE: ${{ matrix.image }}
+          ISO_SHA256: ${{ matrix.sha256 }}
           FORMAT: ${{ matrix.format }}
           DISTRO: ${{ matrix.id }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           bash scripts/ci/fixture.sh "$RUNNER_TEMP/sample.wav"
           bash scripts/ci/test-rootfs.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.id == 'debian-13' || matrix.id == 'fedora-45'
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check clean developer installation and native modules
+        id: source
+        if: matrix.id == 'debian-13' || matrix.id == 'fedora-45'
+        env:
+          IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.id }}
+        run: bash scripts/ci/source-deps.sh
       - if: always()
         env:
           DISTRO: ${{ matrix.id }}
           TIER: ${{ matrix.tier }}
           RESULT: ${{ steps.verify.outcome }}
+          SOURCE: ${{ steps.source.outcome }}
         run: |
-          echo "### $DISTRO x64 · $TIER · $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          echo "### $DISTRO x64 · $TIER · packages $RESULT · developer installation $SOURCE" >> "$GITHUB_STEP_SUMMARY"
           if test -f evidence/status.tsv; then sed 's/^/    /' evidence/status.tsv >> "$GITHUB_STEP_SUMMARY"; fi
           echo 'X11 userspace; AppImage extract-and-run. Physical hardware and desktop shell integration skipped.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,7 +214,7 @@ jobs:
           sha256sum --strict -c SHA256SUMS-linux.txt
           chmod +x ./*.AppImage
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ./*.deb weston libfuse2 openbox pulseaudio xauth xvfb
+          sudo apt-get install -y --no-install-recommends ./*.deb weston libfuse2 openbox pulseaudio xauth xvfb x11-utils
           cd "$GITHUB_WORKSPACE"
           bash scripts/ci/linux-session.sh bash scripts/ci/desktop.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

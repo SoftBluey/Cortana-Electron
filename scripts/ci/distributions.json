@@ -58,5 +58,12 @@
     "image": "almalinux:9@sha256:1a53e1f464e0c45e33fa151792506425d07daed052ede38b106a3926f1a73019",
     "format": "rpm",
     "tier": "extended"
+  },
+  {
+    "id": "mint-22.3",
+    "image": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+    "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+    "format": "deb",
+    "tier": "extended"
   }
 ]

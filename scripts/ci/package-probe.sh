@@ -12,16 +12,25 @@ for ((i=0; i<100; i++)); do
   sleep .1
 done
 export DISPLAY=":$(cat "$XDG_RUNTIME_DIR/display")"
-pulseaudio -n --daemonize=yes --exit-idle-time=-1 --load=module-native-protocol-unix --load="module-null-sink sink_name=cortana_ci"
+if command -v pulseaudio >/dev/null; then
+  pulseaudio -n --daemonize=yes --exit-idle-time=-1 --load=module-native-protocol-unix
+else
+  pipewire >"$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
+  wireplumber >"$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
+  pipewire-pulse >"$XDG_RUNTIME_DIR/pulse.log" 2>&1 &
+  for ((i=0; i<100; i++)); do pactl info >/dev/null 2>&1 && break; sleep .1; done
+fi
+pactl load-module module-null-sink sink_name=cortana_ci
 pactl set-default-sink cortana_ci
-pactl set-default-source cortana_ci.monitor
+pactl load-module module-remap-source master=cortana_ci.monitor source_name=cortana_virtual_mic
+pactl set-default-source cortana_virtual_mic
 probe() {
   local label=$1 backend=$2
   shift 2
   local qa="$HOME/$label/.verification"
   mkdir -p "$qa"
   cp /qa/sample.wav "$qa/"
-  printf '%s\trunning\n' "$label" >> /results/status.tsv
+  echo "Running $label"
   timeout -k 5s 80s "$@" --ozone-platform="$backend" --diagnostic-smoke --skip-speech \
     --diagnostic-screenshot --diagnostic-dir="$qa" --diagnostic-local-wave="$qa/sample.wav"
   python3 - "$qa" "$version" "$backend" "$label" <<'PY'
@@ -32,6 +41,7 @@ data = json.loads(report.read_text())
 assert data["packaged"] and not data.get("error"), data.get("error")
 assert data["features"]["version"] == version and data["features"]["isolated"]
 assert data["features"]["timers"] and data["features"]["lists"]
+assert data["features"]["media"]["success"] and data["localSpeech"]["inputCount"] > 0
 assert data["renderer"]["initialized"] and data["renderer"]["notebookReady"]
 assert data["localSpeech"]["textPresent"] and data["microphoneTestSkipped"]
 assert data["window"]["backend"] == backend

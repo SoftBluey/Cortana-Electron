@@ -41,11 +41,6 @@ if [[ $mode != --packages ]]; then
   run syntax npm run check || exit 1
   run unit npm test || exit 1
 fi
-if [[ $mode == --source ]]; then
-  run models npm run speech:prepare || exit 1
-else
-run packages npm run dist || exit 1
-
 verify_payload() {
   local asar=dist/linux-unpacked/resources/app.asar
   local unpacked=$asar.unpacked/node_modules
@@ -61,17 +56,6 @@ verify_payload() {
     test -n "$(find "$unpacked/node-cpal/bin/backend-pulseaudio/linux-x64" -name '*.node' -print -quit)" &&
     test -n "$(find "$unpacked/sherpa-onnx-linux-x64" -name '*.node' -print -quit)"
 }
-run payload verify_payload || exit 1
-shopt -s nullglob
-images=(dist/Cortana-Electron-*.AppImage)
-installers=(dist/cortana-electron_*.deb)
-rpms=(dist/*.rpm)
-if (( ${#images[@]} != 1 || ${#installers[@]} != 1 || ${#rpms[@]} != 1 )); then
-  printf 'Expected one AppImage , one Debian package and one RPM in dist. Use a fresh snapshot or clear old outputs.\n' >&2
-  exit 1
-fi
-image=$root/${images[0]}
-installer=$root/${installers[0]}
 
 verify_installer() (
   unpacked=$(mktemp -d "$report/deb-XXXXXXXX") || exit 1
@@ -97,8 +81,32 @@ verify_installer() (
     grep -F "\"$program\" flags=(unconfined)" "$unpacked/opt/Cortana Electron/resources/apparmor-profile" &&
     test -f "$unpacked/opt/Cortana Electron/resources/LICENSE.txt"
 )
-run installer-payload verify_installer || exit 1
-(cd dist && sha256sum -- "${images[0]#dist/}" "${installers[0]#dist/}" "${rpms[0]#dist/}" > SHA256SUMS-linux.txt) || exit 1
+
+if [[ $mode == --source ]]; then
+  run models npm run speech:prepare || exit 1
+else
+  run packages npm run dist || exit 1
+
+  run payload verify_payload || exit 1
+  run model-payload node -e '
+    const m = require("./lib/speech-model");
+    const root = "dist/linux-unpacked/resources";
+    Promise.all([m.verifyModel(m.modelDirectory(true, root)),
+      m.verifyModel(m.wakeModelDirectory(true, root), m.WAKE_FILES)]).catch(e => { console.error(e.message); process.exitCode = 1; });
+  ' || exit 1
+  shopt -s nullglob
+  images=(dist/Cortana-Electron-*.AppImage)
+  installers=(dist/cortana-electron_*.deb)
+  rpms=(dist/*.rpm)
+  if (( ${#images[@]} != 1 || ${#installers[@]} != 1 || ${#rpms[@]} != 1 )); then
+    printf 'Expected one AppImage, one Debian package and one RPM in dist. Use a fresh snapshot or clear old outputs.\n' >&2
+    exit 1
+  fi
+  image=$root/${images[0]}
+  installer=$root/${installers[0]}
+
+  run installer-payload verify_installer || exit 1
+  (cd dist && sha256sum -- "${images[0]#dist/}" "${installers[0]#dist/}" "${rpms[0]#dist/}" > SHA256SUMS-linux.txt) || exit 1
 fi
 
 if [[ $mode == --build || $mode == --packages ]]; then

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Inside a fresh rootfs. Resolve the installer dependencies before adding test tools.
 set -euo pipefail
+phase=checksums
+trap 'printf "%s\tfailed at line %d (exit %d)\n" "$phase" "$LINENO" "$?" >> /results/status.tsv' ERR
 cd /packages
 sha256sum --strict -c SHA256SUMS-linux.txt
 chmod 755 -- ./*.AppImage
@@ -9,9 +11,13 @@ program='/opt/Cortana Electron/cortana-electron'
 desktop=/usr/share/applications/com.blueysoft.CortanaElectron.desktop
 icon=/usr/share/icons/hicolor/256x256/apps/cortana-electron.png
 cat /etc/os-release
+phase=install
 case "$distro" in
-  ubuntu-*|debian-*)
+  ubuntu-*|debian-*|mint-*)
     export DEBIAN_FRONTEND=noninteractive
+    if [[ $distro == mint-* ]]; then
+      grep -Fx 'ID=linuxmint' /etc/os-release
+    fi
     apt-get update -qq
     apt-get install -y --no-install-recommends ./*.deb
     tools=(xvfb dbus-daemon pulseaudio python3 passwd util-linux desktop-file-utils fonts-dejavu-core)
@@ -24,7 +30,7 @@ case "$distro" in
   leap-*|tumbleweed)
     zypper --non-interactive refresh
     zypper --non-interactive install --no-recommends --allow-unsigned-rpm ./*.rpm
-    zypper --non-interactive install --no-recommends xorg-x11-server-Xvfb dbus-1 pulseaudio python3 shadow util-linux desktop-file-utils dejavu-fonts
+    zypper --non-interactive install --no-recommends xorg-x11-server-Xvfb dbus-1 pipewire pipewire-pulseaudio wireplumber python3 shadow util-linux desktop-file-utils dejavu-fonts
     ;;
   arch)
     pacman -Syu --noconfirm --needed xorg-server-xvfb dbus pulseaudio python shadow util-linux ttf-dejavu gtk3 nss alsa-lib mesa libxss libxtst libsecret libnotify xdg-utils
@@ -33,7 +39,10 @@ case "$distro" in
 esac
 useradd -m -s /bin/bash tester
 dbus-uuidgen --ensure
-chown tester /results
+touch /results/status.tsv
+chown tester /results /results/status.tsv
+printf "installation and tools\tpassed\n" >> /results/status.tsv
+phase=desktop-files
 if [[ $format != portable ]]; then
   test -x "$program"
   ldd "$program" | tee /tmp/linkage
@@ -41,12 +50,14 @@ if [[ $format != portable ]]; then
   desktop-file-validate "$desktop"
   grep -Fx "Exec=\"$program\" %U" "$desktop"
   grep -Fx 'StartupWMClass=com.blueysoft.CortanaElectron' "$desktop"
-  cmp "$icon" "${program%/*}/resources/assets/cortana-linux.png"
+  python3 -c 'import filecmp, sys; sys.exit(not filecmp.cmp(sys.argv[1], sys.argv[2], shallow=False))' "$icon" "${program%/*}/resources/assets/cortana-linux.png"
   for entry in LICENSE.txt PRIVACY.md THIRD-PARTY-NOTICES.md speech-notices third-party-licenses; do
     test -e "${program%/*}/resources/$entry"
   done
 fi
+phase=launch
 runuser -u tester -- env HOME=/home/tester dbus-run-session -- bash /qa/package-probe.sh "$format" "$version"
+phase=remove
 case "$format" in
   deb) apt-get remove -y cortana-electron ;;
   rpm) rpm -e cortana-electron ;;

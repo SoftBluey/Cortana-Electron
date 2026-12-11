@@ -117,7 +117,7 @@ Run commands from the repository root:
 | `npm run smoke:productivity` | List, reminder, timer, My day and related integration checks. |
 | `npm run smoke:tour` | Welcome-tour interaction and persistence checks. |
 | `npm run generate-bindings` | Force regeneration of Windows bindings when needed. |
-| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the Windows NSIS or Linux Debian and AppImage packages into `dist/`. Publishing and auto-detected updater metadata are disabled. |
+| `npm run dist` | Verify/bundle the local speech model, ensure bindings and build the Windows NSIS or Linux DEB, RPM and AppImage packages into `dist/`. Publishing and auto-detected updater metadata are disabled. |
 | `npm run dist:msix` | Build the optional AppX target despite the script's name; this is not the normal public installer path. |
 
 Choose verification by impact:
@@ -362,10 +362,11 @@ release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
-The [cross-platform workflow](.github/workflows/linux-build.yml) verifies Windows
-and builds and checks the Linux packages on a Linux runner. It stores the Debian
-package, AppImage and checksums as workflow artifacts. Verify installation, desktop
-identity and the start-at-sign-in setting on the VM before shipping a Debian build.
+The [Linux verification workflow](.github/workflows/linux-build.yml) builds Linux x64
+packages once and checks them in clean distribution userspaces. Windows verification
+remains local. See [CONTRIBUTING.md](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks)
+for matrix scope, artifact promotion and targeted reproduction. Verify desktop
+identity, hardware audio and start-at-sign-in on the intended desktop before shipping.
 Release publication and release asset uploads
 remain separately authorized actions. Local desktop and audio reports are still needed.
 

@@ -24,9 +24,44 @@ Follow [Build it yourself](README.md#build-it-yourself) to get a checkout runnin
 For changes to weather, web search or online voices, `npm run checkup -- --live` adds calls to public services. To exercise the app with HTTP and HTTPS blocked in the test process, run `npx --no-install electron scripts/offline-smoke.cjs --label=offline`. The offline check simulates audio and desktop actions.
 
 On Linux with XWayland, pass `--ozone-platform=x11` to Electron verification
-commands so they keep their original process and exit status. The cross-platform
-workflow checks the Debian package payload and launches the AppImage on a Linux runner. Real Linux desktop,
-microphone and speaker checks still need the intended hardware.
+commands so they keep their original process and exit status.
+
+## Linux development builds and compatibility checks
+
+The [Linux verification workflow](.github/workflows/linux-build.yml) runs on branch pushes and pull requests. Windows checks and installer builds run locally. After pushing, open the commit's Actions run and check the source, package, desktop and distribution job summaries. A failed setup or package download can prevent later checks from running. The first failing step and its log identify how far the job got.
+
+| Environment (x86-64) | Routine checks |
+| --- | --- |
+| Ubuntu 22.04 hosted VM | Locked install, syntax, unit tests, movable and classic Electron workflows, reduced-motion opening, Notebook/productivity, tour, checkup, offline commands and restart persistence. Xvfb, Openbox, D-Bus and virtual PulseAudio devices provide a disposable desktop. |
+| Ubuntu 24.04 and 26.04, Debian 13 | Required DEB installation, dependencies, desktop entry/icon, packaged renderer, native speech fixture and removal. Each also launches the extracted AppImage. |
+| Fedora 45, openSUSE Leap 16.0 | Required RPM installation and the same packaged probes. Debian 13 and Fedora 45 also check a clean source installation and native modules in a separate image. |
+| Debian 12, Ubuntu 26.10, AlmaLinux 9, Arch Linux, openSUSE Tumbleweed | Extended userspace probes. Arch runs the AppImage. The remaining entries also test their native installer. |
+| Linux Mint 22.3 Cinnamon edition | Extended DEB and AppImage probes using the official live ISO userspace. Its size makes it an on-demand check. |
+| Ubuntu 22.04 hosted desktop probes | Normal FUSE-mounted AppImage, rejection of disabled Chromium sandboxing, and installed DEB under the headless Weston Wayland compositor. |
+
+The build compiles no custom Electron runtime. It packages the locked x64 distribution on Ubuntu 22.04, checks the payload and hashes both bundled speech models. Each distribution uses the same checksummed packages, a fresh tester account and the hosted kernel. Its packaged probe has no access to the development checkout. The speech test decodes a checksum-pinned WAV without physical capture. X11 tests exercise classic placement. Native Wayland uses the movable window.
+
+The QA jobs retain selected screenshots and status reports for three days. The one-day **candidate** artifact holds the exact packages under test. On main and full-scope development builds, a successful **validated** job uploads the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Download that archive from the run's **Artifacts** section, extract it and run `sha256sum -c SHA256SUMS-linux.txt`. Check the individual extended job summaries for experimental failures. An individual diagnostic run cannot promote packages. These are development builds.
+
+To request a run, open **Actions → Linux verification → Run workflow** and select the branch. Use **required** for routine checks, **full** to include the extended matrix, or enter one distribution ID. With the GitHub CLI:
+
+```sh
+gh workflow run linux-build.yml --ref main -f scope=full
+gh workflow run linux-build.yml --ref main -f distro=fedora-45
+gh run list --workflow linux-build.yml
+gh run view RUN_ID --log-failed
+gh run download RUN_ID --pattern 'validated-*'
+```
+
+Push triggers exercise branch workflow changes before merge. GitHub exposes dispatch through the default branch, so new inputs may first become available there after merge. Pushes to the implementation branch `codex/linux-ci` exercise the full matrix.
+
+To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
+
+To add or refresh a distribution, update [the matrix](scripts/ci/distributions.json), choose its package family in [the distro setup](scripts/ci/distro.sh), and run the full matrix. OCI references pin the publisher's x86-64 manifest digest. Distro package managers resolve current signed updates, so the base and the resulting package versions can age independently. Refresh rolling digests deliberately, especially after keyring or repository changes. The Mint ISO checksum comes from the [Mint-signed checksum list](https://linuxmint.com/verify.php). Verify the signature with the project's published key whenever changing the ISO. Promote an extended entry only after observing successful independent runs.
+
+Mint editions sharing an Ubuntu base and Pop!_OS can benefit from the corresponding Ubuntu result. Manjaro has its own package promotion cycle. Treat these family relationships as partial evidence. Use a real session for GNOME, Plasma, Cinnamon, Xfce or COSMIC tray and launcher behavior, portals, hotkeys, autostart, multi-monitor placement, scaling, GPU drivers, Bluetooth, audible speech and microphone/wake acceptance. The WinRT and Windows voice fixture suite runs locally on Windows.
+
+The workflow uses standard GitHub-hosted Linux runners with read-only repository access and pinned actions. GitHub provides standard runner compute free for public repositories. Artifact storage and cache limits depend on the account plan. Retention is short and the only shared application cache contains speech models rechecked against the source manifest. See [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [Actions limits](https://docs.github.com/en/actions/reference/limits).
 
 ## Validating on a Linux VM
 

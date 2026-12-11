@@ -141,7 +141,8 @@ text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
 
 To build from source on Linux, install Git, Node.js 22.12 or newer and `tar`, then
 run `npm ci` and `npm start`. The first launch downloads the pinned speech
-models. Run `npm run dist` to build both the x64 `.deb` and AppImage.
+models. With `rpmbuild` installed, run `npm run dist` to build the x64 DEB, RPM and AppImage.
+For development downloads and distribution coverage, see [Linux verification](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks).
 
 ### Ubuntu AppImage startup
 
