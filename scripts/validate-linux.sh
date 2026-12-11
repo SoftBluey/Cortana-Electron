@@ -142,6 +142,7 @@ run classic gui npm run smoke -- --workflows --classic --ozone-platform=x11 --la
 opening='scripts/opening-smoke.cjs'
 run opening-movable gui node_modules/.bin/electron "$opening" --ozone-platform=x11 || fail=1
 run opening-classic gui node_modules/.bin/electron "$opening" --classic --ozone-platform=x11 || fail=1
+run opening-fractional gui node_modules/.bin/electron "$opening" --classic --ozone-platform=x11 --force-device-scale-factor=1.046875 || fail=1
 run opening-reduced gui node_modules/.bin/electron "$opening" --classic --reduced --ozone-platform=x11 || fail=1
 run checkup gui npm run checkup -- --ozone-platform=x11 --label="$prefix-checkup" || fail=1
 run productivity gui npm run smoke:productivity -- --ozone-platform=x11 --label="$prefix-productivity" || fail=1

@@ -1,12 +1,13 @@
 // Exercise the native window and sample its rendered Metro transition.
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, '.verification');
 const classic = process.argv.includes('--classic');
 const reduced = process.argv.includes('--reduced');
-const label = 'opening-' + (classic ? 'classic' : 'movable') + (reduced ? '-reduced' : '');
+const scaled = process.argv.some(arg => arg.startsWith('--force-device-scale-factor='));
+const label = 'opening-' + (classic ? 'classic' : 'movable') + (reduced ? '-reduced' : '') + (scaled ? '-scaled' : '');
 fs.mkdirSync(output, { recursive: true });
 app.setPath('userData', fs.mkdtempSync(path.join(output, 'opening-profile-')));
 app.setAppPath(root);
@@ -85,6 +86,16 @@ app.whenReady().then(async () => {
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
       frames: openingFrames,
     })`);
+    const checkPlacement = () => {
+      if (!classic || process.platform !== 'linux' || app.commandLine.getSwitchValue('ozone-platform') !== 'x11') return;
+      const bounds = win.getBounds();
+      const { workArea: area } = screen.getDisplayMatching(bounds);
+      if (Math.abs(bounds.x - area.x) > 2 || Math.abs(bounds.y + bounds.height - area.y - area.height) > 2 ||
+          Math.abs(bounds.width - Math.min(360, area.width)) > 2 || Math.abs(bounds.height - Math.min(640, area.height)) > 2) {
+        throw Error('Classic panel missed its size or anchor: ' + JSON.stringify({ bounds, area }));
+      }
+    };
+    checkPlacement();
     // Reopen through the normal tray/second-instance route. Hiding directly
     // isolates the opening test from the renderer's separate dismissal timing.
     win.hide();
@@ -92,6 +103,7 @@ app.whenReady().then(async () => {
     app.emit('second-instance', {}, [], root);
     while (reveals.length < 2) await delay(20);
     await delay(350);
+    checkPlacement();
     const reopened = win.isVisible() && win.getOpacity() === 1;
     const nativeMasked = process.platform !== 'win32' || shows.length === 2 &&
       shows.every((show, index) => show.opacity === 0 && reveals[index].opacity === 1 && reveals[index].at - show.at >= 200);

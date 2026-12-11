@@ -1135,14 +1135,23 @@ function restoreWakeWindowSize() {
   mainWindow.setBounds({ x, y, width, height });
 }
 
+function classicWindowBounds(area) {
+  const width = isLinux ? Math.min(winWidth, area.width) : winWidth;
+  const height = isLinux ? Math.min(winHeight, area.height) : winHeight;
+  return { x: area.x, y: area.y + area.height - height, width, height };
+}
+
 function showWindow({ wake = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const opening = !mainWindow.isVisible();
     if (opening && !settings.isMovable) {
       const point = screen.getCursorScreenPoint();
       const display = screen.getDisplayNearestPoint(point);
-      const { x, y, height: screenHeight } = display.workArea;
-      mainWindow.setPosition(x, y + screenHeight - winHeight);
+      const bounds = classicWindowBounds(display.workArea);
+      // X11 can round-trip a fractional-scale size upward on each setPosition.
+      // Supply the intended dimensions on every reveal to keep the panel anchored.
+      if (isLinux) mainWindow.setBounds(bounds);
+      else mainWindow.setPosition(bounds.x, bounds.y);
     }
     clearTimeout(dismissTimer);
     isClosing = false;
@@ -2685,9 +2694,7 @@ function createWindow() {
   if (!settings.isMovable) {
     const point = screen.getCursorScreenPoint();
     const display = screen.getDisplayNearestPoint(point);
-    const { x, y, height: screenHeight } = display.workArea;
-    winOptions.x = x;
-    winOptions.y = y + screenHeight - winHeight;
+    Object.assign(winOptions, classicWindowBounds(display.workArea));
   }
 
   mainWindow = new BrowserWindow({

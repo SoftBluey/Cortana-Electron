@@ -49,8 +49,8 @@ assert data["localSpeech"]["fixtureMatched"] and data["microphoneTestSkipped"]
 assert data["window"]["backend"] == backend
 if label == "installed-classic":
     bounds, area = (data["window"][key] for key in ("bounds", "workArea"))
-    assert abs(bounds["x"] - area["x"]) <= 2
-    assert abs(bounds["y"] + bounds["height"] - area["y"] - area["height"]) <= 2
+    assert abs(bounds["x"] - area["x"]) <= 2, (bounds, area)
+    assert abs(bounds["y"] + bounds["height"] - area["y"] - area["height"]) <= 2, (bounds, area)
 screen = report.with_name("window.png").read_bytes()
 assert screen.startswith(b"\x89PNG\r\n\x1a\n") and len(screen) > 1000
 pathlib.Path("/results", label + ".png").write_bytes(screen)
