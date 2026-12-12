@@ -39,7 +39,7 @@ cat > "$work/verification.patch" <<'PATCH'
 PATCH
 bash "$bundle/relink.sh" "$work/rebuilt" "$work/verification.patch"
 LC_ALL=C grep -aqF 'Cortana relink verification: $%s not set' "$work/rebuilt"
-bash "$bundle/replace-runtime.sh" "$image" "$work/relinked.AppImage"
+bash "$bundle/replace-runtime.sh" "$image" "$work/rebuilt" "$work/relinked.AppImage"
 rebuilt_offset=$("$work/relinked.AppImage" --appimage-offset)
 test "$rebuilt_offset" = "$(stat -c %s "$work/rebuilt")"
 cmp -- <(tail -c "+$((offset + 1))" "$image") \
