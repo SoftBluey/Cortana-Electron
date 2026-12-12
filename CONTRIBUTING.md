@@ -43,7 +43,7 @@ The build compiles no custom Electron runtime. It packages the locked x64 distri
 
 Ordinary pushes and pull requests use the required matrix. A manual **full** run includes every required and extended entry. All selected entries must pass, and the matrix keeps running after individual failures so their results remain visible. The extended environments are outside routine verification.
 
-The QA jobs retain selected screenshots and status reports for three days. The one-day **candidate** artifact holds the exact packages under test. A main-branch push or a manual, non-diagnostic run can promote the packages after the source, packaging, desktop and every selected compatibility job succeeds. The promoted artifact starts with **validated-required-** or **validated-full-** and contains the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Pull requests and single-distribution diagnostics cannot promote packages.
+The QA jobs retain selected screenshots and status reports for three days. Each QA artifact name ends with the attempt number, for example `-a2`. When rerunning a failed job, use the QA report from its successful attempt and keep the successful reports from earlier attempts for jobs that reused their outputs. The one-day **candidate** artifact holds the exact packages under test. A main-branch push or a manual, non-diagnostic run can promote the packages after the source, packaging, desktop and every selected compatibility job succeeds. The promoted artifact starts with **validated-required-** or **validated-full-** and contains the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Pull requests and single-distribution diagnostics cannot promote packages.
 
 To request a run, open **Actions → Linux verification → Run workflow** and select the branch. Use **required** for routine checks, **full** to include the extended matrix, or enter one distribution ID. With the GitHub CLI:
 
@@ -66,6 +66,11 @@ its checksum alongside the AppImage on the same release page. When changing the
 runtime, update both the packaging tool pin and the [relinking inputs](scripts/appimage-relink/sources.tsv),
 then repeat the full check. See [runtime relinking](scripts/appimage-relink/README.md)
 for the build and replacement instructions.
+
+Windows Setup uses the pinned `nsis@1.2.1` toolset with the NSIS 3.12 security
+fixes. Cortana's update notification opens the GitHub release page, so the
+Windows package omits Electron Builder's separate automatic-updater elevation
+helper. Installer elevation uses the NSIS installer itself.
 
 To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
 

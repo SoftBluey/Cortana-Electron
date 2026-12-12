@@ -150,7 +150,8 @@
       ]
     },
     "toolsets": {
-      "appimage": "1.0.3"
+      "appimage": "1.0.3",
+      "nsis": "1.2.1"
     },
     "linux": {
       "maintainer": "BlueySoft <221927717+SoftBluey@users.noreply.github.com>",
@@ -242,6 +243,7 @@
     "nsis": {
       "artifactName": "Cortana-Electron-Setup-${version}.${ext}",
       "include": "build/installer.nsh",
+      "packElevateHelper": false,
       "createStartMenuShortcut": true,
       "shortcutName": "Cortana Electron",
       "deleteAppDataOnUninstall": false

@@ -15,7 +15,14 @@ finish() {
 }
 trap finish EXIT
 if [[ $DISTRO == mint-* ]]; then
-  curl -fL --retry 3 --max-time 420 "$IMAGE" -o "$work/mint.iso"
+  # Restart curl so a dropped transfer resumes from the bytes already saved.
+  for attempt in 1 2 3; do
+    if curl -fLSs --continue-at - --connect-timeout 20 --max-time 240 "$IMAGE" -o "$work/mint.iso"; then
+      break
+    fi
+    if [[ $attempt == 3 ]]; then exit 1; fi
+    sleep "$attempt"
+  done
   echo "${ISO_SHA256:?}  $work/mint.iso" | sha256sum --strict -c -
 else
   container=$(docker create --platform linux/amd64 "$IMAGE" /bin/true)
