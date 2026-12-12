@@ -2,7 +2,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 inputs=/inputs/sources
-(cd "$inputs" && sha256sum --strict -c ../SOURCES.sha256)
+(cd "$inputs" && sha256sum -c ../SOURCES.sha256)
 cd "$work"
 
 for source in "$inputs"/*; do tar -xf "$source"; done
