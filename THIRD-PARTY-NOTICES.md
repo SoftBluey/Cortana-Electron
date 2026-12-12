@@ -1,8 +1,8 @@
-# Third-party notices for Cortana Electron 8.3.1
+# Third-party notices for Cortana Electron 8.4.0
 
 The project distributes its own application code under GNU GPL version 3. The installer puts the project license in `resources/LICENSE.txt`. BlueySoft's earlier MIT notice is preserved for copies of code originally distributed on those terms. Each third-party component retains its own terms. This notice grants no rights in Microsoft branding, artwork, sounds, voices or online services.
 
-In the Windows installation, look beside the executable for `LICENSE.electron.txt` and `LICENSES.chromium.html`. Look under `resources/` for this notice and the directories below. In the source tree the two notice directories are under `build/`. See the [GitHub releases page](https://github.com/SoftBluey/Cortana-Electron/releases) for release-specific downloads and source information. Keep the full texts, copyright lines, disclaimers and attribution notices when redistributing the applicable components.
+On Windows and Linux, look beside the executable for `LICENSE.electron.txt` and `LICENSES.chromium.html`. Look under `resources/` for this notice and the directories below. In the source tree the two notice directories are under `build/`. See the [GitHub releases page](https://github.com/SoftBluey/Cortana-Electron/releases) for release-specific downloads and source information. Keep the full texts, copyright lines, disclaimers and attribution notices when redistributing the applicable components.
 
 ## Desktop runtime and JavaScript packages
 

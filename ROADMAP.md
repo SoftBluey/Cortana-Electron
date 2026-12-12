@@ -10,11 +10,12 @@ selects Local English by default on Windows x64. Wake listening stays opt-in,
 and the proposed quality and hardware measurements below remain useful for
 tracking recognition accuracy.
 
-The preview added **Local English** in Voice settings,
+The first opt-in preview added **Local English** in Voice settings,
 native microphone selection, streaming partial/final results, and isolated
-inference. The default remains WinRT; opt-in local wake now uses a separate
-compact keyword model with a same-capture command handoff. Model preparation is
-explicit, checksum-pinned and resumable. The Windows build bundles the models.
+inference. WinRT was the default in that preview. Opt-in local wake uses a
+separate compact keyword model with a same-capture command handoff. Model
+preparation is explicit, checksum-pinned and resumable. Windows and Linux x64
+packages bundle the models.
 
 The initial 20M candidate dropped the start of synthetic requests, including
 "what time is it"; an FP32 encoder did not resolve it. The prototype now uses

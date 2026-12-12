@@ -29,7 +29,7 @@ redistribution rights for Microsoft's artwork or voices.
 ## Platform support
 
 Windows 11 x64 is the primary development, design and acceptance platform. Linux
-x64 is a secondary target. Preserve the Windows interface, both window modes and
+x64 is a supported secondary distribution platform. Preserve the Windows interface, both window modes and
 existing native integrations. Share the renderer, commands, persistence, speech
 controller and local speech worker where practical. Keep desktop services behind
 platform checks and use Windows implementations for WinRT, accent colours, Eva,
@@ -95,7 +95,8 @@ of the working files to a new directory. Pass `--include` for each relevant
 untracked source file. Use `--run desktop` for a deliberate real-session check
 and `--run build` when graphical testing is blocked. Keep local SSH
 configuration outside the repository. See [the contributor guide](CONTRIBUTING.md#validating-on-a-linux-vm)
-for reports, manual checks and Ubuntu prerequisites. Ask before privileged
+for reports, manual checks and Ubuntu prerequisites. Use the VM for real desktop,
+audio, hardware and integration checks. Ask before privileged
 VM changes. Keep Chromium sandboxing enabled.
 
 Run commands from the repository root:
@@ -317,8 +318,12 @@ data, and verify relevant installer/upgrade behaviour without touching a user's
 working installation. `--diagnostic-smoke --skip-speech` provides a packaged
 initialization probe; omitting `--skip-speech` can open real capture.
 
-The established public download is the NSIS Setup `.exe` plus SHA-256 checksums;
-an explicitly selected user demo may also be appropriate. Keep unsigned AppX
+The public downloads are Windows x64 NSIS Setup, Linux x64 AppImage, amd64 DEB
+and x86_64 RPM, unified SHA-256 checksums and applicable source and licensing
+materials. Build both platforms from the same reviewed commit and version.
+Electron no longer ships 32-bit x86 binaries. Keep the pinned runtime and native
+capabilities. ARM64 requires separate implementation and acceptance.
+Keep unsigned AppX
 builds, internal recordings, profiles and QA reports local. AppX package identity
 requires a trusted signing/distribution path for normal installation; the NSIS
 build does not supply that identity for supported WinRT dictation. Do not imply
@@ -362,13 +367,15 @@ release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
 authorized follow-up scope. Updates currently notify and open a verified newer
 stable GitHub release; they do not automatically download/install an update.
-The [Linux verification workflow](.github/workflows/linux-build.yml) builds Linux x64
-packages once and checks them in clean distribution userspaces. Windows verification
-remains local. See [CONTRIBUTING.md](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks)
-for matrix scope, artifact promotion and targeted reproduction. Verify desktop
-identity, hardware audio and start-at-sign-in on the intended desktop before shipping.
-Release publication and release asset uploads
-remain separately authorized actions. Local desktop and audio reports are still needed.
+The [Linux verification workflow](.github/workflows/linux-build.yml) builds Linux
+x64 packages once and tests them in clean distribution userspaces. Ordinary
+changes use the required scope. Official releases require a full run on the
+exact release commit, individual required and extended job and QA checks, and
+the corresponding `validated-full-` artifact. Windows verification and installer
+generation remain local. See [CONTRIBUTING.md](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks)
+for the procedure. Verify desktop identity, hardware audio and start-at-sign-in
+on the intended desktop before shipping. Release publication and public asset
+uploads remain separately authorized actions.
 
 ## Writing, commits and durable context
 

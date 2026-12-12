@@ -52,8 +52,18 @@ app.whenReady().then(async()=>{
    const hidden=!win.isVisible();
    if(!reopen)throw Error('Reopen shortcut unavailable');
    reopen();
-   await delay(420);
-   const events=await js('return closeProbe.events;');
+   // Windows masks the native entrance before the renderer starts its slide.
+   // Wait for the actual transition rather than timing both phases from reopen().
+   const events=await js(`
+    const deadline = performance.now() + 2000;
+    while (performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      if (appContainer.classList.contains('visible') &&
+          (matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            closeProbe.events.some(event => event.entering && event.property === 'transform'))) break;
+    }
+    return closeProbe.events;
+   `);
    const motionPassed=reduced ? events.length===0 :
     events.some(e=>!e.entering&&e.property==='transform'&&e.elapsed>=.18) &&
     events.some(e=>e.entering&&e.property==='transform'&&e.elapsed>=.26);

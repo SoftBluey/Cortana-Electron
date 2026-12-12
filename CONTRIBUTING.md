@@ -41,7 +41,9 @@ The [Linux verification workflow](.github/workflows/linux-build.yml) runs on bra
 
 The build compiles no custom Electron runtime. It packages the locked x64 distribution on Ubuntu 22.04, checks the payload and hashes both bundled speech models. Each distribution uses the same checksummed packages, a fresh tester account and the hosted kernel. Its packaged probe has no access to the development checkout. The speech test decodes a checksum-pinned WAV without physical capture. X11 tests exercise classic placement. Native Wayland uses the movable window.
 
-The QA jobs retain selected screenshots and status reports for three days. The one-day **candidate** artifact holds the exact packages under test. On main and full-scope development builds, a successful **validated** job uploads the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Download that archive from the run's **Artifacts** section, extract it and run `sha256sum -c SHA256SUMS-linux.txt`. Check the individual extended job summaries for experimental failures. An individual diagnostic run cannot promote packages. These are development builds.
+Ordinary pushes and pull requests use the required matrix. A manual **full** run includes every required and extended entry. All selected entries must pass, and the matrix keeps running after individual failures so their results remain visible. The extended environments are outside routine verification.
+
+The QA jobs retain selected screenshots and status reports for three days. The one-day **candidate** artifact holds the exact packages under test. A main-branch push or a manual, non-diagnostic run can promote the packages after the source, packaging, desktop and every selected compatibility job succeeds. The promoted artifact starts with **validated-required-** or **validated-full-** and contains the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Pull requests and single-distribution diagnostics cannot promote packages.
 
 To request a run, open **Actions → Linux verification → Run workflow** and select the branch. Use **required** for routine checks, **full** to include the extended matrix, or enter one distribution ID. With the GitHub CLI:
 
@@ -53,7 +55,7 @@ gh run view RUN_ID --log-failed
 gh run download RUN_ID --pattern 'validated-*'
 ```
 
-Push triggers exercise branch workflow changes before merge. GitHub exposes dispatch through the default branch, so new inputs may first become available there after merge. Pushes to the implementation branch `codex/linux-ci` exercise the full matrix.
+For a release, dispatch `scope=full` with an empty distribution field on the ref containing the reviewed release commit. Verify the run's head SHA, the individual job results and QA reports for every distribution listed in the matrix. Download the **validated-full-** artifact from that exact run and check it with `sha256sum --strict -c SHA256SUMS-linux.txt`. Use those binaries alongside the locally verified Windows x64 Setup from the same commit and version. If a merge or version update changes the intended release SHA, repeat both builds and their verification.
 
 To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
 

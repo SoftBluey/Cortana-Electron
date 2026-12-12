@@ -26,6 +26,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       version: ${{ steps.plan.outputs.version }}
+      scope: ${{ steps.plan.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,13 +35,20 @@ jobs:
         env:
           DISTRO: ${{ inputs.distro }}
           SCOPE: ${{ inputs.scope }}
-          BRANCH: ${{ github.ref_name }}
         run: |
-          matrix=$(jq -c --arg distro "$DISTRO" --arg scope "$SCOPE" --arg branch "$BRANCH" '
+          if [[ -n $DISTRO ]]; then
+            scope=diagnostic
+          elif [[ $SCOPE == full ]]; then
+            scope=full
+          else
+            scope=required
+          fi
+          matrix=$(jq -c --arg distro "$DISTRO" --arg scope "$scope" '
             {include: [.[] | select(if $distro != "" then .id == $distro else
-              (.tier == "required" or $scope == "full" or $branch == "codex/linux-ci") end)]}
+              (.tier == "required" or $scope == "full") end)]}
             | select(.include | length > 0)' scripts/ci/distributions.json)
           test -n "$matrix" || { echo "Unknown distribution ID"; exit 2; }
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
   source:
@@ -122,7 +130,6 @@ jobs:
     name: ${{ matrix.id }} · ${{ matrix.tier }} · ${{ matrix.format }} / AppImage
     runs-on: ubuntu-22.04
     timeout-minutes: 20
-    continue-on-error: ${{ matrix.tier == 'extended' }}
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -176,7 +183,7 @@ jobs:
           retention-days: 3
   validated:
     needs: [plan, source, packages, compatibility, desktop]
-    if: github.event_name != 'pull_request' && inputs.distro == '' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/codex/linux-ci')
+    if: needs.plan.outputs.scope != 'diagnostic' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-22.04
     timeout-minutes: 8
     steps:
@@ -187,7 +194,7 @@ jobs:
       - run: cd packages && sha256sum --strict -c SHA256SUMS-linux.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: validated-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
+          name: validated-${{ needs.plan.outputs.scope }}-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
           path: packages/
           if-no-files-found: error
           compression-level: 0

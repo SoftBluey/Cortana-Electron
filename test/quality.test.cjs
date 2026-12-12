@@ -35,6 +35,17 @@ test('update comparison handles equal, older and newer versions and requires the
   }
 });
 
+test('cross-platform release assets leave update notifications on the stable release page', () => {
+  const html_url = 'https://github.com/SoftBluey/Cortana-Electron/releases/tag/v8.4.0';
+  const assets = [
+    'Cortana-Electron-8.4.0.AppImage', 'cortana-electron_8.4.0_amd64.deb',
+    'cortana-electron-8.4.0.x86_64.rpm', 'Cortana-Electron-Setup-8.4.0.exe', 'SHA256SUMS.txt',
+  ].map(name => ({ name, browser_download_url: html_url.replace('/tag/', '/download/') + '/' + name }));
+  assert.deepEqual(releaseInfo({ tag_name: 'v8.4.0', html_url, assets }, '8.3.0'), {
+    available: true, currentVersion: '8.3.0', remoteVersion: '8.4.0', releaseUrl: html_url,
+  });
+});
+
 test('Windows shortcut names round-trip while existing Electron accelerators remain compatible', () => {
   assert.equal(formatShortcut('CommandOrControl+Shift+C'), 'Ctrl+Shift+C');
   assert.equal(parseShortcut(' ctrl + shift + C '), 'Control+Shift+C');

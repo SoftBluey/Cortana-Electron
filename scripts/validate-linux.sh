@@ -44,10 +44,19 @@ fi
 verify_payload() {
   local asar=dist/linux-unpacked/resources/app.asar
   local unpacked=$asar.unpacked/node_modules
+  local entry
+  for entry in LICENSE.electron.txt LICENSES.chromium.html; do
+    test -s "dist/linux-unpacked/$entry" || return 1
+  done
+  for entry in LICENSE.txt PRIVACY.md THIRD-PARTY-NOTICES.md \
+    speech-models/{zipformer-en-streaming,zipformer-en-wake}/{README.md,LICENSE.txt} \
+    speech-notices/{node-cpal-ISC.txt,ONNX-Runtime-LICENSE.txt} \
+    third-party-licenses/Sherpa-dependency-notices.txt; do
+    test -s "dist/linux-unpacked/resources/$entry" || return 1
+  done
   npx --no-install asar list "$asar" > "$report/asar-files.txt" || return
   grep -Fx '/fonts/cortana-icons.woff' "$report/asar-files.txt" &&
-    grep -Fx '/fonts/LICENSE-fluent-system-icons.txt' "$report/asar-files.txt" &&
-    test -f dist/linux-unpacked/resources/LICENSE.txt || return
+    grep -Fx '/fonts/LICENSE-fluent-system-icons.txt' "$report/asar-files.txt" || return
   if grep -Ei '(^/\.winapp|^/node_modules/@microsoft/(dynwinrt|winappcli)|node-cpal/bin/(win32-|darwin-|linux-arm64)|\.exe$)' "$report/asar-files.txt"; then
     printf 'Windows binaries or tooling were found in the Linux archive.\n' >&2
     return 1
@@ -73,6 +82,7 @@ verify_installer() (
     exit 1
   fi
   test "$(dpkg-deb --field "$installer" Architecture)" = amd64 &&
+    test "$(dpkg-deb --field "$installer" Version)" = "$version" &&
     test -x "$unpacked$program" &&
     test -f "$unpacked/usr/share/icons/hicolor/256x256/apps/cortana-electron.png" &&
     grep -Fx 'Name=Cortana Electron' "$desktop_file" &&
@@ -104,8 +114,12 @@ else
   fi
   image=$root/${images[0]}
   installer=$root/${installers[0]}
+  version=$(node -p "require('./package.json').version") || exit 1
 
   run installer-payload verify_installer || exit 1
+  rpm_metadata=$(rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}' "${rpms[0]}") || exit 1
+  printf '%s\n' "$rpm_metadata" > "$report/rpm-metadata.txt"
+  run rpm-metadata test "$rpm_metadata" = "cortana-electron $version x86_64" || exit 1
   (cd dist && sha256sum -- "${images[0]#dist/}" "${installers[0]#dist/}" "${rpms[0]#dist/}" > SHA256SUMS-linux.txt) || exit 1
 fi
 

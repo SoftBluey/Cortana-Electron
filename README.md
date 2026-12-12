@@ -1,9 +1,9 @@
 # Electron Cortana, or... Cortana Electron!
-Cortana Electron is an independent, community-developed Windows desktop assistant inspired by Microsoft's original Cortana.
+Cortana Electron is an independent, community-developed desktop assistant for Windows and Linux, inspired by Microsoft's original Cortana.
 
 This project is not affiliated with, endorsed by, or sponsored by Microsoft.
 
-[Download Cortana Electron for Windows](https://github.com/SoftBluey/Cortana-Electron/releases/latest)
+[Download Cortana Electron](https://github.com/SoftBluey/Cortana-Electron/releases/latest)
 
 ## About The Project
 
@@ -15,11 +15,13 @@ So, I decided to try and work on bringing Cortana back, the way I remember.
 
 ## Getting started
 
-Grab the **Setup `.exe`** from the [latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest), run it, then open **Cortana Electron** from the Start Menu. The installer includes the English speech models. Windows 11 x64 is the tested setup. Windows 10 and Windows on ARM still need testing. See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for changes in each version.
+Choose a package from the [latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest). Windows and Linux downloads are for **x64** (also called **amd64** or **x86_64**) and include the English speech models. Windows 11 x64 is the primary tested desktop. Windows 10 and Windows on ARM still need independent testing. ARM64 is outside the release targets. The pinned Electron runtime no longer provides 32-bit x86 builds for [Linux](https://www.electronjs.org/blog/linux-32bit-support) or [Windows](https://www.electronjs.org/blog/electron-44-0#removed-windows-32-bit-and-linux-32-bit-arm-support).
+
+On Windows, run the unsigned **Setup `.exe`**, then open **Cortana Electron** from the Start Menu. On Linux, use the [DEB, RPM or AppImage instructions](#cortana-on-linux). See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for the test coverage of each release.
 
 On first launch, the welcome tour shows you around. Give Cortana a name to call you and a city for weather, or skip the tour and get straight to the assistant. You can revisit it under **Settings → System → Take a tour**.
 
-For Linux x64 setup and requirements, see [Cortana on Linux](#cortana-on-linux).
+To verify a download, compare its SHA-256 with the entry for the same filename in `SHA256SUMS.txt`. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\Cortana-Electron-Setup-VERSION.exe` with the version from the file. On Linux, put the manifest next to the download and run `sha256sum -c --ignore-missing SHA256SUMS.txt`. Look for `OK` next to your downloaded file.
 
 ## Features
 
@@ -50,7 +52,7 @@ For Linux x64 setup and requirements, see [Cortana on Linux](#cortana-on-linux).
 
 - **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local English on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
 - **Bluetooth audio sounds different?** Wake listening keeps the microphone open, which can put a headset in hands-free mode. Switch wake off and use the microphone button or shortcut for individual requests. Some systems also have an unresolved speaker pop when listening starts.
-- **Missing a spoken reply?** Check the selected speaker. If an Edge voice is unavailable, Cortana tries an installed Windows voice. For offline replies, make sure Windows has a speech voice installed.
+- **Missing a spoken reply?** Check your sound output. If an Edge voice is unavailable, Cortana tries an installed system voice. On Windows, check your installed speech voices. On Linux, check for Speech Dispatcher and a local voice such as eSpeak NG.
 
 ## Built with
 
@@ -79,30 +81,27 @@ session with XWayland for the classic corner placement and global shortcut. Unde
 Wayland with XWayland available, Cortana relaunches using X11 unless you choose an
 explicit Electron display backend with `--ozone-platform`.
 
-### Install on Ubuntu
+The package checks cover Ubuntu 24.04 and 26.04, Debian 13, Fedora 45 and openSUSE Leap 16.0 routinely. The full release matrix also checks Arch Linux, openSUSE Tumbleweed, Debian 12, Ubuntu 26.10, AlmaLinux 9 and Linux Mint 22.3 (Cinnamon live userspace). These exercises use clean x64 Linux userspaces and a virtual X11 display. Separate Ubuntu probes cover normal AppImage FUSE startup and a headless Weston Wayland launch. See the [test scope](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks) and the release notes for the results on the shipped packages.
 
-Use the x64 `.deb` to install Cortana on Ubuntu. Open it with your package
-installer, or run this from the download folder after substituting the version
-shown in the filename:
+### Install the DEB or RPM
+
+On Ubuntu, Debian and Linux Mint, use the **amd64 `.deb`**. On Fedora, openSUSE and AlmaLinux, use the **x86_64 `.rpm`**. Arch Linux uses the AppImage. Run the command for your distribution from the download folder with the version from the filename.
 
 ```sh
 sudo apt install ./cortana-electron_VERSION_amd64.deb
+sudo dnf install ./cortana-electron-VERSION.x86_64.rpm
+sudo zypper install ./cortana-electron-VERSION.x86_64.rpm
 ```
 
 If Cortana is already open from an AppImage, use its tray menu to quit it. Open
 **Cortana Electron** from the app menu. The installed app updates any existing
 Cortana sign-in entry to point to the installed executable. In **Settings → System → Start at
 sign-in**, you can choose whether Cortana runs in the background when you log in.
-The package registers the app menu, icon and notification identity, installs
-its dependencies and loads an AppArmor profile for the installed executable
-on supported Ubuntu systems. Remove the package with `sudo apt remove
-cortana-electron`. Your settings and Notebook stay in your home directory.
+The packages install dependencies, a menu entry and an icon. The DEB also loads an AppArmor profile for the installed executable on supported Ubuntu systems. Remove the package with `sudo apt remove cortana-electron`, `sudo dnf remove cortana-electron` or `sudo zypper remove cortana-electron`, using the same manager you installed it with. Your settings and Notebook stay in your home directory.
 
 ### Run the portable AppImage
 
-The x64 AppImage runs directly from its file. Use the `.deb` for desktop menu
-and icon integration on Ubuntu. Compare the file's SHA-256 with
-`SHA256SUMS-linux.txt` when provided, then make it executable.
+The x64 AppImage runs directly from its file. Use a native installer for a desktop menu entry and icon. Verify the download, then make it executable.
 
 ```sh
 chmod +x Cortana-Electron-VERSION.AppImage
@@ -112,7 +111,7 @@ chmod +x Cortana-Electron-VERSION.AppImage
 Replace `VERSION` with the version in the filename. The AppImage needs an
 Electron-compatible desktop and a host policy that permits Chromium to use
 unprivileged user namespaces. If FUSE mounting is unavailable, use
-`APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. Chromium's global sandbox
+`APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. To remove the AppImage, first turn off **Start at sign-in** if you enabled it, then quit Cortana and delete the AppImage file. Chromium's global sandbox
 must stay enabled. Cortana's own local renderer currently runs with
 `sandbox: false`, context isolation and a named preload bridge.
 
@@ -124,8 +123,11 @@ must stay enabled. Cortana's own local renderer currently runs with
 - **Spoken replies.** Edge voices send reply text to Microsoft's service. The offline
   system-voice option uses Speech Dispatcher and a locally installed voice such as
   eSpeak NG. Local voice playback uses the system default output. Windows Eva and
-  Windows recognition are available in the Windows version. Copying Windows voice
-  or speech components into Wine raises separate security and license questions.
+  Windows recognition are available in the Windows version. On an Ubuntu 26.10
+  VM, Speech Dispatcher 0.12.1 played replies through PipeWire's PulseAudio
+  compatibility server without reporting completion. Selecting Speech Dispatcher's
+  native PipeWire backend (`AudioOutputMethod "pipewire"`) worked in an isolated
+  test on that VM.
 - **Desktop tools.** App launching uses GIO and detected desktop entries. Volume
   uses `pactl` from `pulseaudio-utils`, which the `.deb` installs. Media controls need
   `dbus-send` and an MPRIS player. Lock, power
@@ -133,9 +135,7 @@ must stay enabled. Cortana's own local renderer currently runs with
   AppImage in its permanent location before enabling the XDG autostart entry.
   Everything search and Windows accent following are Windows features.
 
-Linux desktop, audio and desktop-service behaviour depend on the distribution.
-For first-time acceptance, test the shipping package on the intended desktop. The
-Linux icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
+Tray, sign-in, display scaling and audio behavior depend on your desktop and hardware. The automated checks use virtual audio and cover a limited set of display configurations. Microphones, Bluetooth, GPUs and other Wayland compositors need their own checks. The Linux icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
 System Icons](https://github.com/microsoft/fluentui-system-icons). The [license
 text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
 

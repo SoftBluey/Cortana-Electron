@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "8.3.1",
+  "version": "8.4.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "desktopName": "com.blueysoft.CortanaElectron.desktop",
@@ -118,7 +118,12 @@
       }
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
       "files": [
         ".winapp/bindings/**",
         "!node_modules/node-cpal/bin/backend-*/**",
@@ -140,7 +145,6 @@
         {
           "from": "synthesize-speech.ps1",
           "to": "synthesize-speech.ps1"
-
         }
       ]
     },
