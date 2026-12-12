@@ -54,6 +54,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 - “What time is it in Tokyo?” or “weather in Chicago”.
 - Type `4+4` or ask “what is four plus four?”
 - “Pause music” or “set volume to 30 percent”.
+- “Air quality in Delhi”, or just “air quality” for your saved weather city.
 
 ## Known limitations and troubleshooting
 

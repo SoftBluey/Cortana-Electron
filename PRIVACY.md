@@ -14,7 +14,7 @@ Cortana keeps your Notebook and settings on your PC. Some features send informat
 | --- | --- |
 | Optional AI | When enabled, the app sends the query, configured system instructions and model name to the selected endpoint. If you supplied an API key, it goes in the authorization header. AI is off by default. You can turn it off again or select a local server such as Ollama or LM Studio. |
 | Search | Google can receive unfinished text for search suggestions, independently of the browser search engine. Embedded results send your query to DuckDuckGo. Browser searches send it to the engine you selected. |
-| Weather | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and unit choices. Time lookups for cities use local data. |
+| Weather and air quality | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and, for weather, your unit choices. Time lookups for cities use local data. |
 | Wikipedia and file search | Wikipedia receives the article query and the title used for the extract lookup. The optional Everything integration sends file search queries to the Everything service on localhost. |
 | Updates and external links | The app checks GitHub shortly after launch, periodically while running and when you check manually. It can open the release page in your browser. Opening external links also connects your browser to those sites. |
 

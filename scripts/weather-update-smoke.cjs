@@ -26,6 +26,11 @@ app.whenReady().then(async () => {
     };
     await js("speak=(text,done)=>done?.();Audio.prototype.play=()=>Promise.resolve();notebookData.profile.weatherCity='Chicago';");
     if(!process.argv.includes('--offline')) {
+      await run('Live air quality for the saved city comes from the actual service', () => js(`
+        const expected=/^The air quality in Chicago, Illinois is [a-z ]+ right now, with a US AQI of \\d+\\.$/;
+        processQuery('air quality');for(let i=0;i<160&&!expected.test(resultsDisplay.textContent);i++)await new Promise(r=>setTimeout(r,100));
+        return {passed:expected.test(resultsDisplay.textContent),text:resultsDisplay.textContent};
+      `));
       await run('Live saved-city weather reaches Chicago through the actual service', () => js(`
         window.weatherLive=[];const original=window.fetch;
         window.fetch=(url,...args)=>{if(String(url).includes('open-meteo.com'))weatherLive.push(String(url));return original(url,...args);};
@@ -61,6 +66,22 @@ app.whenReady().then(async () => {
       ipcRenderer.invoke=(channel,...args)=>channel==='search-web'?Promise.resolve([]):originalInvoke.call(ipcRenderer,channel,...args);
       try{const categories=await generateCategorizedResults("what's my weather?");showSearchPanel(categories);const item=allPanelItems.find(item=>item.el.textContent.includes('Use a built-in command'));if(!item)return false;item.action();await new Promise(r=>setTimeout(r,20));hideSearchPanel();return city==='Chicago';}
       finally{window.fetch=originalFetch;ipcRenderer.invoke=originalInvoke;}
+    `));
+    await run('Air quality uses the saved city or the named place and reports the band', () => js(`
+      const original=window.fetch,requests=[];let reading=42;
+      window.fetch=async url=>{url=String(url);requests.push(url);return {ok:true,json:async()=>url.includes('geocoding-api')?{results:[{name:'Test city',admin1:'Test region',country:'Test country',latitude:1,longitude:2}]}:{current:{us_aqi:reading}}};};
+      try{for(const [query,city,value,expected] of [['air quality','Chicago',42,'The air quality in Test city, Test region is good right now, with a US AQI of 42.'],
+          ["what's the air quality in New Delhi?",'New Delhi',180,'is unhealthy right now, with a US AQI of 180.'],['aqi in London','London',null,"Sorry, I couldn't get the air quality for Test city, Test region."],
+          ['Test city aqi','Test city',7,'The air quality in Test city, Test region is good right now, with a US AQI of 7.']]){
+          requests.length=0;reading=value;processQuery(query);await new Promise(r=>setTimeout(r,20));
+          if(requests.length!==2||new URL(requests[0]).searchParams.get('name')!==city||!requests[1].startsWith('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=1&longitude=2&current=us_aqi')||!resultsDisplay.textContent.includes(expected))return {query,requests,text:resultsDisplay.textContent};}
+        // A place before the keyword must be the geocoded name itself, so a fuzzy match is not read.
+        requests.length=0;processQuery('London aqi');await new Promise(r=>setTimeout(r,20));
+        if(requests.length!==1||!resultsDisplay.textContent.includes('not sure which place'))return {query:'London aqi',requests,text:resultsDisplay.textContent};
+        requests.length=0;const profile=notebookData.profile;notebookData.profile={...profile,weatherCity:''};
+        try{for(const query of ['air quality','aqi in']){processQuery(query);if(!resultsDisplay.textContent.includes('Which city'))return {query,text:resultsDisplay.textContent};}}finally{notebookData.profile=profile;}
+        return requests.length===0;
+      }finally{window.fetch=original;}
     `));
     // Let the app's launch-time update check finish so the mocked checks below do not join it.
     await js('await cortana.checkForUpdates();');
