@@ -126,6 +126,7 @@
       ],
       "files": [
         ".winapp/bindings/**",
+        "!node_modules/@microsoft/dynwinrt/dist/dynwinrt.win32-arm64-msvc.node",
         "!node_modules/node-cpal/bin/backend-*/**",
         "!node_modules/node-cpal/bin/darwin-*/**",
         "!node_modules/node-cpal/bin/linux-*/**"
@@ -233,6 +234,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "Cortana-Electron-Setup-${version}.${ext}",
       "include": "build/installer.nsh",
       "createStartMenuShortcut": true,
       "shortcutName": "Cortana Electron",

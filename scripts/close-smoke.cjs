@@ -40,6 +40,7 @@ app.whenReady().then(async()=>{
    save({passed,dismiss,movable,viaNativeClose:process.argv.includes('--native'),acknowledged,ackMs,quitObserved});
    if(!passed)app.exit(1);
   });
+  const hiddenWindow = dismiss && !cancel ? new Promise(resolve => win.once('hide', resolve)) : null;
   started=performance.now();
   if(process.argv.includes('--native'))win.close();else await js("document.getElementById('close-btn').click();");
   if(cancel){
@@ -48,13 +49,14 @@ app.whenReady().then(async()=>{
    const passed=win.isVisible()&&visible&&!acknowledged&&!quitObserved;
    save({passed,cancelled:true,visible:win.isVisible(),containerVisible:visible,acknowledged,quitObserved});app.exit(passed?0:1);
   }else if(dismiss){
-   await delay(600);
+   await hiddenWindow;
    const hidden=!win.isVisible();
    if(!reopen)throw Error('Reopen shortcut unavailable');
+   const exitEvents = await js('return closeProbe.events.splice(0);');
    reopen();
    // Windows masks the native entrance before the renderer starts its slide.
    // Wait for the actual transition rather than timing both phases from reopen().
-   const events=await js(`
+   const entrance=await js(`
     const deadline = performance.now() + 2000;
     while (performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 20));
@@ -62,12 +64,13 @@ app.whenReady().then(async()=>{
           (matchMedia('(prefers-reduced-motion: reduce)').matches ||
             closeProbe.events.some(event => event.entering && event.property === 'transform'))) break;
     }
-    return closeProbe.events;
+    return { visible: appContainer.classList.contains('visible'), events: closeProbe.events };
    `);
+   const events = [...exitEvents, ...entrance.events];
    const motionPassed=reduced ? events.length===0 :
-    events.some(e=>!e.entering&&e.property==='transform'&&e.elapsed>=.18) &&
-    events.some(e=>e.entering&&e.property==='transform'&&e.elapsed>=.26);
-   const passed=hidden&&acknowledged&&!quitObserved&&win.isVisible()&&motionPassed;
+    exitEvents.some(e=>!e.entering&&e.property==='transform'&&e.elapsed>=.18) &&
+    entrance.events.some(e=>e.entering&&e.property==='transform'&&e.elapsed>=.26);
+   const passed=hidden&&acknowledged&&!quitObserved&&win.isVisible()&&entrance.visible&&motionPassed;
    save({passed,dismiss:true,movable,reduced,ackMs,events,hidden,reopened:win.isVisible(),quitObserved});
    app.exit(passed?0:1);
   }else{
