@@ -35,7 +35,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Reminders and timers.** Set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
 
-**Around the desktop.** Cortana can open apps, look up the time in another city, do arithmetic and check the weather. She can change the volume of your default playback device and ask the current player to pause, resume or skip a track if it supports that Windows media command. Record an **Assistant keyboard shortcut** in Settings to bring her up from another app. Enable **Shortcut starts listening** if you want to speak as soon as you press it.
+**Around the desktop.** Cortana can open apps, look up the time in another city, do arithmetic and check the weather, now or for tonight, tomorrow, the weekend or a day in the coming week. She can change the volume of your default playback device and ask the current player to pause, resume or skip a track if it supports that Windows media command. Record an **Assistant keyboard shortcut** in Settings to bring her up from another app. Enable **Shortcut starts listening** if you want to speak as soon as you press it.
 
 **Startup and background operation.** Turn on **Start with Windows** in the installed app to launch quietly in the notification area when you sign in. The background preference controls what happens when you dismiss Cortana. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
 
@@ -51,7 +51,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 - “Turn the volume to seventy-five percent” or “skip to the next track”.
 - “Remind me to stretch every Friday at 3 pm”. Review the reminder and save it.
 - “Set a five minute timer named tea”. Later, ask “show timers”.
-- “What time is it in Tokyo?” or “weather in Chicago”.
+- “What time is it in Tokyo?”, “weather in Chicago” or “what’s the weather tomorrow?”
 - Type `4+4` or ask “what is four plus four?”
 - “Pause music” or “set volume to 30 percent”.
 
