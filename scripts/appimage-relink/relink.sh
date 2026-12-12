@@ -15,10 +15,12 @@ fi
 
 # Use only the Dockerfile as build context. After installing build tools, compile
 # from the supplied sources in a container without a network or host devices.
-image=$(docker build --quiet --platform linux/amd64 - < "$here/Dockerfile")
+image_id=$(mktemp)
+trap 'rm -f -- "$image_id"' EXIT
+docker build --progress=plain --iidfile "$image_id" --platform linux/amd64 - < "$here/Dockerfile"
 container=$(docker create --platform linux/amd64 --network none --cap-drop ALL \
-  --security-opt no-new-privileges "${mounts[@]}" "$image" bash /inputs/build-runtime.sh)
-trap 'docker rm -f "$container" >/dev/null' EXIT
+  --security-opt no-new-privileges "${mounts[@]}" "$(cat "$image_id")" bash /inputs/build-runtime.sh)
+trap 'docker rm -f "$container" >/dev/null; rm -f -- "$image_id"' EXIT
 docker start --attach "$container"
 test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
 docker cp "$container:/tmp/cortana-appimage-toolchain.txt" "$output.toolchain.txt"
