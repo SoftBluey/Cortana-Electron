@@ -186,6 +186,12 @@
       ],
       "asarUnpack": [
         "node_modules/sherpa-onnx-linux-*/**"
+      ],
+      "extraResources": [
+        {
+          "from": "build/appimage-notices",
+          "to": "appimage-notices"
+        }
       ]
     },
     "rpm": {

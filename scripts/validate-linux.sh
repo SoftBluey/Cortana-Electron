@@ -51,6 +51,8 @@ verify_payload() {
   for entry in LICENSE.txt PRIVACY.md THIRD-PARTY-NOTICES.md \
     speech-models/{zipformer-en-streaming,zipformer-en-wake}/{README.md,LICENSE.txt} \
     speech-notices/{node-cpal-ISC.txt,ONNX-Runtime-LICENSE.txt} \
+    appimage-notices/{README.md,libfuse/LICENSE,libfuse/LGPL2.txt,musl/COPYRIGHT} \
+    appimage-notices/{type2-runtime,squashfuse,mimalloc,zlib,zstd-1.5.6}/LICENSE \
     third-party-licenses/Sherpa-dependency-notices.txt; do
     test -s "dist/linux-unpacked/resources/$entry" || return 1
   done
