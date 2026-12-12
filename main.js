@@ -1421,7 +1421,9 @@ function registerIpcHandlers() {
   });
 
   ipcMain.on('hide-window', event => {
-    if (event.sender === mainWindow?.webContents) finishWindowDismissal();
+    if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
+      finishWindowDismissal();
+    }
   });
 
   ipcMain.on('close-app', closeApp);
@@ -2841,6 +2843,7 @@ function createWindow() {
   };
   ipcMain.on('renderer-ready', onRendererReady);
   mainWindow.once('closed', () => {
+    mainWindow = null;
     clearTimeout(windowRevealTimer);
     windowRevealTimer = null;
     ipcMain.removeListener('renderer-ready', onRendererReady);

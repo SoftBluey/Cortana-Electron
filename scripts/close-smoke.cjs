@@ -18,7 +18,18 @@ function save(result){fs.writeFileSync(path.join(output,label+'.json'),JSON.stri
 app.whenReady().then(async()=>{
  try{
   let win;for(let i=0;i<100&&!win;i++){win=BrowserWindow.getAllWindows()[0];if(!win)await delay(50);}
-  if(!win)throw Error('No window');await delay(5000);win.show();win.focus();
+  if(!win)throw Error('No window');
+  if (process.argv.includes('--late-ack')) {
+   // Model a close acknowledgement already queued when the native window closes.
+   const sender = win.webContents;
+   win.destroy();
+   if (!win.isDestroyed()) throw Error('The native window was not destroyed.');
+   if (!ipcMain.emit('hide-window', { sender })) throw Error('No close acknowledgement handler was registered.');
+   save({passed:true,lateAcknowledgement:true});
+   app.exit(0);
+   return;
+  }
+  await delay(5000);win.show();win.focus();
   win.webContents.debugger.attach('1.3');
   await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
    features:[{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]

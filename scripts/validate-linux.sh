@@ -155,6 +155,7 @@ prefix=${report##*/}
 fail=0
 run movable gui npm run smoke -- --workflows --ozone-platform=x11 --label="$prefix-movable" || fail=1
 run classic gui npm run smoke -- --workflows --classic --ozone-platform=x11 --label="$prefix-classic" || fail=1
+run late-close-ack gui node_modules/.bin/electron scripts/close-smoke.cjs --late-ack --ozone-platform=x11 --label="$prefix-late-close-ack" || fail=1
 opening='scripts/opening-smoke.cjs'
 run opening-movable gui node_modules/.bin/electron "$opening" --ozone-platform=x11 || fail=1
 run opening-classic gui node_modules/.bin/electron "$opening" --classic --ozone-platform=x11 || fail=1
