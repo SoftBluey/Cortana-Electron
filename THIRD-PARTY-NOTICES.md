@@ -8,6 +8,14 @@ On Windows and Linux, look beside the executable for `LICENSE.electron.txt` and 
 
 Electron 45.6.0 is MIT licensed, copyright Electron contributors and GitHub Inc. Its Chromium 156.0.8078.114 distribution includes separately licensed software such as Chromium, V8 and FFmpeg. Chromium pins the FFmpeg fork to `9db86ce5b5b454dfc96c435f9f0723012980c37f`, and Electron applies its own patch series. Preserve the version-matched Chromium credits and comply with the source and replacement obligations applicable to included LGPL components. [Electron license](https://github.com/electron/electron/blob/v45.6.0/LICENSE) · [Chromium dependency pins](https://github.com/chromium/chromium/blob/156.0.8078.114/DEPS) · [FFmpeg source](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f) · [Electron's FFmpeg patches](https://github.com/electron/electron/tree/v45.6.0/patches/ffmpeg) · [FFmpeg licensing](https://ffmpeg.org/legal.html)
 
+FFmpeg is a separate shared library (`ffmpeg.dll` on Windows and `libffmpeg.so`
+on Linux). The release companion `Cortana-Electron-8.4.0-third-party-source.tar.gz`
+provides the corresponding source, Electron's patches and build inputs, and
+replacement instructions. You may modify FFmpeg for your own use and reverse
+engineer the combined work to debug those modifications under the LGPL terms.
+The companion's README describes how to rebuild and replace the library.
+[LGPL-2.1](https://opensource.org/license/lgpl-2-1)
+
 These versions are from the Windows x64 application payload and lockfile. The 25 upstream package license files accompany their packages inside `resources/app.asar`.
 
 | Shipped packages | Declared license |
@@ -61,7 +69,10 @@ The [generation script](scripts/build-icon-font.py) records the remapping.
 
 Windows x64 Setup uses NSIS 3.12 from Electron Builder's `nsis@1.2.1` bundle. The NSIS distribution contains separately licensed compression modules and plug-ins. The NSIS terms ship as `third-party-licenses/NSIS-COPYING.txt`. StdUtils is by LoRd_MuldeR and carries LGPL-2.1-or-later with a clarification for verbatim library use through the NSIS plug-in interface. The included LGPL text is in `third-party-licenses/LGPL-2.1.txt`. [Pinned bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/nsis%401.2.1) · [Bundle build script](https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/build.sh) · [NSIS terms](https://nsis.sourceforge.io/License) · [StdUtils terms and clarification](https://nsis.sourceforge.io/StdUtils_plug-in)
 
-The bundle build pins StdUtils 1.14 and nsis7z 19.00. WinShell's upstream page describes it as freeware. Review the specific redistribution grants and exact corresponding source for each plug-in included in Setup, including WinShell, SpiderBanner and nsis7z. [Bundle inputs](https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/assets/nsis-windows.sh) · [WinShell](https://nsis.sourceforge.io/WinShell_plug-in) · [nsis7z](https://nsis.sourceforge.io/Nsis7z_plug-in)
+The source companion includes NSIS 3.12, StdUtils 1.14 and nsis7z 19.00 with its
+7-Zip source inputs, licenses and rebuild instructions. WinShell's upstream
+page describes it as freeware. Redistribution grants for WinShell and
+SpiderBanner remain unverified. [Bundle inputs](https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/assets/nsis-windows.sh) · [WinShell](https://nsis.sourceforge.io/WinShell_plug-in) · [SpiderBanner](https://nsis.sourceforge.io/SpiderBanner_plug-in) · [nsis7z](https://nsis.sourceforge.io/Nsis7z_plug-in)
 
 The open-source texts establish the stated grants and obligations for the identified components. Exact corresponding source, patches and build configuration for all native binaries and installer plug-ins still require verification.
 

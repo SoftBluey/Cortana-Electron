@@ -73,6 +73,18 @@ compiler directly. Cortana's update notification opens the GitHub release page, 
 Windows package omits Electron Builder's separate automatic-updater elevation
 helper. Installer elevation uses the NSIS installer itself.
 
+Prepare the FFmpeg and Windows Setup source companion from the reviewed checkout
+using Bash, GNU tar, `sha256sum`, `curl` and `7z`. For example, in Git Bash:
+
+```sh
+bash scripts/prepare-release-sources.sh .verification/release-sources .verification/release-source-cache
+```
+
+Verify the resulting archive's `.sha256` file and offer the companion beside the
+packages. The script can reuse verified downloads from its cache. Refresh the
+pins and [build and replacement guide](scripts/release-sources/README.md) when
+Electron or the NSIS toolset changes.
+
 To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
 
 To add or refresh a distribution, update [the matrix](scripts/ci/distributions.json), choose its package family in [the distro setup](scripts/ci/distro.sh), and run the full matrix. OCI references pin the publisher's x86-64 manifest digest. Distro package managers resolve current signed updates, so the base and the resulting package versions can age independently. Refresh rolling digests deliberately, especially after keyring or repository changes. The Mint ISO checksum comes from the [Mint-signed checksum list](https://linuxmint.com/verify.php). Verify the signature with the project's published key whenever changing the ISO. Promote an extended entry only after observing successful independent runs.

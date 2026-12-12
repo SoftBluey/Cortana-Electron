@@ -1,0 +1,7 @@
+1cb569e61fc63939d6033d3fa8d9bcc6917c42ceb244da11ef892f8e22294671	chromium-ffmpeg-9db86ce5.tar.gz	https://chromium.googlesource.com/chromium/third_party/ffmpeg/+archive/9db86ce5b5b454dfc96c435f9f0723012980c37f.tar.gz
+d9d6d30b92fb2c680ee636b2cd407e5c2ba8f8c97305c75c89ed24e7aef354b5	electron-45.6.0-source.tar.gz	https://codeload.github.com/electron/electron/tar.gz/refs/tags/v45.6.0
+5ee95daa11e3c3a40581cf9824598b5871048942d0ed802561c321621624fe8e	nsis-3.12-source.tar.gz	https://codeload.github.com/NSIS-Dev/nsis/tar.gz/refs/tags/v312
+e07687b44d9b95bb7a14c316193a249fe8bc9079a4ca0f21d79b71b0298ea7bf	nsis-windows.sh	https://raw.githubusercontent.com/electron-userland/electron-builder-binaries/427d76149394b945fa4e370b3ba42a0276a76879/packages/nsis/assets/nsis-windows.sh
+3ffe893dc7477fdb1cac551a86ae017509e1f2d0ebdc7185fd0fbaf20870688c	StdUtils.2018-10-27.zip	https://github.com/lordmulder/stdutils/releases/download/1.14/StdUtils.2018-10-27.zip
+6f2f3730049926f40442ee0c8b7d3e3dee7ace544d82467ff8059ea3f4201c58	Nsis7z_19.00.7z	https://nsis.sourceforge.io/mediawiki/images/6/69/Nsis7z_19.00.7z
+9ba70a5e8485cf9061b30a2a84fe741de5aeb8dd271aab8889da0e9b3bf1868e	7z1900-src.7z	https://www.7-zip.org/a/7z1900-src.7z
