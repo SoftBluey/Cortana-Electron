@@ -5,7 +5,9 @@ inputs=/inputs/sources
 (cd "$inputs" && sha256sum -c ../SOURCES.sha256)
 cd "$work"
 
-for source in "$inputs"/*; do tar -xf "$source"; done
+for source in "$inputs"/*; do
+  tar --no-same-owner --no-same-permissions -xf "$source"
+done
 runtime=type2-runtime-dd6cebedcbddde9c82f89b011e8e1d40b6e43868
 jobs=$(nproc)
 
@@ -32,7 +34,8 @@ cmake --install mimalloc-build
   patch --batch -p1 < "../$runtime/patches/libfuse/mount.c.diff"
   sed -i '1i /* Modified by AppImage/type2-runtime on 2024-11-24 (f5636118). See patches/libfuse/mount.c.diff in the runtime source. */' lib/mount.c
   if [[ -f /replacement.patch ]]; then patch --batch -p1 < /replacement.patch; fi
-  meson setup build --prefix=/usr --default-library=static
+  meson setup build --prefix=/usr --default-library=static \
+    -Dutils=false -Dexamples=false -Dtests=false -Duseroot=false
   ninja -C build -j"$jobs" -v install
 )
 (
