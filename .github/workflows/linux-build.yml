@@ -108,6 +108,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends rpm
           bash scripts/validate-linux.sh --packages
+      - name: Build and test the AppImage source and relinking materials
+        if: needs.plan.outputs.scope == 'full'
+        run: bash scripts/prepare-appimage-relink.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.scope == 'full'
+        with:
+          name: appimage-source-${{ needs.plan.outputs.version }}-x64-${{ github.sha }}-${{ github.run_id }}
+          path: dist/*-AppImage-runtime-source-x64.tar.gz*
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
@@ -192,6 +202,13 @@ jobs:
           name: candidate-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}
           path: packages
       - run: cd packages && sha256sum --strict -c SHA256SUMS-linux.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.scope == 'full'
+        with:
+          name: appimage-source-${{ needs.plan.outputs.version }}-x64-${{ github.sha }}-${{ github.run_id }}
+          path: packages
+      - if: needs.plan.outputs.scope == 'full'
+        run: cd packages && sha256sum --strict -c ./*-AppImage-runtime-source-x64.tar.gz.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validated-${{ needs.plan.outputs.scope }}-${{ needs.plan.outputs.version }}-linux-x64-${{ github.sha }}-${{ github.run_id }}

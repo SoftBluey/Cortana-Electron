@@ -14,5 +14,8 @@ provides additional source information in `LICENSES/SOURCES.md`.
 
 The type2-runtime release identifies the x86-64 runtime with SHA-256
 `2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d`.
+The release downloads include a versioned AppImage runtime source and relinking
+archive, with the exact libfuse source and patch. See the
+[Cortana Electron releases](https://github.com/SoftBluey/Cortana-Electron/releases).
 See the [tool bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/appimage%401.2.1)
 and [runtime release](https://github.com/AppImage/type2-runtime/releases/tag/20251108).

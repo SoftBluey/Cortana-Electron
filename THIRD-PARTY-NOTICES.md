@@ -32,12 +32,19 @@ These versions are from the Windows x64 application payload and lockfile. The 25
 The Linux x64 target uses `sherpa-onnx-linux-x64` and the ALSA and PulseAudio
 backends from the locked `node-cpal` package. The generated AppImage uses Electron Builder's statically linked AppImage
 runtime from the [pinned 1.2.1 tool bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/appimage%401.2.1).
-The Linux package resources include the runtime's license texts and source
-pointers under `appimage-notices/`. In the source tree, see
-[`build/appimage-notices/`](build/appimage-notices/README.md). The AppImage
-statically links a modified libfuse. Preserve the applicable corresponding source
-and LGPL replacement or relinking materials when distributing it. SquashFS tools
-are used to build the image. The shared Electron, model and asset obligations above still apply.
+The AppImage uses the Type 2 runtime release 20251108 and statically links
+libfuse 3.15.0 with AppImage's `mount.c` patch. The linked libfuse library is
+covered by GNU LGPL 2.1. The full license and credits are in
+`resources/appimage-notices/libfuse/`. You may modify the library and relink
+the runtime for your own use, including reverse-engineering the combined
+runtime to debug your modifications under LGPL-2.1. The release companion
+`Cortana-Electron-8.4.0-AppImage-runtime-source-x64.tar.gz` includes the
+corresponding libfuse source and patch, the work that links it in source form,
+the remaining runtime source inputs and scripts to rebuild and replace it.
+See the [runtime notices](build/appimage-notices/README.md) and
+[relinking instructions](scripts/appimage-relink/README.md).
+SquashFS tools are used to build the image. The shared Electron, model and
+asset obligations above still apply.
 The Debian package uses Electron Builder's FPM 1.17.0 tool bundle at build time
 and includes its generated desktop entry and AppArmor profile. FPM and its Ruby
 runtime are build tools. System dependencies are resolved by the package manager.

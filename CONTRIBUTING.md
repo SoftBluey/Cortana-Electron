@@ -57,6 +57,16 @@ gh run download RUN_ID --pattern 'validated-*'
 
 For a release, dispatch `scope=full` with an empty distribution field on the ref containing the reviewed release commit. Verify the run's head SHA, the individual job results and QA reports for every distribution listed in the matrix. Download the **validated-full-** artifact from that exact run and check it with `sha256sum --strict -c SHA256SUMS-linux.txt`. Use those binaries alongside the locally verified Windows x64 Setup from the same commit and version. If a merge or version update changes the intended release SHA, repeat both builds and their verification.
 
+The full run also packages the AppImage runtime source and relinking materials.
+It checks the AppImage runtime's bytes against the pinned upstream runtime, relinks
+with a modified libfuse, compares the application payload byte for byte, and tests
+extraction with the replacement. Verify the companion archive's `.sha256` file
+and the AppImage digest in its `verification.txt`. Offer the source archive and
+its checksum alongside the AppImage on the same release page. When changing the
+runtime, update both the packaging tool pin and the [relinking inputs](scripts/appimage-relink/sources.tsv),
+then repeat the full check. See [runtime relinking](scripts/appimage-relink/README.md)
+for the build and replacement instructions.
+
 To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
 
 To add or refresh a distribution, update [the matrix](scripts/ci/distributions.json), choose its package family in [the distro setup](scripts/ci/distro.sh), and run the full matrix. OCI references pin the publisher's x86-64 manifest digest. Distro package managers resolve current signed updates, so the base and the resulting package versions can age independently. Refresh rolling digests deliberately, especially after keyring or repository changes. The Mint ISO checksum comes from the [Mint-signed checksum list](https://linuxmint.com/verify.php). Verify the signature with the project's published key whenever changing the ISO. Promote an extended entry only after observing successful independent runs.
