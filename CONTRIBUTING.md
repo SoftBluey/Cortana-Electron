@@ -68,7 +68,8 @@ then repeat the full check. See [runtime relinking](scripts/appimage-relink/READ
 for the build and replacement instructions.
 
 Windows Setup uses the pinned `nsis@1.2.1` toolset with the NSIS 3.12 security
-fixes. Cortana's update notification opens the GitHub release page, so the
+fixes. Run `npm run dist` on Windows so quoted build arguments reach the native
+compiler directly. Cortana's update notification opens the GitHub release page, so the
 Windows package omits Electron Builder's separate automatic-updater elevation
 helper. Installer elevation uses the NSIS installer itself.
 

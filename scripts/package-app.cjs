@@ -1,6 +1,7 @@
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
+const { createRequire } = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -62,6 +63,19 @@ async function build() {
       // Builder 26 uses the static runtime from its 1.0.3 setting. The newer
       // wrapper avoids loading an older zstd into Ubuntu's host tools.
       if (!env.APPIMAGE_TOOLS_PATH) env.APPIMAGE_TOOLS_PATH = await prepareAppImageTools();
+    } else if (process.platform === 'win32' && !env.ELECTRON_BUILDER_NSIS_DIR?.trim()) {
+      const builderRequire = createRequire(args[0]);
+      const { getMakeNsisPath } = builderRequire('app-builder-lib/out/toolsets/windows');
+      const { nsis, toolsets } = require('../package.json').build;
+      const compiler = await getMakeNsisPath(toolsets.nsis, nsis.customNsisBinary);
+      // Builder verifies the bundle. Invoke its native compiler directly so
+      // the batch launcher cannot reinterpret quoted NSIS preprocessor commands.
+      if (path.extname(compiler.path) === '.cmd') {
+        env.ELECTRON_BUILDER_NSIS_DIR = path.join(path.dirname(compiler.path), 'windows');
+        if (!fs.existsSync(path.join(env.ELECTRON_BUILDER_NSIS_DIR, 'Bin', 'makensis.exe'))) {
+          throw new Error('The pinned NSIS bundle is missing the native Windows compiler.');
+        }
+      }
     }
     execFileSync(process.execPath, [...args, ...process.argv.slice(2)], { cwd: root, env, stdio: 'inherit' });
   } finally {
