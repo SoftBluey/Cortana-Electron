@@ -82,7 +82,7 @@ function localSpeechHost() {
 const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES } = require('./lib/speech-model');
 const { createWriter, createSettingsSaver, createMutationQueue, validNotebook, migrateInterfaceSettings,
   migrateFirstRunSettings, migrateRecognitionSettings } = require('./lib/preferences');
-const { releaseInfo } = require('./lib/release');
+const { createUpdater } = require('./lib/updater');
 const { parseShortcut } = require('./lib/shortcuts');
 const { normalizeEndpoint, isLoopback } = require('./lib/ai-endpoint');
 const { validRecurrence, nextOccurrence, validRecurrenceClock } = require('./lib/recurrence');
@@ -180,14 +180,6 @@ function registerAssistantHotkey(accelerator) {
     return { success: true, accelerator };
   } catch (_) { return { success: false, error: 'That shortcut is not valid. Record another combination, such as Ctrl+Shift+C.' }; }
 }
-
-let updateAvailable = false;
-let verifiedReleaseUrl = null;
-let updateCheckPromise = null;
-let updateCheckInterval = null;
-const GITHUB_RELEASES_API_URL =
-  "https://api.github.com/repos/SoftBluey/Cortana-Electron/releases/latest";
-const UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 // Electron script entry points otherwise report Electron's own version.
 const APP_VERSION = require('./package.json').version;
@@ -839,91 +831,11 @@ const saveSettings = createSettingsSaver({
   onError: error => console.error('Failed to save settings:', error),
 });
 
-function checkForUpdates() {
-  if (!updateCheckPromise) updateCheckPromise = fetchLatestRelease().finally(() => { updateCheckPromise = null; });
-  return updateCheckPromise;
-}
-
-async function fetchLatestRelease() {
-  try {
-    const currentVersion = APP_VERSION;
-
-    // Ask GitHub for the latest published release (not just the version
-    // baked into package.json on main) so this reflects real releases.
-    // /releases/latest only ever returns a full, non-draft, non-prerelease
-    // release, so an in-progress dev/prerelease build on GitHub is never
-    // mistaken for "the update to install".
-    const response = await new Promise((resolve, reject) => {
-      const req = https
-        .get(
-          GITHUB_RELEASES_API_URL,
-          {
-            timeout: 10000,
-            headers: {
-              "User-Agent": "Cortana-Electron-Update-Check",
-              Accept: "application/vnd.github+json",
-            },
-          },
-          (res) => {
-            if (res.statusCode !== 200) {
-              res.resume();
-              reject(new Error(`Request failed with status ${res.statusCode}`));
-              return;
-            }
-
-            let data = "";
-            let receivedBytes = 0;
-            res.setEncoding('utf8');
-            res.on('error', reject);
-            res.on('aborted', () => reject(new Error('The update connection was interrupted.')));
-            res.on("data", (chunk) => {
-              receivedBytes += Buffer.byteLength(chunk);
-              if (receivedBytes > 1024 * 1024) {
-                const error = new Error('The update response was too large.');
-                reject(error);
-                req.destroy(error);
-                return;
-              }
-              data += chunk;
-            });
-            res.on("end", () => resolve(data));
-          }
-        )
-        .on("error", reject);
-      req.setTimeout(10000, () => {
-        req.destroy(new Error("Request timed out"));
-      });
-    });
-
-    const latestRelease = JSON.parse(response);
-    const result = releaseInfo(latestRelease, currentVersion);
-    updateAvailable = result.available;
-    verifiedReleaseUrl = result.available ? result.releaseUrl : null;
-
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("update-status", result);
-    }
-
-    return result;
-  } catch (error) {
-    console.error("Failed to check for updates:", error);
-    updateAvailable = false;
-    verifiedReleaseUrl = null;
-    const result = { available: false, currentVersion: APP_VERSION,
-      error: 'Could not check for updates. Check your internet connection and try again.' };
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update-status', result);
-    return result;
+const updater = createUpdater(APP_VERSION, status => {
+  if (rendererReadyForAlerts && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update-status', status);
   }
-}
-
-const sendAppVersion = async () => {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const currentVersion = APP_VERSION;
-    mainWindow.webContents.send("update-status", {
-      currentVersion: currentVersion,
-    });
-  }
-};
+});
 
 if (gotTheLock) {
   app.whenReady().then(async () => {
@@ -1092,7 +1004,7 @@ if (gotTheLock) {
     globalShortcut.unregisterAll();
     windowsSynthesis?.abort();
     clearInterval(appScanInterval);
-    clearInterval(updateCheckInterval);
+    updater.stop();
     reminders.forEach(clearReminderTimeout);
     timers?.stop();
     if (!speech.shuttingDown) {
@@ -1112,17 +1024,8 @@ if (gotTheLock) {
   const hotkeyResult = registerAssistantHotkey(settings.assistantHotkey);
   if (!hotkeyResult.success) logSpeech('hotkey-registration-failed', { message: hotkeyResult.error });
 
-  sendAppVersion();
-
-  // Check for updates once shortly after launch, then periodically while
-  // the app stays open, so a long-running session still notices a new
-  // release without needing a full restart.
-  setTimeout(() => {
-    checkForUpdates();
-  }, 5000);
-  updateCheckInterval = setInterval(() => {
-    checkForUpdates();
-  }, UPDATE_CHECK_INTERVAL_MS);
+  updater.start();
+  powerMonitor.on('resume', updater.resume);
 });
 }
 
@@ -2316,13 +2219,24 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
   });
 
   ipcMain.handle("check-for-updates", async () => {
-    return await checkForUpdates();
+    return updater.check();
   });
 
   ipcMain.handle('open-update-release', async () => {
-    if (!verifiedReleaseUrl) return { success: false, error: 'Check for updates again before opening the release.' };
-    try { await shell.openExternal(verifiedReleaseUrl); return { success: true }; }
-    catch (_) { return { success: false, error: 'Could not open your browser. Try again.' }; }
+    const url = updater.releaseUrl;
+    if (!url) return { success: false };
+    try {
+      if (isLinux) await linux.openReleasePage(url, shell);
+      else await shell.openExternal(url);
+      return { success: true };
+    } catch { return { success: false }; }
+  });
+
+  ipcMain.handle('copy-update-release', () => {
+    const url = updater.releaseUrl;
+    if (!url) return false;
+    require('electron').clipboard.writeText(url);
+    return true;
   });
 
   ipcMain.handle("eva-voice-status", () => {
@@ -2854,6 +2768,7 @@ function createWindow() {
     }
     rendererReadyForAlerts = true;
     event.sender.send('alert-state', alerts.state());
+    event.sender.send('update-status', updater.status);
     for (const [channel, details] of pendingRendererAlerts.splice(0)) sendRendererAlert(channel, details);
   };
   ipcMain.on('renderer-ready', onRendererReady);

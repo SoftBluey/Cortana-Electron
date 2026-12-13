@@ -22,11 +22,29 @@ test('system languages pick the closest available locale file', () => {
 });
 
 test('missing or empty translations fall back to English', () => {
-  i18n.use({ Home: 'Startseite', Notebook: '' });
+  i18n.use({ Home: 'Startseite', Notebook: '  ' });
   assert.equal(i18n.localize('Home'), 'Startseite');
   assert.equal(i18n.localize('  Home\n '), 'Startseite');
   assert.equal(i18n.localize('Notebook'), 'Notebook');
   assert.equal(i18n.localize('toString'), 'toString');
   i18n.use(null);
   assert.equal(i18n.localize('Home'), 'Home');
+});
+
+test('bundled translations use supported filenames, plain strings and matching placeholders', () => {
+  const folder = path.join(__dirname, '..', 'locales');
+  const placeholders = text => (text.match(/\{[a-zA-Z]+\}/g) || []).sort();
+  const names = new Set();
+  for (const file of fs.readdirSync(folder).filter(name => name.endsWith('.json'))) {
+    assert.match(file, /^[a-zA-Z]{2,3}(?:[-_][a-zA-Z\d]+)*\.json$/);
+    const locale = file.toLowerCase().replaceAll('_', '-');
+    assert.ok(!names.has(locale), 'Duplicate locale ' + file);
+    names.add(locale);
+    const messages = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
+    assert.ok(messages && typeof messages === 'object' && !Array.isArray(messages), file);
+    for (const [key, value] of Object.entries(messages)) {
+      assert.equal(typeof value, 'string', file + ' / ' + key);
+      if (value.trim()) assert.deepEqual(placeholders(value), placeholders(key), file + ' / ' + key);
+    }
+  }
 });

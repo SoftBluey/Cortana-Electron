@@ -1543,7 +1543,7 @@ input:checked + .slider:before {
 }
 
 #update-available {
-    margin-top: 10px;
+    margin: 10px 0 12px;
 }
 
 #update-button {
@@ -1567,7 +1567,7 @@ body.movable-mode #settings-btn {
     right: 0;
 }
 #reminder-time-input { font-size: 16px; min-width: 0; }
-#cortana-alert, #cortana-alert-confirmation {
+#update-alert, #cortana-alert, #cortana-alert-confirmation {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);
     margin: 0;
@@ -1577,7 +1577,7 @@ body.movable-mode #settings-btn {
     overflow-wrap: anywhere;
     animation: alertEntrance var(--motion-enter) var(--motion-ease) both;
 }
-#cortana-alert {
+#update-alert, #cortana-alert {
     max-height: min(176px, 45vh);
     padding: 12px 12px 8px 0;
     overflow-y: auto;
@@ -1592,7 +1592,7 @@ body.movable-mode #settings-btn {
     from { transform: translateY(12px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
-#cortana-alert.alert-exiting, #cortana-alert-confirmation.alert-exiting {
+#update-alert.alert-exiting, #cortana-alert.alert-exiting, #cortana-alert-confirmation.alert-exiting {
     animation: alertExit var(--motion-exit) cubic-bezier(.7, 0, 1, .5) both;
     pointer-events: none;
 }
@@ -1600,6 +1600,17 @@ body.movable-mode #settings-btn {
     from { transform: var(--alert-exit-transform, none); opacity: var(--alert-exit-opacity, 1); }
     to { transform: translateY(100%); opacity: 0; }
 }
+/* Keep the notice queued behind time-sensitive messages and out of the compact window. */
+body:is(.slim-mode, .first-run-visible) #update-alert,
+#app-container:has(#settings-container.visible) #update-alert,
+.search-container:has(:is(#cortana-alert, #cortana-alert-confirmation, #speech-feedback):not([hidden])) #update-alert {
+    display: none;
+}
+.update-icon { text-align: center; padding-top: 2px; color: var(--text-color); }
+:root:not(.linux) .update-icon::before { content: "\E895"; font: 21px/1 var(--cortana-icon-font); }
+:root:not(.linux) .update-icon svg { display: none; }
+#update-alert { max-height: min(208px, 45vh); }
+#update-hint { margin-top: 6px; font-size: 13px; }
 .alert-clock {
     padding-top: 4px;
     text-align: center;
@@ -1608,9 +1619,9 @@ body.movable-mode #settings-btn {
 }
 #cortana-alert-confirmation .alert-clock { padding: 0; font-size: 16px; }
 .alert-content p { margin: 0; }
-#cortana-alert-title { color: var(--text-color); font: 20px/1.2 'Segoe UI Semilight', 'Segoe UI', sans-serif; }
-.linux #cortana-alert-title, .linux .alert-actions button { font-family: var(--cortana-text-font); }
-#cortana-alert-label { margin-top: 4px; font-size: 14px; line-height: 1.3; }
+#update-title, #cortana-alert-title { color: var(--text-color); font: 20px/1.2 'Segoe UI Semilight', 'Segoe UI', sans-serif; }
+.linux #update-title, .linux #cortana-alert-title, .linux .alert-actions button { font-family: var(--cortana-text-font); }
+#update-label, #cortana-alert-label { margin-top: 4px; font-size: 14px; line-height: 1.3; }
 #cortana-alert-queue { margin-top: 4px; color: #bcbcbc; font-size: 12px; }
 .alert-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .alert-actions button {
@@ -1624,11 +1635,11 @@ body.movable-mode #settings-btn {
     transition: background-color 120ms linear;
     -webkit-app-region: no-drag;
 }
-.alert-actions #alert-dismiss { background: var(--primary-color); color: var(--primary-text-color); }
+.alert-actions :is(#alert-dismiss, #update-open) { background: var(--primary-color); color: var(--primary-text-color); }
 .alert-actions button:hover { background: #464646; }
-.alert-actions #alert-dismiss:hover { background: color-mix(in srgb, var(--primary-color), white 15%); }
-.alert-actions button:active, .alert-actions #alert-dismiss:active { background: #505050; }
-.alert-actions #alert-dismiss:focus-visible { outline-color: var(--primary-text-color); }
+.alert-actions :is(#alert-dismiss, #update-open):hover { background: color-mix(in srgb, var(--primary-color), white 15%); }
+.alert-actions button:active, .alert-actions :is(#alert-dismiss, #update-open):active { background: #505050; }
+.alert-actions :is(#alert-dismiss, #update-open):focus-visible { outline-color: var(--primary-text-color); }
 .alert-actions button:disabled { opacity: .6; cursor: default; }
 #cortana-alert-error { margin-top: 8px; font-size: 13px; }
 #speech-feedback { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 2px solid var(--primary-color); background: #242424; color: white; font-size: 13px; line-height: 1.5; max-height: 180px; overflow-y: auto; }

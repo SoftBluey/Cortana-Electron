@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..'), output = path.join(root, '.verificat
 fs.mkdirSync(output, { recursive: true });
 app.setPath('userData', fs.mkdtempSync(path.join(output, 'weather-update-')));
 app.setAppPath(root); app.setLoginItemSettings = () => {};
-fs.writeFileSync(path.join(app.getPath('userData'), 'settings.json'), JSON.stringify({firstRunComplete:true,firstRunRelease:'8.1.0',openAtLogin:false,heyCortana:false,isMovable:true}));
+fs.writeFileSync(path.join(app.getPath('userData'), 'settings.json'), JSON.stringify({firstRunComplete:true,firstRunRelease:'8.1.0',openAtLogin:false,heyCortana:false,isMovable:!process.argv.includes('--classic')}));
 const label = process.argv.find(value => value.startsWith('--label='))?.slice(8) || 'weather-update';
 const version = require('../package.json').version, checks = [], errors = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -113,6 +113,9 @@ app.whenReady().then(async () => {
     // Let the app's launch-time update check finish so the mocked checks below do not join it.
     await js('await cortana.checkForUpdates();');
     const originalGet=https.get, originalOpen=shell.openExternal;
+    const linux = process.platform === 'linux' && require('../lib/linux');
+    const originalLinuxOpen = linux.openReleasePage;
+    if (linux) linux.openReleasePage = url => shell.openExternal(url);
     let fixture, calls=0, opened=[];
     shell.openExternal=async url=>{opened.push(url);};
     https.get=(url,options,callback)=>{
@@ -138,6 +141,43 @@ app.whenReady().then(async () => {
         const result=await js("const banner=document.getElementById('update-available'),button=document.getElementById('update-button');const visible=banner.style.display==='block'&&!button.disabled&&banner.textContent.includes('99.0.0');button.click();await new Promise(r=>setTimeout(r,50));return visible;");
         return result&&opened.length===1&&opened[0]===release('v99.0.0').html_url;
       });
+      await run('Update popup waits for reminders, is silent and can be dismissed per version', async () => {
+        const visible = await js(`
+          closeSettings(true);
+          const panel = document.getElementById('update-alert');
+          const shown = () => panel.getClientRects().length && !panel.inert;
+          if (!shown() || alertAudio || activeAlert || !panel.textContent.includes('99.0.0')) return false;
+          renderAlert({alert:{id:'test', kind:'timer', label:'Tea', played:true},waiting:0});
+          if(shown() || document.getElementById('cortana-alert').hidden) return false;
+          renderAlert({alert:null,waiting:0});
+          await new Promise(r=>setTimeout(r,550));
+          return !!shown() && !alertAudio && document.getElementById('update-hint').hidden;
+        `);
+        if (!visible) return false;
+        fs.writeFileSync(path.join(output, label + '-alert.png'), (await win.webContents.capturePage()).toPNG());
+        const dismissed = await js(`
+          const button=document.getElementById('update-dismiss');button.focus();button.click();
+          await cortana.checkForUpdates();
+          await new Promise(r=>setTimeout(r,300));
+          return document.getElementById('update-alert').hidden && !document.getElementById('update-button').disabled;
+        `);
+        fixture={release:release('v99.0.1')};
+        return dismissed && js("await cortana.checkForUpdates();return !document.getElementById('update-alert').hidden;");
+      });
+      await run('Browser failure offers a copy action and keeps the update usable', async () => {
+        shell.openExternal=async()=>{throw Error('No browser');};
+        return js("await document.getElementById('update-open').onclick();return !document.getElementById('update-copy').hidden && !document.getElementById('update-open').disabled && document.getElementById('update-hint').textContent.includes('Could not open');");
+      });
+      await run('Copy action uses the verified page even if a renderer supplies a different URL', async () => {
+        const { clipboard } = require('electron');
+        const original = clipboard.writeText;
+        let copied;
+        try {
+          clipboard.writeText = value => { copied = value; };
+          return await js("return cortana.copyUpdateRelease('https://example.com/');") && copied === release('v99.0.1').html_url;
+        } finally { clipboard.writeText = original; }
+      });
+      await js("await showSettingsUI();");
       for(const tag of ['v'+version,'v1.0.0']){
         fixture={release:release(tag)};
         await run('Equal or older release cannot offer a downgrade ('+tag+')',()=>js("const result=await cortana.checkForUpdates();return !result.error&&!result.available&&document.getElementById('update-available').style.display==='none'&&document.getElementById('update-button').disabled;"));
@@ -146,7 +186,7 @@ app.whenReady().then(async () => {
       for(const [name,value]of failures){fixture=value;await run('Update check recovers safely from '+name,()=>js(`await document.getElementById('check-updates-button').onclick();const result=await cortana.openUpdateRelease();return !document.getElementById('check-updates-button').disabled&&document.getElementById('update-feedback').textContent.includes('Could not check')&&document.getElementById('update-button').disabled&&!result.success;`));}
       fixture={release:release('v'+version)};
       await run('Retry after an update failure restores the normal UI',()=>js("await document.getElementById('check-updates-button').onclick();return document.getElementById('update-feedback').textContent.includes('latest release')&&!document.getElementById('check-updates-button').disabled;"));
-    }finally{https.get=originalGet;shell.openExternal=originalOpen;}
+    }finally{https.get=originalGet;shell.openExternal=originalOpen;if(linux)linux.openReleasePage=originalLinuxOpen;}
     fs.writeFileSync(path.join(output,label+'.json'),JSON.stringify({checks,errors},null,2));
     console.log('WEATHER_UPDATE_RESULT',JSON.stringify({passed:checks.filter(c=>c.passed).length,total:checks.length,errors}));
     app.exit(errors.length?1:0);

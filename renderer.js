@@ -1000,26 +1000,68 @@ window.addEventListener('DOMContentLoaded', async () => {
     const updateButton = document.getElementById('update-button');
     const currentVersionSpan = document.getElementById('current-version');
 
-    let displayedVersion = '';
-    function renderUpdateStatus({ available, currentVersion, remoteVersion, error }) {
-        if (currentVersion) { displayedVersion = currentVersion; currentVersionSpan.textContent = currentVersion; }
-        // A version-only startup message must not erase a completed update check.
+    const popup = document.getElementById('update-alert');
+    const openButton = document.getElementById('update-open');
+    const copyButton = document.getElementById('update-copy');
+    const updateHint = document.getElementById('update-hint');
+    const feedback = document.getElementById('update-feedback');
+    const checked = document.getElementById('update-checked');
+    let offeredVersion = '', dismissedVersion = '', opening = false;
+    try { dismissedVersion = localStorage.getItem('dismissedUpdate'); } catch {}
+
+    function renderUpdateStatus({ available, currentVersion, remoteVersion, error, checkedAt, retryAt }) {
+        if (currentVersion) currentVersionSpan.textContent = currentVersion;
         if (available === undefined && !error) return;
         updateAvailableDiv.style.display = available ? 'block' : 'none';
-        updateButton.disabled = !available;
-        const feedback = document.getElementById('update-feedback');
-        feedback.textContent = error || (available ? 'Download and install the update from its release page.' :
-            remoteVersion === displayedVersion ? 'You have the latest release.' : 'No newer release is available.');
-        if (available) updateAvailableDiv.querySelector('.update-message').textContent = 'Version ' + remoteVersion + ' is available.';
+        updateButton.disabled = !available || opening;
+        checked.textContent = checkedAt ? localize('Last checked {time}').replace('{time}', new Date(checkedAt).toLocaleString()) :
+            retryAt ? localize('Trying again at {time}').replace('{time}', new Date(retryAt).toLocaleString()) : '';
+        feedback.textContent = error ? localize('Could not check for updates. Try again later.') :
+            available ? localize('Download and install the update from its release page.') :
+            remoteVersion === currentVersionSpan.textContent ? localize('You have the latest release.') : localize('No newer release is available.');
+        if (offeredVersion !== remoteVersion) copyButton.hidden = updateHint.hidden = true;
+        offeredVersion = available ? remoteVersion : '';
+        if (available) {
+            const message = localize('Version {version} is available.').replace('{version}', remoteVersion);
+            updateAvailableDiv.querySelector('.update-message').textContent = message;
+            document.getElementById('update-label').textContent = 'Cortana Electron ' + remoteVersion;
+        }
+        if (offeredVersion && dismissedVersion !== offeredVersion) showAlertPanel(popup);
+        else if (!popup.hidden) void hideAlertPanel(popup);
     }
-    updateButton?.addEventListener('click', async () => {
+
+    document.getElementById('update-dismiss').onclick = () => {
+        dismissedVersion = offeredVersion;
+        try { localStorage.setItem('dismissedUpdate', dismissedVersion); } catch {}
+        if (popup.contains(document.activeElement)) searchBar.focus({ preventScroll: true });
+        void hideAlertPanel(popup);
+    };
+    function showUpdateHint(message, fromPopup) {
+        feedback.textContent = message;
+        if (!fromPopup) return;
+        updateHint.textContent = message;
+        copyButton.hidden = updateHint.hidden = false;
+    }
+    openButton.onclick = updateButton.onclick = async function() {
+        if (opening || !offeredVersion) return;
+        const version = offeredVersion;
+        opening = updateButton.disabled = openButton.disabled = true;
         const result = await ipcRenderer.invoke('open-update-release').catch(() => ({ success: false }));
-        if (!result.success) document.getElementById('update-feedback').textContent = result.error || 'Could not open your browser. Try again.';
-    });
+        opening = openButton.disabled = false;
+        updateButton.disabled = !offeredVersion;
+        if (version === offeredVersion) showUpdateHint(result.success ?
+            localize('If the page didn’t open, copy the link into your browser.') :
+            localize('Could not open your browser. Copy the update link and try it there.'), this === openButton);
+    };
+    copyButton.onclick = document.getElementById('copy-update').onclick = async function() {
+        const version = offeredVersion;
+        const copied = await ipcRenderer.invoke('copy-update-release').catch(() => false);
+        if (version === offeredVersion) showUpdateHint(copied ? localize('Update link copied.') : localize('Could not copy the link. Check for updates again.'), this === copyButton);
+    };
     const checkButton = document.getElementById('check-updates-button');
     checkButton.onclick = async () => {
         checkButton.disabled = true;
-        document.getElementById('update-feedback').textContent = 'Checking for updates...';
+        feedback.textContent = localize('Checking for updates...');
         try { renderUpdateStatus(await ipcRenderer.invoke('check-for-updates')); }
         catch (_) { renderUpdateStatus({ available: false, error: 'Could not check for updates. Try again.' }); }
         finally { checkButton.disabled = false; }

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const vm = require('node:vm');
-const { releaseInfo } = require('../lib/release');
+const { fetchLatestRelease } = require('../lib/updater');
 
 const source = fs.readFileSync(require.resolve('../main.js'), 'utf8').replace(/\r\n/g, '\n');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -42,24 +42,22 @@ async function fixture({ lookupDelay = 0 } = {}) {
   };
   const handlers = {};
   const context = {
-    https, Buffer, URL, setTimeout, clearTimeout, console: { error() {} }, releaseInfo, mainWindow: null, isLinux: false,
-    APP_VERSION: '0.0.1', GITHUB_RELEASES_API_URL: 'https://api.github.com/repos/SoftBluey/Cortana-Electron/releases/latest',
+    https, Buffer, URL, setTimeout, clearTimeout, console: { error() {} }, isLinux: false, APP_VERSION: '0.0.1',
     parseDuckDuckGoHTML: html => html, ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
     http: { request: (options, callback) => http.request({ ...options, hostname: '127.0.0.1' }, callback) },
   };
   vm.runInNewContext([
-    between('async function fetchLatestRelease', 'const sendAppVersion'),
     between('function fetchDuckDuckGoResults', 'function parseDuckDuckGoHTML'),
     between("ipcMain.handle('search-suggestions'", "ipcMain.handle('release-tts-file'"),
     between('function queryEverything', "ipcMain.handle(\n  'open-application-fallback'"),
     between('ipcMain.handle("wikipedia-lookup"', 'ipcMain.handle("create-calendar-event"'),
-    'this.fetchLatestRelease = fetchLatestRelease; this.fetchDuckDuckGoResults = fetchDuckDuckGoResults; this.queryEverything = queryEverything;',
+    'this.fetchDuckDuckGoResults = fetchDuckDuckGoResults; this.queryEverything = queryEverything;',
   ].join('\n'), context);
   // Start listening only after the fixture has compiled successfully.
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
   return {
-    port, handlers, ...context,
+    port, handlers, ...context, fetchLatestRelease: () => fetchLatestRelease('0.0.1', null, https),
     close: () => { agent.destroy(); server.closeAllConnections(); server.close(); },
   };
 }
@@ -80,7 +78,7 @@ test('search, suggestion, Wikipedia and Everything replies keep characters split
 test('a slow name lookup does not cut update, search and Wikipedia requests short at the agent socket timeout', async () => {
   const f = await fixture({ lookupDelay: 300 });
   try {
-    const update = await f.fetchLatestRelease();
+    const { result: update } = await f.fetchLatestRelease();
     assert.equal(update.error, undefined);
     assert.equal(update.remoteVersion, '1.0.0');
     assert.equal(await f.fetchDuckDuckGoResults('zurich'), '<p>Zürich café</p>');

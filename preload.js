@@ -47,6 +47,7 @@ api.openActionPath = (...args) => ipcRenderer.invoke('open-action-path',...args)
 api.openActionUrl = (...args) => ipcRenderer.invoke('open-action-url',...args);
 api.openApplicationFallback = (...args) => ipcRenderer.invoke('open-application-fallback',...args);
 api.openLocalFolder = (...args) => ipcRenderer.invoke('open-local-folder',...args);
+api.copyUpdateRelease = () => ipcRenderer.invoke('copy-update-release');
 api.openUpdateRelease = (...args) => ipcRenderer.invoke('open-update-release',...args);
 api.removeReminder = (...args) => ipcRenderer.invoke('remove-reminder',...args);
 api.resetAllSettings = (...args) => ipcRenderer.invoke('reset-all-settings',...args);

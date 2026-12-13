@@ -539,9 +539,12 @@
                     <button id="update-button" class="settings-button">
                       Open update page
                     </button>
+                    <button id="copy-update" class="settings-button" type="button">Copy update link</button>
                   </div>
                   <p id="update-status">Version <span id="current-version"></span></p>
-                  <button id="check-updates-button" class="settings-button">Check for updates</button><p id="update-feedback" role="status" class="setting-hint"></p>
+                  <button id="check-updates-button" class="settings-button">Check for updates</button>
+                  <p id="update-feedback" role="status" class="setting-hint"></p>
+                  <p id="update-checked" class="setting-hint"></p>
                   <button id="first-run-replay" class="settings-button" type="button">Take a tour</button>
                   <div class="setting-item">
                     <label for="startup-toggle" data-linux="Start at sign-in">Start with Windows</label>
@@ -655,6 +658,25 @@
       </div>
       <div id="search-panel-viewport"><div id="search-panel" class="search-panel" role="listbox" aria-label="Search suggestions" inert></div></div>
       <div class="search-container">
+        <section id="update-alert" aria-labelledby="update-title" hidden>
+          <span class="update-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M21 4v6h-6M3 20v-6h6M21 10a9.25 9.25 0 0 0-17-3M3 14a9.25 9.25 0 0 0 17 3"/>
+            </svg>
+          </span>
+          <div class="alert-content">
+            <div role="status" aria-atomic="true">
+              <p id="update-title">Update available</p>
+              <p id="update-label"></p>
+            </div>
+            <div class="alert-actions">
+              <button id="update-open" type="button">Open update page</button>
+              <button id="update-dismiss" type="button">Dismiss</button>
+              <button id="update-copy" type="button" hidden>Copy update link</button>
+            </div>
+            <p id="update-hint" role="status" hidden></p>
+          </div>
+        </section>
         <section id="cortana-alert" aria-label="Cortana alert" hidden>
           <span class="alert-clock" aria-hidden="true">&#xE121;</span>
           <div class="alert-content">

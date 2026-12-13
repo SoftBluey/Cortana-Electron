@@ -37,12 +37,42 @@ changing interface text, run `node scripts/extract-strings.cjs` to regenerate it
 matching the system language and falls back to English for any missing or empty
 string.
 
-To translate with Weblate, add a component with the file format **JSON file**,
-the file mask `locales/*.json` and the monolingual base file `locales/en.json`.
+Only English ships so far. Translation currently covers the interface markup
+and text passed through `localize()`. Spoken replies, command phrases and voice
+recognition are still English. To contribute without a website, submit a pull
+request with a UTF-8 JSON object such as `locales/de.json`. Keep the English keys
+and placeholders such as `{version}` and `{time}` intact. Translate the values
+as plain text. A partial file is fine.
 
-Translation currently covers the interface markup and the text `renderer.js`
-passes through `localize()`. Spoken replies and command phrases are still English,
-and voice commands are only recognised in English.
+### Running a translation website
+
+Weblate is optional. The app reads only the files bundled with each build.
+People receive reviewed translations when they install a build containing them.
+A website outage has no effect on startup, language selection or update checks.
+
+1. Create a Weblate project and a component for this repository's `main`
+   branch. Use [GitHub pull requests](https://docs.weblate.org/en/latest/vcs.html)
+   and a separate translation branch or fork. Limit the integration to this
+   repository. Keep the bot credentials on the service.
+2. Select [JSON file](https://docs.weblate.org/en/latest/formats/json.html),
+   English as the source language, `locales/*.json` as the file mask and
+   `locales/en.json` as the monolingual base. Generate English in the repo.
+   Have Weblate pull changes after merges using a webhook or periodic sync.
+3. Review the translated JSON in a PR. Check the keys and placeholders,
+   run `node scripts/extract-strings.cjs --check` and `npm test`, then try
+   the language in both window modes, including longer labels. Merge the
+   reviewed files before building.
+
+### Retiring or moving the site
+
+Pause edits, commit and push pending translations from Weblate, then review
+the last PR and check that the wanted files are on `main`. Export any work
+still in review. Git alone won't preserve suggestions, accounts or translation
+memory. Keep a private [Weblate backup](https://docs.weblate.org/en/latest/admin/backup.html)
+if you might restore the service. Remove the webhook, revoke the integration's
+repository access and tokens, and point contributors to GitHub PRs before
+retiring the host. Leave `locales/` in the repo and package. No app migration
+or emergency release is needed.
 
 ## Windows 10 design references
 

@@ -16,12 +16,12 @@ Cortana keeps your Notebook and settings on your PC. Some features send informat
 | Search | Google can receive unfinished text for search suggestions, independently of the browser search engine. Embedded results send your query to DuckDuckGo. Browser searches send it to the engine you selected. |
 | Weather and air quality | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and, for weather, your unit choices. Time lookups for cities use local data. |
 | Wikipedia and file search | Wikipedia receives the article query and the title used for the extract lookup. The optional Everything integration sends file search queries to the Everything service on localhost. |
-| Updates and external links | The app checks GitHub shortly after launch, periodically while running and when you check manually. It can open the release page in your browser. Opening external links also connects your browser to those sites. |
+| Updates and external links | The app checks GitHub for the latest stable release shortly after launch, every six hours while running, after a missed check on resume and when you check manually. Failed checks retry with increasing delays. Dismissing an update stores the version locally. You can open the release page in your browser or copy its URL to the clipboard. Opening external links also connects your browser to those sites. |
 
 Each online service handles the information it receives under its own terms and privacy policy.
 
 ## What stays on your PC
 
-Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, collections, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a local calendar file when you choose to export a reminder.
+Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, collections, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a temporary local calendar file for your calendar app. Cortana tries to remove it on the next launch. Interface translations load locally from the app. Cortana does not contact a translation website.
 
 Speech diagnostics are logged locally. **Settings → Troubleshooting → Copy speech diagnostics** copies recent events and environment details to your clipboard for you to review and share. The report can include the Windows build, runtime versions, audio device details, microphone permissions, file paths, speech stages and error details. The report is designed to omit recognized speech and API keys. Review it for personal details before posting, especially paths and device names.

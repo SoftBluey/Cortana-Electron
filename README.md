@@ -45,6 +45,10 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Search and optional AI.** DuckDuckGo results appear inside Cortana. The browser search engine setting applies when you send a search to your browser. Built-in commands work without an AI account. If you want AI replies for other questions, connect an OpenAI-compatible provider in Settings or choose a local server such as Ollama or LM Studio. Questions handled by AI go to the provider you select. Search suggestions can send what you type to Google before you submit it. See the [privacy notes](PRIVACY.md) for details on speech, search, weather and other online features.
 
+**Updates.** Cortana checks GitHub for stable releases shortly after launch and every six hours while running. A quiet notice above the search box shows the new version. Dismiss it to hide that version’s notice. You can still open **Settings → System** to check again, open the release page or copy its link into your browser. You choose when to download and install the update.
+
+**Interface translations.** English is currently included. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub. Cortana reads translations from the installed app and uses English for missing text. Voice commands are still in English.
+
 ## Things to try
 
 - “Create a shopping list”, then “add milk to my shopping list”.
