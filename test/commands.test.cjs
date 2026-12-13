@@ -122,3 +122,25 @@ test('timer phrasing does not consume other commands or malformed durations', ()
   }
   assert.equal(fixture.calls.length, 0);
 });
+
+test('a timer confirmation still returns the orb to idle when the timer fires during it', async () => {
+  const code = source.slice(source.indexOf('async function startTimer('), source.indexOf('const UNIT_CONVERSIONS ='));
+  const spoken = [];
+  let finished = 0;
+  const element = () => ({ style: {} });
+  const context = vm.createContext({
+    activeTimerId: null, timerCountdownInterval: null, timerEndTime: null, timerDuration: null, activeTimerLabel: null,
+    stopTimerPanelInterval() {}, anim: { goToState() {} }, AnimationState: {},
+    ipcRenderer: { invoke: async channel => channel === 'start-timer' ? { success: true, id: 1, endTime: 1000 } : { active: false } },
+    speak: (text, callback) => spoken.push(callback), onActionFinished: () => finished++,
+    resultsDisplay: { appendChild() {} }, searchBar: {}, windowVisible: false,
+    document: { hidden: true, createElement: element, getElementById: element },
+    setInterval: () => 0, clearInterval() {},
+  });
+  vm.runInContext(code, context);
+  await vm.runInContext("startTimer(1, 'second', 1000)", context);
+  // A ring-until-dismissed or hidden 'timer-fired' clears the timer without speaking.
+  vm.runInContext('timerEndTime = null; activeTimerId = null', context);
+  spoken[0]();
+  assert.equal(finished, 1);
+});

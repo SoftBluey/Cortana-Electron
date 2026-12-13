@@ -6,6 +6,9 @@ const policy = require('../lib/voice-policy');
 const { createSpeakerOutput } = require('../lib/audio-device-policy');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
 const speech = source.slice(source.indexOf('let currentSpeechAudio ='), source.indexOf('function onActionFinished()'));
+const startSpeechUI = source.slice(source.indexOf('function startSpeechUI()'), source.indexOf('function startSpeechRecognition()'));
+const drumrollStart = source.indexOf('() =>', source.indexOf('handler', source.indexOf('regex: /^(drum ?roll)')));
+const drumroll = source.slice(drumrollStart, source.indexOf('\n        }', drumrollStart) + 10);
 
 function fixture(voiceTimeout = 2000) {
   const synthesis = new EventTarget(), utterances = [], errors = [], sent = [];
@@ -90,4 +93,48 @@ test('an Edge media error and rejected play promise start only one local fallbac
   assert.equal(f.utterances.length, 1);
   assert.match(f.message.textContent, /Using your Windows voice for this reply/);
   assert.equal(f.context.edgeVoice, 'en-US-JennyNeural');
+});
+
+test('a drumroll interrupted by listening stops and cannot finish the newer request', async () => {
+  const f = fixture();
+  let finished = 0;
+  const cue = () => Object.assign(new EventTarget(), {
+    paused: true, currentTime: 0, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
+  });
+  const states = [];
+  const element = { hidden: false, classList: { add() {} } };
+  Object.assign(f.context, {
+    assistantRequestGeneration: 1, speechUiGeneration: 0, firstRun: null, finishSpeakingTimeout: null, blurCleanupTimer: null,
+    onActionFinished: () => finished++,
+    displayAndSpeak: (text, callback) => callback(), drumrollSound: cue(), requestSound: cue(), onSound: cue(),
+    setAlertListening() {}, setSpeechDiagnosticStatus() {}, playListeningSound() {}, hideSearchPanel() {},
+    stopSpeechVisualizer() {}, renderSpeechText() {}, speechShuffle() {}, setInterval: () => 0, clearTimeout,
+    micBtn: element, searchBar: element, recognitionEngine: 'sherpa-onnx',
+    anim: { goToState: state => states.push(state) }, AnimationState: { LISTENING_BEGIN: 'listening' },
+  });
+  f.context.document.getElementById = () => element;
+  vm.runInContext('function playCue(audio, { rewind = true, isCurrent } = {}) { void speakerOutput.play(audio, { rewind, isCurrent }); }', f.context);
+  vm.runInContext(startSpeechUI, f.context);
+  const play = vm.runInContext(`(${drumroll})`, f.context);
+  const sound = f.context.drumrollSound;
+  play();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sound.paused, false);
+  sound.currentTime = 2;
+  vm.runInContext('startSpeechUI()', f.context);
+  assert.deepEqual(states, ['listening']);
+  assert.equal(sound.paused, true);
+  assert.equal(sound.currentTime, 0);
+  sound.onended?.();
+  assert.equal(finished, 0);
+  // Settings, the Notebook or another query also start a newer request without listening.
+  play();
+  await new Promise(resolve => setImmediate(resolve));
+  vm.runInContext('++assistantRequestGeneration', f.context);
+  sound.onended();
+  assert.equal(finished, 0);
+  play();
+  await new Promise(resolve => setImmediate(resolve));
+  sound.onended();
+  assert.equal(finished, 1);
 });

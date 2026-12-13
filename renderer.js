@@ -1230,6 +1230,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         finishSpeakingTimeout = null;
         speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
+        speakerOutput.stop(drumrollSound);
+        drumrollSound.currentTime = 0;
         isBusy = false;
         speechActive = true;
         speechReady = recognitionEngine !== 'sherpa-onnx';
@@ -4524,9 +4526,11 @@ const priorityCommands = [
     {
         regex: /^(drum ?roll)(,)?( please)?(!|\.|\?)?$/i,
         handler: () => {
+            const generation = assistantRequestGeneration;
+            const current = () => generation === assistantRequestGeneration;
             const playDrumroll = () => {
-                playCue(drumrollSound, { rewind: false });
-                drumrollSound.onended = onActionFinished;
+                playCue(drumrollSound, { rewind: false, isCurrent: current });
+                drumrollSound.onended = () => { if (current()) onActionFinished(); };
             };
             displayAndSpeak("Here goes nothing!", playDrumroll, {}, false);
         }
@@ -5059,7 +5063,6 @@ async function startTimer(value, unit, ms, name = '') {
 
     anim.goToState(AnimationState.SPEAKING_BEGIN);
     speak(`${name ? name + ': ' : ''}Timer set for ${value} ${unit}${value !== 1 ? 's' : ''}.`, () => {
-      if (!timerEndTime) return;
       onActionFinished();
     });
 
