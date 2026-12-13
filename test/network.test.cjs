@@ -1,0 +1,87 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const vm = require('node:vm');
+const { releaseInfo } = require('../lib/release');
+
+const source = fs.readFileSync(require.resolve('../main.js'), 'utf8');
+const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
+
+// Each reply is sent in two writes that split the UTF-8 bytes of "ü".
+const bodies = {
+  '/repos/SoftBluey/Cortana-Electron/releases/latest': JSON.stringify({ tag_name: 'v1.0.0', name: 'Zürich',
+    html_url: 'https://github.com/SoftBluey/Cortana-Electron/releases/tag/v1.0.0' }),
+  '/html/': '<p>Zürich café</p>',
+  '/complete/search': JSON.stringify(['z', ['Zürich café']]),
+  '/w/api.php?action=opensearch': JSON.stringify(['Zürich', ['Zürich']]),
+  '/w/api.php?action=query': JSON.stringify({ query: { pages: { 1: { title: 'Zürich', extract: 'Zürich café' } } } }),
+  '/?search=': JSON.stringify({ results: [{ name: 'Zürich café.txt' }] }),
+};
+
+async function fixture({ lookupDelay = 0 } = {}) {
+  const server = http.createServer((req, res) => {
+    const body = Buffer.from(Object.entries(bodies).find(([prefix]) => req.url.startsWith(prefix))[1]);
+    const split = body.indexOf(0xc3) + 1;
+    res.write(body.subarray(0, split));
+    setTimeout(() => res.end(body.subarray(split)), 20);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  // Like https.globalAgent, arms a socket timeout before DNS (scaled down from 5 s);
+  // no keep-alive so that every request goes through the slow name lookup.
+  const agent = new http.Agent({ timeout: 100 });
+  const lookup = (_host, options, callback) => setTimeout(() => options.all
+    ? callback(null, [{ address: '127.0.0.1', family: 4 }]) : callback(null, '127.0.0.1', 4), lookupDelay);
+  const https = {
+    get: (url, options, callback) => {
+      if (typeof options === 'function') [options, callback] = [{}, options];
+      const target = new URL(url);
+      return http.get(`http://fixture.test:${port}${target.pathname}${target.search}`, { ...options, agent, lookup }, callback);
+    },
+    request: (options, callback) => http.request({ ...options, hostname: 'fixture.test', port, agent, lookup }, callback),
+  };
+  const handlers = {};
+  const context = {
+    https, Buffer, URL, setTimeout, clearTimeout, console: { error() {} }, releaseInfo, mainWindow: null, isLinux: false,
+    APP_VERSION: '0.0.1', GITHUB_RELEASES_API_URL: 'https://api.github.com/repos/SoftBluey/Cortana-Electron/releases/latest',
+    parseDuckDuckGoHTML: html => html, ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
+    http: { request: (options, callback) => http.request({ ...options, hostname: '127.0.0.1' }, callback) },
+  };
+  vm.runInNewContext([
+    between('async function fetchLatestRelease', 'const sendAppVersion'),
+    between('function fetchDuckDuckGoResults', 'function parseDuckDuckGoHTML'),
+    between("ipcMain.handle('search-suggestions'", "ipcMain.handle('release-tts-file'"),
+    between('function queryEverything', "ipcMain.handle(\n  'open-application-fallback'"),
+    between('ipcMain.handle("wikipedia-lookup"', 'ipcMain.handle("create-calendar-event"'),
+    'this.fetchLatestRelease = fetchLatestRelease; this.fetchDuckDuckGoResults = fetchDuckDuckGoResults; this.queryEverything = queryEverything;',
+  ].join('\n'), context);
+  return {
+    port, handlers, ...context,
+    close: () => { agent.destroy(); server.closeAllConnections(); server.close(); },
+  };
+}
+
+test('search, suggestion, Wikipedia and Everything replies keep characters split across chunks', async () => {
+  const f = await fixture();
+  try {
+    assert.equal(await f.fetchDuckDuckGoResults('zurich'), '<p>Zürich café</p>');
+    assert.deepEqual([...await f.handlers['search-suggestions']({}, 'z')], ['Zürich café']);
+    const wiki = await f.handlers['wikipedia-lookup']({}, 'Zurich');
+    assert.equal(wiki.success, true);
+    assert.equal(wiki.title, 'Zürich');
+    assert.equal(wiki.extract, 'Zürich café');
+    assert.equal((await f.queryEverything('zurich', f.port)).results[0].name, 'Zürich café.txt');
+  } finally { f.close(); }
+});
+
+test('a slow name lookup does not cut update, search and Wikipedia requests short at the agent socket timeout', async () => {
+  const f = await fixture({ lookupDelay: 300 });
+  try {
+    const update = await f.fetchLatestRelease();
+    assert.equal(update.error, undefined);
+    assert.equal(update.remoteVersion, '1.0.0');
+    assert.equal(await f.fetchDuckDuckGoResults('zurich'), '<p>Zürich café</p>');
+    assert.equal((await f.handlers['wikipedia-lookup']({}, 'Zurich')).success, true);
+  } finally { f.close(); }
+});
