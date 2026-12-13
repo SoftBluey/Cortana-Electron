@@ -1,3 +1,5 @@
+// The daylight-saving cases use US transition dates; pin the zone so CI (UTC) exercises them.
+process.env.TZ='America/New_York';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {validNotebook}=require('../lib/preferences');

@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { createLocalSpeechHost, formatTranscript, stripWakePhrase } = require('../lib/local-speech');
 const { inputConfig, downmix, recoverableCaptureError, createModelCache, wakeCommandStart } = require('../lib/local-speech-worker');
 const { verifyModelFile, MODEL_FILES } = require('../lib/speech-model');
-const { ensureSpeechModel } = require('../scripts/ensure-speech-model.cjs');
+const { ensureSpeechModel, downloadModelFile } = require('../scripts/ensure-speech-model.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function fakeWorker() {
@@ -319,4 +319,41 @@ test('a failed model download retains existing bytes and removes only its tempor
     fetchFile: async () => new Response('', { status: 503 }) }), /HTTP 503/);
   assert.equal(await fs.readFile(filename, 'utf8'), 'Keep the previous file');
   assert.deepEqual(await fs.readdir(root), [MODEL_FILES[0].name]);
+});
+
+test('a slow model download may take longer than the response timeout while a stalled one is aborted', async t => {
+  const root = await directory(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // Model AbortSignal.timeout on the mocked clock as well, so a total-duration limit would show up here.
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), ms);
+    return controller.signal;
+  });
+  const file = { name: 'slow', size: 5, sha256: crypto.createHash('sha256').update('abcde').digest('hex'), url: 'https://example.invalid/slow' };
+  const serve = (chunks, gap) => async (_url, { signal }) => {
+    let sent = 0;
+    return new Response(new ReadableStream({
+      start(controller) { signal.addEventListener('abort', () => controller.error(signal.reason), { once: true }); },
+      async pull(controller) {
+        await new Promise(resolve => setTimeout(resolve, sent ? gap : 0));
+        if (sent < chunks.length) controller.enqueue(new TextEncoder().encode(chunks[sent++]));
+        else controller.close();
+      },
+    }));
+  };
+  const drive = async download => {
+    let settled = false;
+    const result = download.then(() => ({ ok: true }), error => ({ error })).finally(() => { settled = true; });
+    for (let i = 0; i < 200 && !settled; i++) { await tick(); t.mock.timers.tick(10000); }
+    return result;
+  };
+  // Five chunks 50 seconds apart: 200 seconds in total, well over the 180 second response timeout.
+  assert.deepEqual(await drive(downloadModelFile(root, file, serve(['a', 'b', 'c', 'd', 'e'], 50000))), { ok: true });
+  assert.equal(await fs.readFile(path.join(root, 'slow'), 'utf8'), 'abcde');
+  await fs.rm(path.join(root, 'slow'));
+  // A body that stops after its first chunk must still fail and leave no partial download behind.
+  const stalled = await drive(downloadModelFile(root, file, serve(['a', 'b'], 1e9)));
+  assert.match(stalled.error?.message, /stopped responding/);
+  assert.deepEqual(await fs.readdir(root), []);
 });
