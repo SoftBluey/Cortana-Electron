@@ -2,6 +2,8 @@ window.onerror = (msg, src, line, col, err) => {
     console.error('[renderer] Uncaught:', msg, src, line, err && err.stack);
 };
 
+const { localize } = CortanaI18n;
+
 let searchBar, searchIcon, searchPanel, micBtn, micIcon;
 let animationContainer, gifDisplay, resultsDisplay, contentWrapper;
 let webLinkContainer, webLink, webIcon;
@@ -5911,7 +5913,7 @@ function setNavigationPage(page) {
 function collapseNavigation() {
     document.getElementById('cortana-navigation').classList.remove('expanded');
     document.getElementById('navigation-toggle').setAttribute('aria-expanded', 'false');
-    document.getElementById('navigation-toggle').setAttribute('aria-label', 'Expand navigation');
+    document.getElementById('navigation-toggle').setAttribute('aria-label', localize('Expand navigation'));
 }
 // Period UWP page transitions keep shared controls and the background fixed.
 // Move the heading and body in two short, ordered regions.
@@ -5978,8 +5980,8 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     document.getElementById('notebook-sidebar').classList.toggle('organizer-open', page === 'overview');
     document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || 'About me';
     for (const item of document.querySelectorAll('.notebook-page')) item.hidden = item.id !== `notebook-${page}`;
-    document.getElementById('notebook-title').textContent = notebookTitles[page];
-    document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? 'Back to Cortana' : 'Back to Notebook');
+    document.getElementById('notebook-title').textContent = localize(notebookTitles[page]);
+    document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? localize('Back to Cortana') : localize('Back to Notebook'));
     document.getElementById('notebook-intro').hidden = page !== 'overview';
     document.getElementById('notebook-save-status').hidden = ['overview', 'reminders', 'day'].includes(page);
     refreshVisualActivity();
@@ -6257,7 +6259,7 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('navigation-toggle').onclick = () => {
         const expanded = document.getElementById('cortana-navigation').classList.toggle('expanded');
         document.getElementById('navigation-toggle').setAttribute('aria-expanded', String(expanded));
-        document.getElementById('navigation-toggle').setAttribute('aria-label', expanded ? 'Collapse navigation' : 'Expand navigation');
+        document.getElementById('navigation-toggle').setAttribute('aria-label', expanded ? localize('Collapse navigation') : localize('Expand navigation'));
     };
     document.getElementById('navigation-home').onclick = () => {
         if (firstRun?.saving) return;

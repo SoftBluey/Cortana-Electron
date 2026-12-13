@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const bridge = fs.readFileSync(require.resolve('../lib/ui-bridge.js'), 'utf8');
-const main = fs.readFileSync(require.resolve('../main.js'), 'utf8');
+const main = fs.readFileSync(require.resolve('../main.js'), 'utf8').replace(/\r\n/g, '\n');
 
 test('renderer path helper treats Windows drive and UNC paths as absolute', () => {
   const path = vm.runInNewContext(bridge.match(/^const path = .*$/m)[0] + ';path');
@@ -17,7 +17,7 @@ test('renderer path helper treats Windows drive and UNC paths as absolute', () =
 });
 
 function validator() {
-  const pick = (start, end) => main.slice(main.indexOf(start), main.indexOf(end));
+  const pick = (start, end) => main.slice(main.indexOf(start), main.indexOf(end, main.indexOf(start)));
   const code = [pick('function hasControlChars(', '\n}\n') + '\n}', pick('function isSafeFallbackAppName(', 'const AI_REQUEST_TIMEOUT_MS'),
     pick('const MAX_CUSTOM_ACTIONS =', '// A single user-defined custom action.')].join('\n');
   return vm.runInNewContext(code + ';validateActionStep', { URL });

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
+const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8').replace(/\r\n/g, '\n');
 const css = fs.readFileSync(require.resolve('../style.css'), 'utf8');
 const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -125,7 +125,7 @@ test('search suggestions expose the arrow-key selection to assistive technology'
 test('collapsing the navigation rail restores the toggle\'s Expand label', () => {
   const ids = ['cortana-navigation', 'navigation-toggle', 'navigation-home', 'notebook-btn', 'navigation-collections', 'settings-btn'];
   const elements = Object.fromEntries(ids.map(id => [id, element(id)]));
-  const context = vm.createContext({ document: { getElementById: id => elements[id] } });
+  const context = vm.createContext({ localize: require('../lib/i18n').localize, document: { getElementById: id => elements[id] } });
   vm.runInContext(between('function setNavigationPage(', '// Period UWP page transitions')
     + between("document.getElementById('navigation-toggle').onclick", "document.getElementById('navigation-home').onclick"), context);
   const toggle = elements['navigation-toggle'];
