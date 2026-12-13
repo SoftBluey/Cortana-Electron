@@ -1327,48 +1327,43 @@ function fetchDuckDuckGoResults(query) {
 }
 
 function decodeHTMLEntities(text) {
-  return text
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
+  const codePoint = (entity, value, radix) => {
+    const n = parseInt(value, radix);
+    return n > 0 && n <= 0x10FFFF && (n < 0xD800 || n > 0xDFFF) ? String.fromCodePoint(n) : entity;
+  };
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  // One pass, so a decoded "&" (from "&amp;lt;" or "&#38;lt;") is never decoded again.
+  return text.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos|nbsp));/g, (entity, hex, dec, name) =>
+    name ? named[name] : codePoint(entity, hex || dec, hex ? 16 : 10));
 }
 
 function parseDuckDuckGoHTML(html) {
   const results = [];
-  const resultRegex = /<a[^>]+class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
-  const snippetRegex = /<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+  const linkRegex = /<a[^>]+class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/i;
+  const snippetRegex = /<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/i;
+  const text = (value) => decodeHTMLEntities(value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim());
 
-  const links = [];
-  let match;
-  while ((match = resultRegex.exec(html)) !== null) {
-    let url = match[1];
-    const ddgRedirect = /uddg=([^&]+)/;
-    const redirMatch = ddgRedirect.exec(url);
+  // Each result block starts with its class list, so title, URL and snippet stay together.
+  const blocks = html.split(/<div[^>]*\sclass="(?=result[\s"])/i).slice(1);
+  for (const block of blocks) {
+    if (results.length >= 8) break;
+    if (/\bresult--ad\b/.test(block.slice(0, block.indexOf('"')))) continue;
+    const match = linkRegex.exec(block);
+    if (!match) continue;
+    let url = decodeHTMLEntities(match[1]);
+    const redirMatch = /uddg=([^&]+)/.exec(url);
     if (redirMatch) {
       url = decodeURIComponent(redirMatch[1]);
     }
-    const title = decodeHTMLEntities(match[2].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim());
-    if (title && url && !url.startsWith("//duckduckgo.com")) {
-      links.push({ url, title });
+    let link;
+    try { link = new URL(url, "https://duckduckgo.com/"); } catch { continue; }
+    // The ad-click tracker and unresolved redirects lead back to DuckDuckGo, not to a result site.
+    if (link.hostname === "duckduckgo.com" && (link.pathname === "/y.js" || link.pathname === "/l/")) continue;
+    const title = text(match[2]);
+    const snippet = snippetRegex.exec(block);
+    if (title && url) {
+      results.push({ title, url, snippet: snippet ? text(snippet[1]) : "" });
     }
-  }
-
-  const snippets = [];
-  while ((match = snippetRegex.exec(html)) !== null) {
-    snippets.push(decodeHTMLEntities(match[1].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()));
-  }
-
-  for (let i = 0; i < links.length && i < 8; i++) {
-    results.push({
-      title: links[i].title,
-      url: links[i].url,
-      snippet: snippets[i] || "",
-    });
   }
 
   return results;
