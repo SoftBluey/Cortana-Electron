@@ -87,3 +87,11 @@ test('explicit media states remain idempotent and rejected native actions are re
   assert.equal((await media.control('next')).success,false);
   const empty=createMedia({getManager:async()=>({getCurrentSession:()=>null}),volume:async()=>({success:true})});assert.equal((await empty.control('play')).success,false);
 });
+test('media treats Stopped, not a changing track, as already paused or stopped',async()=>{
+  let status=2;const sent=[];
+  const session={getPlaybackInfo:()=>({playbackStatus:status}),tryPauseAsync:async()=>{sent.push('pause');return true;},tryStopAsync:async()=>{sent.push('stop');return true;}};
+  const media=createMedia({getManager:async()=>({getCurrentSession:()=>session}),volume:async()=>({success:true})});
+  assert.deepEqual(await media.control('pause'),{success:true});assert.deepEqual(await media.control('stop'),{success:true});
+  status=3;assert.deepEqual(await media.control('pause'),{success:true,already:true});assert.deepEqual(await media.control('stop'),{success:true,already:true});
+  assert.deepEqual(sent,['pause','stop']);
+});

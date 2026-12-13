@@ -2147,8 +2147,6 @@ ipcMain.on("run-special-command", (event, command) => {
     const knownCommands = [
       'control',
       'taskmgr',
-      'cmd',
-      'powershell',
       'notepad',
       'calc',
       'mspaint',
@@ -2158,13 +2156,27 @@ ipcMain.on("run-special-command", (event, command) => {
 
     const parts = command.trim().split(/\s+/);
     const baseCommand = parts[0].toLowerCase();
+    if (baseCommand === 'cmd' || baseCommand === 'powershell') {
+      // ShellExecute gives a console tool its own visible console; a detached spawn would start it with none.
+      const target = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32',
+        baseCommand === 'cmd' ? 'cmd.exe' : 'WindowsPowerShell\\v1.0\\powershell.exe');
+      shell.openPath(target).then((error) => {
+        if (!error) return;
+        console.error(`Failed to execute special command "${command}":`, error);
+        if (!event.sender.isDestroyed()) event.sender.send('command-failed', { command: 'open-application' });
+      });
+      return;
+    }
     if (knownCommands.includes(baseCommand)) {
       const args = parts.slice(1).filter((arg) => arg && !/[\0-\x1f\x7f]/.test(arg));
+      // Detached with no pipes so GUI tools show normally and do not wait on Cortana.
       const child = spawn(baseCommand, args, {
-        windowsHide: true,
-        detached: false,
+        windowsHide: false,
+        detached: true,
+        stdio: 'ignore',
         shell: false,
       });
+      child.once('spawn', () => child.unref());
       child.on('error', (error) => {
         console.error(`Failed to execute special command "${command}":`, error);
         if (!event.sender.isDestroyed()) event.sender.send('command-failed', { command: 'open-application' });

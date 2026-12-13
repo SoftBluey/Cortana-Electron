@@ -76,3 +76,32 @@ test('startup uses Cortana own current-user entry and detects silent Windows rej
   assert.equal(startup.status().enabled, false);
   assert.match(startup.set(true).error, /Windows did not change/);
 });
+
+test('Windows console tools open through the shell, GUI tools through a detached spawn', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../main.js'), 'utf8');
+  const handler = source.slice(source.indexOf('ipcMain.on("run-special-command"'), source.indexOf('const SHOW_DIALOG_OPERATIONS'));
+  const EventEmitter = require('node:events');
+  const spawned = [], opened = [];
+  let run, openError = '';
+  require('node:vm').runInNewContext(handler, {
+    ipcMain: { on: (_name, fn) => { run = fn; } }, isLinux: false, MS_SETTINGS_URI_WHITELIST: new Set(), console: { warn() {}, error() {} },
+    path: require('node:path').win32, process: { env: { SystemRoot: 'C:\\Windows' } },
+    shell: { openPath: async (target) => { opened.push(target); return openError; } },
+    spawn: (command, args, options) => { const child = new EventEmitter(); child.unref = () => { child.unrefed = true; }; spawned.push({ command, args, options, child }); return child; },
+  });
+  const failed = [];
+  const event = { sender: { isDestroyed: () => false, send: (...args) => failed.push(args) } };
+  run(event, 'cmd'); run(event, 'PowerShell -c calc'); run(event, 'notepad'); run(event, 'format c:');
+  await new Promise(setImmediate);
+  // A detached spawn would start a console tool with DETACHED_PROCESS and no console window.
+  assert.deepEqual(opened, ['C:\\Windows\\System32\\cmd.exe', 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe']);
+  assert.deepEqual(spawned.map(item => item.command), ['notepad']);
+  const [{ args, options, child }] = spawned;
+  assert.equal(args.length, 0);
+  assert.deepEqual({ ...options }, { windowsHide: false, detached: true, stdio: 'ignore', shell: false });
+  child.emit('spawn'); assert.equal(child.unrefed, true);
+  assert.equal(failed.length, 0);
+  child.emit('error', new Error('missing'));
+  openError = 'not found'; run(event, 'cmd'); await new Promise(setImmediate);
+  assert.equal(JSON.stringify(failed), JSON.stringify([['command-failed', { command: 'open-application' }], ['command-failed', { command: 'open-application' }]]));
+});
