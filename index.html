@@ -86,6 +86,7 @@
                   <button id="notebook-my-day"><span class="directory-icon">&#xE8FD;</span>My day<span class="directory-arrow">&#xE76C;</span></button>
                   <button data-page="notes"><span class="directory-icon">&#xE70B;</span>Notes<span class="directory-arrow">&#xE76C;</span></button>
                   <button data-page="todos"><span class="directory-icon">&#xE73A;</span>Lists &amp; tasks<span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-page="collections"><span class="directory-icon">&#xE8F1;</span>Collections<span class="directory-arrow">&#xE76C;</span></button>
                   <button data-page="reminders"><span class="directory-icon">&#xE787;</span>Reminders<span class="directory-arrow">&#xE76C;</span></button>
                   <button data-page="about"><span class="directory-icon">&#xE77B;</span>About me<span class="directory-arrow">&#xE76C;</span></button>
                 </div>
@@ -113,6 +114,27 @@
                 <div id="todo-list"></div>
                 <form id="list-form"><label for="list-name">Create a list</label><div class="todo-input-row"><input id="list-name" type="text" maxlength="80" placeholder="Name your list" required /><button type="submit">Create</button></div></form>
                 <p class="list-command-help">Try “add milk to my shopping list”. Your lists stay on this computer.</p>
+              </div>
+              <div id="notebook-collections" class="notebook-page" hidden>
+                <div id="collection-overview">
+                  <h2>Your collections</h2>
+                  <div id="collection-cards"></div>
+                  <form id="collection-form"><label for="collection-name">Create a collection</label><div class="todo-input-row"><input id="collection-name" type="text" maxlength="80" placeholder="Recipes, books, places..." required /><button type="submit">Create</button></div></form>
+                  <p class="list-command-help">Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections stay on this computer.</p>
+                </div>
+                <div id="collection-detail" hidden>
+                  <div class="notebook-list-heading">
+                    <h2 id="collection-heading"></h2>
+                    <button id="delete-collection" class="notebook-delete notebook-icon-button" type="button" aria-label="Delete this collection" title="Delete this collection">&#xE74D;</button>
+                  </div>
+                  <label for="collection-category">Category</label><select id="collection-category"></select>
+                  <form id="collection-item-form">
+                    <label for="collection-item-title">Save something</label><input id="collection-item-title" type="text" maxlength="512" placeholder="A title, or paste a link" required />
+                    <label for="collection-item-url">Link (optional)</label><input id="collection-item-url" type="text" inputmode="url" maxlength="2048" placeholder="https://" autocomplete="off" />
+                    <label for="collection-item-note">Note (optional)</label><div class="todo-input-row"><input id="collection-item-note" type="text" maxlength="512" /><button type="submit">Save</button></div>
+                  </form>
+                  <div id="collection-items"></div>
+                </div>
               </div>
               <div id="notebook-notes" class="notebook-page" hidden>
                 <h2>Your notes</h2>
@@ -656,6 +678,7 @@
     <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>
+    <script src="lib/collections.js"></script>
     <script src="lib/weather-command.js"></script>
     <script src="lib/first-run.js"></script>
     <script src="renderer.js"></script>

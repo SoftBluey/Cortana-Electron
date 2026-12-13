@@ -1753,6 +1753,17 @@ body.movable-mode #app-container.wake-expanding {
 #notebook-list-select { margin: 6px 0 16px; }
 #list-form { margin-top: 24px; padding-top: 16px; border-top: 1px solid #333; }
 .notebook-content .list-command-help, .notebook-secondary { color: #aaa; font-size: 13px; line-height: 1.5; }
+#collection-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+#collection-cards > p { grid-column: 1 / -1; margin: 0; color: #aaa; }
+.collection-card { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 76px; padding: 10px 12px; background: #1a1a1a; border: 1px solid #555; border-radius: 0; color: white; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.collection-card:hover { background: #2e2e2e; }
+.collection-card:active { background: #111; }
+#collection-category { margin: 6px 0 16px; }
+#collection-form, #collection-items { margin-top: 24px; padding-top: 16px; border-top: 1px solid #333; }
+#collection-item-form label { display: block; margin: 12px 0 5px; }
+.collection-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow-wrap: anywhere; }
+.collection-link { max-width: 100%; padding: 0; background: transparent; border: 0; color: white; font: inherit; text-align: left; text-decoration: underline; overflow-wrap: anywhere; cursor: pointer; }
+.collection-link:hover { color: #ccc; }
 #notebook-day-greeting { overflow-wrap: anywhere; }
 #notebook-day-date { margin-top: -4px; }
 #notebook-day-status:empty { display: none; }
