@@ -853,6 +853,7 @@ async function fetchLatestRelease() {
         .get(
           GITHUB_RELEASES_API_URL,
           {
+            timeout: 10000,
             headers: {
               "User-Agent": "Cortana-Electron-Update-Check",
               Accept: "application/vnd.github+json",
@@ -1283,6 +1284,7 @@ function fetchDuckDuckGoResults(query) {
       hostname: "html.duckduckgo.com",
       path: "/html/",
       method: "POST",
+      timeout: 10000,
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         "Content-Length": Buffer.byteLength(postData),
@@ -1296,6 +1298,7 @@ function fetchDuckDuckGoResults(query) {
         return;
       }
       let data = "";
+      res.setEncoding('utf8');
       res.on("data", (chunk) => {
         // Limit response size
         if ((data += chunk).length > 1_000_000) {
@@ -1649,7 +1652,7 @@ function registerIpcHandlers() {
     if (typeof query !== 'string' || query.length > 512 || !query.trim()) return [];
     return new Promise(resolve => {
       const req=https.get('https://suggestqueries.google.com/complete/search?client=chrome&q='+encodeURIComponent(query),res=>{
-        let data=''; res.on('data',chunk=>{ data+=chunk; if(data.length>65536)req.destroy(); });
+        let data=''; res.setEncoding('utf8'); res.on('data',chunk=>{ data+=chunk; if(data.length>65536)req.destroy(); });
         res.on('error',()=>resolve([])); res.on('end',()=>{try{const values=JSON.parse(data)[1];resolve(Array.isArray(values)?values.filter(v=>typeof v==='string').slice(0,4):[]);}catch{resolve([]);}});
       }); req.on('error',()=>resolve([])); req.setTimeout(3000,()=>{req.destroy();resolve([]);});
     });
@@ -1916,6 +1919,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
       };
       const req = http.request(options, (res) => {
         let data = "";
+        res.setEncoding('utf8');
         res.on("data", (chunk) => {
           // Limit response size
           if ((data += chunk).length > 1_000_000) {
@@ -2570,13 +2574,14 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
     try {
       const ua = `Cortana/${APP_VERSION} (https://github.com/SoftBluey/Cortana-Electron)`;
       const fetchJson = (url) => new Promise((resolve, reject) => {
-        const req = https.get(url, { headers: { "User-Agent": ua } }, (res) => {
+        const req = https.get(url, { timeout: 8000, headers: { "User-Agent": ua } }, (res) => {
           // Validate HTTP status code - follow only redirects we expect
           if (res.statusCode !== 200 && res.statusCode !== 302) {
             reject(new Error(`HTTP ${res.statusCode}`));
             return;
           }
           let data = "";
+          res.setEncoding('utf8');
           res.on("data", (chunk) => (data += chunk));
           res.on("end", () => {
             // Do not follow redirects automatically - let the caller handle
