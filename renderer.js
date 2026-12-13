@@ -1446,7 +1446,10 @@ window.addEventListener('DOMContentLoaded', async () => {
         startSpeechUI();
     });
 
-    ipcRenderer.on('speech-force-stop', () => {
+    ipcRenderer.on('speech-force-stop', (_event, reason) => {
+        // A quick action can close the pane before its stop request returns from main.
+        if (reason === 'pane-opened' && !settingsContainer.classList.contains('visible') &&
+            !document.getElementById('notebook-sidebar').classList.contains('visible') && !firstRun?.visible) return;
         const inVoiceView = speechActive || wakeExpansion || document.body.classList.contains('slim-mode') ||
             micBtn.classList.contains('listening');
         if (!windowVisible) {

@@ -157,7 +157,14 @@ app.whenReady().then(async()=>{
      document.getElementById('organizer-tab').click();
      return selected&&!searchBar.disabled;
    `);
-   await js("closeNotebook({immediate:true});");
+   await run('Quick reminder survives a late Notebook stop and keeps keyboard focus',`
+     openNotebook();
+     document.getElementById('quick-reminder').click();
+     ipcRenderer.emit('speech-force-stop', {}, 'pane-opened');
+     await new Promise(resolve => setTimeout(resolve, 300));
+     return reminderContainer.classList.contains('visible') && document.activeElement === reminderTextInput;
+   `);
+   await js("closeNotebook({immediate:true});setStateIdle();");
    await js("clearSearchBar();searchBar.style.height='';openNotebook('todos');selectedListId=notebookData.lists[0].id;renderTodos();");await delay(350);
    fs.writeFileSync(path.join(output,label+'-lists.png'),(await win.webContents.capturePage()).toPNG());
    await js("closeNotebook({immediate:true});setStateActive();await showMyDay();");await delay(300);

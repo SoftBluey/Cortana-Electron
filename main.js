@@ -1078,7 +1078,7 @@ if (gotTheLock) {
     isSettingsVisible = visible === true;
     if (!isSettingsVisible) recordingAssistantShortcut = false;
     updateSpeechPause();
-    if (isSettingsVisible && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-force-stop');
+    if (isSettingsVisible && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-force-stop', 'pane-opened');
   });
   app.on('before-quit', event => {
     app.isQuitting = true;
