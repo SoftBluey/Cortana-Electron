@@ -33,6 +33,14 @@ app.whenReady().then(async () => {
           return {passed:resultsDisplay.textContent.includes('Currently in Chicago')&&weatherLive.some(url=>url.includes('name=Chicago'))&&!weatherLive.some(url=>url.includes('name=My')),urls:weatherLive,text:resultsDisplay.textContent};
         }finally{window.fetch=original;}
       `));
+      await run('Live forecasts for tomorrow, tonight and the weekend come from the actual service', () => js(`
+        const seen=[];
+        for(const [query,expected] of [['weather tomorrow',/^Tomorrow in Chicago, Illinois: .+, with a high of -?\\d+°[CF] and a low of -?\\d+°[CF]/],
+            ['weather tonight',/^Tonight in Chicago, Illinois: .+, with a low of -?\\d+°[CF]/],['my weather this weekend',/^This weekend in Chicago, Illinois\\. (Today|Saturday): /]]){
+          processQuery(query);for(let i=0;i<160&&!expected.test(resultsDisplay.textContent);i++)await new Promise(r=>setTimeout(r,100));
+          seen.push(resultsDisplay.textContent);if(!expected.test(resultsDisplay.textContent)||/unknown conditions/.test(resultsDisplay.textContent))return {query,seen};}
+        return {passed:true,seen};
+      `));
       await run('Live GitHub release check uses the running app version', () => js(`
         const result=await ipcRenderer.invoke('check-for-updates');
         return {passed:!result.error&&result.currentVersion===${JSON.stringify(version)}&&typeof result.remoteVersion==='string',...result};
@@ -48,11 +56,30 @@ app.whenReady().then(async () => {
         return true;
       }finally{window.fetch=original;}
     `));
-    await run('Missing city and future forecasts never geocode grammar words', () => js(`
+    await run('Forecast phrases look up the place, not the day, and describe the requested period', () => js(`
+      const original=window.fetch,requests=[];
+      const time=['2026-12-12','2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18'],hours=[];
+      for(let hour=0;hour<48;hour++)hours.push(new Date(Date.now()+hour*3600000).toISOString().slice(0,16));
+      window.fetch=async url=>{url=String(url);requests.push(url);return {ok:true,json:async()=>url.includes('geocoding-api')?{results:[{name:{work:'Workum'}[new URL(url).searchParams.get('name')]||new URL(url).searchParams.get('name'),admin1:'Test region',country:'Test country',latitude:1,longitude:2}]}
+        :url.includes('hourly=')?{utc_offset_seconds:0,hourly:{time:hours,weather_code:hours.map(()=>61),temperature_2m:hours.map(()=>4.4),precipitation_probability:hours.map(()=>80)}}
+        :{utc_offset_seconds:0,daily:{time,weather_code:time.map(()=>3),temperature_2m_max:time.map(()=>7.6),temperature_2m_min:time.map(()=>-0.4),precipitation_probability_max:time.map(()=>30)}}};};
+      try{for(const [query,city,parameter,expected] of [['weather tomorrow','Chicago','daily=','Tomorrow in Chicago, Test region: overcast, with a high of 8°C and a low of 0°C, and a 30% chance of precipitation.'],
+          ["what's tomorrow's weather in London?",'London','daily=','Tomorrow in London'],['weather in Friday Harbor on Friday','Friday Harbor','daily=','Friday in Friday Harbor'],
+          ['Paris weather this weekend','Paris','daily=','This weekend in Paris, Test region. Today: overcast'],
+          ['forecast for tonight','Chicago','hourly=','Tonight in Chicago, Test region: slight rain, with a low of 4°C, and a 80% chance of precipitation.']]){
+          requests.length=0;processQuery(query);await new Promise(r=>setTimeout(r,20));
+          if(requests.length!==2||new URL(requests[0]).searchParams.get('name')!==city||!requests[1].includes(parameter)||requests[1].includes('current_weather')||!resultsDisplay.textContent.includes(expected))return {query,requests,text:resultsDisplay.textContent};}
+        // Outside "in" or "of", a place whose geocoded name differs is not used.
+        requests.length=0;processQuery('weather tomorrow at work');await new Promise(r=>setTimeout(r,20));
+        if(requests.length!==1||!resultsDisplay.textContent.includes('not sure which place'))return {query:'weather tomorrow at work',requests,text:resultsDisplay.textContent};
+        return true;
+      }finally{window.fetch=original;}
+    `));
+    await run('Missing city and distant forecasts never geocode grammar words', () => js(`
       const original=window.fetch,profile=notebookData.profile;let calls=0;
       window.fetch=()=>{calls++;throw Error('Unexpected lookup');};
       try{for(const saved of ['',undefined]){notebookData.profile={...profile,weatherCity:saved};for(const query of ['my weather',"what's my weather",'weather in']){processQuery(query);if(!resultsDisplay.textContent.includes('Which city'))return {query,text:resultsDisplay.textContent};}}
-        for(const query of ['weather tomorrow','weather in Chicago tomorrow','forecast for tonight']){processQuery(query);if(!resultsDisplay.textContent.includes("don't have a forecast"))return {query,text:resultsDisplay.textContent};}return calls===0;
+        for(const query of ['weather next week','weather in Chicago tomorrow night','forecast for next friday','weather tomorrow at noon']){processQuery(query);if(!resultsDisplay.textContent.includes("further ahead"))return {query,text:resultsDisplay.textContent};}return calls===0;
       }finally{window.fetch=original;notebookData.profile=profile;}
     `));
     await run('Search-panel Execute uses the same saved-city weather route', () => js(`

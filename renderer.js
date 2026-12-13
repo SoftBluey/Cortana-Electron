@@ -3823,7 +3823,9 @@ function calculateResponse(query) {
     }
 }
 
-async function getWeather(location) {
+const unclearPlaceReply = "I'm not sure which place you mean. Try “weather in Chicago tomorrow”, or “weather tomorrow” for your saved city.";
+
+async function getWeather(location, period, exact) {
     const generation = assistantRequestGeneration;
     location = location.trim().replace(/[?!.]+$/, '');
     if (!navigator.onLine) {
@@ -3849,6 +3851,10 @@ async function getWeather(location) {
         }
 
         const { name, admin1, country, latitude, longitude } = geoData.results[0];
+        if (exact && !CortanaWeather.sameName(location, name)) {
+            displayAndSpeak(unclearPlaceReply, onActionFinished, {}, false);
+            return;
+        }
         const locationNameForSpeech = (admin1 && admin1.toLowerCase() !== name.toLowerCase()) ? `${name}, ${admin1}` : `${name}, ${country}`;
 
         const isImperial = weatherUnits === 'imperial';
@@ -3858,7 +3864,7 @@ async function getWeather(location) {
         const windSymbol = isImperial ? 'mph' : 'km/h';
         const windPhrase = isImperial ? 'miles per hour' : 'kilometers per hour';
 
-        const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`, { signal: AbortSignal.timeout(10000) });
+        const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&${period ? CortanaWeather.forecastQuery(period) : 'current_weather=true'}&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`, { signal: AbortSignal.timeout(10000) });
         if (generation !== assistantRequestGeneration) return;
         if (!weatherResponse.ok) {
             responseText = `Sorry, I couldn't get the weather for ${locationNameForSpeech}.`;
@@ -3868,6 +3874,24 @@ async function getWeather(location) {
 
         const weatherData = await weatherResponse.json();
         if (generation !== assistantRequestGeneration) return;
+        if (period) {
+            const days = CortanaWeather.forecast(period, weatherData);
+            if (!days.length) {
+                responseText = `Sorry, I couldn't get that forecast for ${locationNameForSpeech}.`;
+                displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
+                return;
+            }
+            const degrees = value => `${Math.round(value)}${tempSymbol}`;
+            const describe = day => `${getWeatherDescription(day.code)}, with ` +
+                (day.high === undefined ? `a low of ${degrees(day.low)}` : `a high of ${degrees(day.high)} and a low of ${degrees(day.low)}`) +
+                (day.rain === null ? '' : `, and a ${day.rain}% chance of precipitation`);
+            lastQuery = `weather in ${location} ${period === 'weekend' ? 'this weekend' : period}`;
+            responseText = days.length === 1 && period !== 'weekend'
+                ? `${days[0].label} in ${locationNameForSpeech}: ${describe(days[0])}.`
+                : `This weekend in ${locationNameForSpeech}. ${days.map(day => `${day.label}: ${describe(day)}.`).join(' ')}`;
+            displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, false);
+            return;
+        }
         const { temperature, windspeed, weathercode } = weatherData.current_weather;
         const conditions = getWeatherDescription(weathercode);
 
@@ -4594,12 +4618,16 @@ const priorityCommands = [
         regex: CortanaWeather.commandPattern,
         handler: (_match, originalQuery) => {
             const request = CortanaWeather.parse(originalQuery || _match[0]);
+            if (request?.unclearPlace) {
+                displayAndSpeak(unclearPlaceReply, onActionFinished, {}, false);
+                return;
+            }
             if (request?.unsupportedPeriod) {
-                displayAndSpeak("I can check the current weather, but I don't have a forecast for later yet. Try “my weather” or “weather in Chicago”.", onActionFinished, {}, false);
+                displayAndSpeak("I can check the weather for now, tonight, tomorrow, this weekend or a day in the coming week, but not for past days, a time of day, a range of days or further ahead. Try “weather tomorrow” or “weather in Chicago on Friday”.", onActionFinished, {}, false);
                 return;
             }
             const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
-            if (location) { getWeather(location); return; }
+            if (location) { getWeather(location, request.period, request.exact); return; }
             displayAndSpeak("Which city should I check? Try “weather in Chicago”. You can save a city in Settings > Search for “my weather”.", onActionFinished, {}, false);
         }
     },
