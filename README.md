@@ -11,9 +11,11 @@ As a kid, my Nana got me into tech. What was one thing she let me do? Talk to Co
 ...
 So, I decided to try and work on bringing Cortana back, the way I remember.
 
-<img width="240" alt="Cortana Electron Home with Cortana’s blue ring and search box" src=".github/screenshots/home.jpg" />
-<img width="240" alt="Cortana Electron Notebook showing the Organizer shortcuts" src=".github/screenshots/notebook.jpg" />
-<img width="240" alt="Cortana Electron Collections showing five starter categories" src=".github/screenshots/collections.jpg" />
+<p>
+  <img width="240" alt="Cortana Electron Home with Cortana’s blue ring and search box" src=".github/screenshots/home.jpg" />
+  <img width="240" alt="Cortana Electron Notebook showing the Organizer shortcuts" src=".github/screenshots/notebook.jpg" />
+  <img width="240" alt="Cortana Electron Collections showing five starter categories" src=".github/screenshots/collections.jpg" />
+</p>
 
 ## Getting started
 
