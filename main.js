@@ -20,8 +20,7 @@ function hasControlChars(str) {
 }
 
 const isLinux = process.platform === 'linux';
-const appImage = isLinux && app.isPackaged && path.isAbsolute(process.env.APPIMAGE || '') &&
-  !hasControlChars(process.env.APPIMAGE) ? process.env.APPIMAGE : undefined;
+const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath() : undefined;
 
 function relaunch(extraArgs = []) {
   // Electron's default relaunch is retained for Windows and unpacked apps.

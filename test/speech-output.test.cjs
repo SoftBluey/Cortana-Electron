@@ -75,6 +75,18 @@ test('no local voices and playback errors produce actionable feedback without lo
   assert.equal(f.errors.some(error => error.includes('private')), false);
 });
 
+test('a failed Edge voice on Linux names the offline voice, not a Windows one', async () => {
+  const f = fixture();
+  f.context.navigator.onLine = true;
+  f.context.edgeVoice = 'en-US-JennyNeural';
+  f.context.window.cortana = { platform: 'linux' };
+  f.context.ipcRenderer.invoke = async () => ({ success: false, error: 'Fixture synthesis failure' });
+  f.voices([{ name: 'English (America)' }]);
+  await vm.runInContext("speak('Linux fallback fixture')", f.context);
+  assert.match(f.message.textContent, /Using your offline system voice for this reply/);
+  assert.doesNotMatch(f.message.textContent, /Windows/);
+});
+
 test('an Edge media error and rejected play promise start only one local fallback', async () => {
   const f = fixture();
   f.context.navigator.onLine = true;

@@ -31,6 +31,29 @@ test('discovered desktop entries are delegated to GIO as a single path argument'
   assert.equal(calls.length, 1);
 });
 
+test('apps started through GIO get neither Cortana\'s pipes nor the C locale', { skip: process.platform !== 'linux' }, async t => {
+  const folder = temporary(t);
+  const app = path.join(folder, 'example.desktop');
+  fs.writeFileSync(app, entry('Example'));
+  // A stand-in for gio that leaves a long-running app behind, as GIO does for Exec entries.
+  fs.writeFileSync(path.join(folder, 'gio'), `#!/bin/sh\nsleep 30 &\necho $! > "${folder}/pid"\nenv > "${folder}/env"\n`, { mode: 0o755 });
+  const saved = { PATH: process.env.PATH, LC_ALL: process.env.LC_ALL };
+  process.env.PATH = folder + path.delimiter + process.env.PATH;
+  process.env.LC_ALL = 'de_DE.UTF-8';
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value;
+    try { process.kill(Number(fs.readFileSync(path.join(folder, 'pid'), 'utf8'))); } catch {}
+  });
+  const started = Date.now();
+  assert.equal(await linux.launchApplication(app), true);
+  assert.ok(Date.now() - started < 2000);
+  const pid = fs.readFileSync(path.join(folder, 'pid'), 'utf8').trim();
+  for (const fd of [1, 2]) assert.equal(fs.readlinkSync(`/proc/${pid}/fd/${fd}`), '/dev/null');
+  assert.match(fs.readFileSync(path.join(folder, 'env'), 'utf8'), /^LC_ALL=de_DE\.UTF-8$/m);
+  fs.writeFileSync(path.join(folder, 'gio'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.equal(await linux.launchApplication(app), false);
+});
+
 test('hidden, terminal, link and incomplete entries are not offered as applications', () => {
   for (const extra of ['NoDisplay=true', 'Hidden=true', 'Terminal=true']) assert.equal(linux.parseDesktopEntry(entry('Tool', extra)), null);
   assert.equal(linux.parseDesktopEntry('[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com'), null);
@@ -51,6 +74,32 @@ test('application scan reads nested folders and lets the user folder override sy
   const applications = await linux.scanApplications([user, system, path.join(root, 'missing')]);
   assert.deepEqual([...applications], [['My Editor', path.join(user, 'editor.desktop')]]);
   assert.deepEqual(linux.applicationFolders({ XDG_DATA_HOME: '/h', XDG_DATA_DIRS: '/a:/b:/a' }), ['/h', '/a', '/b'].map(folder => path.join(folder, 'applications')));
+});
+
+test('application scan leaves out entries the current desktop hides', async t => {
+  const folder = temporary(t);
+  fs.writeFileSync(path.join(folder, 'plain.desktop'), entry('Plain'));
+  fs.writeFileSync(path.join(folder, 'kde.desktop'), entry('KDE Only', 'OnlyShowIn=KDE;'));
+  fs.writeFileSync(path.join(folder, 'gnome.desktop'), entry('GNOME Only', 'OnlyShowIn=X-Cinnamon;GNOME;'));
+  fs.writeFileSync(path.join(folder, 'not-gnome.desktop'), entry('Not GNOME', 'NotShowIn=GNOME;'));
+  const names = async desktops => [...(await linux.scanApplications([folder], desktops)).keys()].sort();
+  assert.deepEqual(await names(['ubuntu', 'GNOME']), ['GNOME Only', 'Plain']);
+  assert.deepEqual(await names(['KDE']), ['KDE Only', 'Not GNOME', 'Plain']);
+  assert.deepEqual(await names([]), ['Not GNOME', 'Plain']);
+  // Launching and the autostart check do not depend on the desktop.
+  assert.deepEqual(linux.parseDesktopEntry(entry('KDE Only', 'OnlyShowIn=KDE;')), { name: 'KDE Only' });
+});
+
+test('only an AppImage this process runs from is used for autostart and relaunch', t => {
+  const appDir = temporary(t);
+  const image = '/home/test/Cortana.AppImage';
+  const executable = path.join(fs.realpathSync(appDir), 'cortana-electron');
+  assert.equal(linux.appImagePath({ APPIMAGE: image, APPDIR: appDir }, executable), image);
+  // Inherited from another AppImage, for example a terminal inside an AppImage editor.
+  assert.equal(linux.appImagePath({ APPIMAGE: image, APPDIR: appDir }, '/opt/Cortana Electron/cortana-electron'), undefined);
+  assert.equal(linux.appImagePath({ APPIMAGE: image }, executable), undefined);
+  assert.equal(linux.appImagePath({ APPIMAGE: 'Cortana.AppImage', APPDIR: appDir }, executable), undefined);
+  assert.equal(linux.appImagePath({ APPIMAGE: image + '\n', APPDIR: appDir }, executable), undefined);
 });
 
 test('Windows tool names open the first installed Linux equivalent', async () => {
@@ -74,7 +123,7 @@ test('only known lock and power requests reach the system tools without a shell'
   assert.equal(await linux.runSystemCommand('shutdown /s /t 10', run, delay), true);
   assert.equal(await linux.runSystemCommand('shutdown /r /t 10', run, delay), true);
   for (const command of ['echo hi', 'toString']) assert.equal(await linux.runSystemCommand(command, run, delay), false);
-  assert.deepEqual(calls, [['loginctl', 'lock-session', 'self'], ['loginctl', 'terminate-session', 'self'],
+  assert.deepEqual(calls, [['loginctl', 'lock-session', 'auto'], ['loginctl', 'terminate-session', 'auto'],
     ['delay', 10000], ['systemctl', 'poweroff'], ['delay', 10000], ['systemctl', 'reboot']]);
 });
 
@@ -100,6 +149,11 @@ test('volume reads, sets, steps within 0 to 100 percent and mutes the default ou
   assert.equal((await linux.volume('volup', undefined, run)).volume, 100);
   state.volume = 3;
   assert.equal((await linux.volume('voldown', undefined, run)).volume, 0);
+  // Desktops can raise the output above 100 percent; a step never jumps back to 100.
+  state.volume = 150;
+  assert.equal((await linux.volume('volup', undefined, run)).volume, 150);
+  assert.equal((await linux.volume('voldown', undefined, run)).volume, 145);
+  assert.equal((await linux.volume('setvolume', 120, run)).volume, 100);
   assert.equal((await linux.volume('mute', undefined, run)).muted, true);
   assert.equal((await linux.volume('unmute', undefined, run)).muted, false);
 });
@@ -145,7 +199,9 @@ test('media requests without a player explain that nothing is open', async () =>
   const media = createMedia({ getManager: () => linux.mediaManager(sessionBus({}).run), volume: async () => ({ success: true }) });
   assert.match((await media.control('pause')).error, /No controllable media/);
   const unavailable = createMedia({ getManager: () => linux.mediaManager(async () => { throw new Error('spawn dbus-send ENOENT'); }), volume: async () => ({ success: true }) });
-  assert.equal((await unavailable.control('play')).success, false);
+  const failure = await unavailable.control('play');
+  assert.equal(failure.success, false);
+  assert.doesNotMatch(failure.error, /Windows/);
 });
 
 test('startup uses an autostart entry and respects one disabled in desktop settings', async t => {
