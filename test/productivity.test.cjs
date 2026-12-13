@@ -25,6 +25,16 @@ test('named lists preserve old Tasks and use exact item matching with duplicate 
   assert.equal(lists.parse('explain linked list'),null);
   assert.equal(lists.parse('open Photoshop Help'),null);
 });
+test('list items containing "to" are added to the list that exists',()=>{
+  const data={todos:[],lists:[{id:'g',name:'Groceries',items:[]}]};let counter=0;
+  const apply=query=>lists.apply(data,lists.parse(query),()=>String(++counter));
+  assert.equal(apply('add go to the gym to my to do list').success,true);
+  assert.equal(data.todos[0].text,'go to the gym');
+  assert.equal(apply('Add talk to mom to the groceries list.').success,true);
+  assert.equal(apply('add milk to my groceries list').success,true);
+  assert.deepEqual(data.lists[0].items.map(item=>item.text),['talk to mom','milk']);
+  assert.match(apply('add go to the gym to my camping list').message,/couldn't find your gym to my camping list/);
+});
 test('Notebook rejects malformed or colliding named lists without losing legacy compatibility',()=>{
   const original={notes:'',todos:[],introduced:false};assert.equal(validNotebook(original),true);
   for(const lists of [[{id:'a',name:'Tasks',items:[]}],[{id:'a',name:'Shop',items:[]},{id:'b',name:' shop ',items:[]}],[{id:'a',name:'Shop',items:[{id:'x',text:'',done:false}]}]])assert.equal(validNotebook({...original,lists}),false);
