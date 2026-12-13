@@ -20,7 +20,7 @@ ICONS = {
     0xE0A6: 'arrow_left', 0xE121: 'clock', 0xE700: 'navigation', 0xE70B: 'note', 0xE70D: 'chevron_down',
     0xE70E: 'chevron_up', 0xE711: 'dismiss', 0xE713: 'settings', 0xE73A: 'checkbox_checked', 0xE73E: 'checkmark',
     0xE74D: 'delete', 0xE76C: 'chevron_right', 0xE77B: 'person', 0xE787: 'calendar_ltr', 0xE80F: 'home',
-    0xE82D: 'notebook', 0xE8FD: 'text_bullet_list_ltr', 0xE939: 'person_feedback',
+    0xE82D: 'notebook', 0xE8F1: 'library', 0xE8FD: 'text_bullet_list_ltr', 0xE939: 'person_feedback',
 }
 
 source, names = sys.argv[1], json.loads(Path(sys.argv[2]).read_text())

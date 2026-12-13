@@ -470,7 +470,7 @@ app.whenReady().then(async () => {
         const saved = await ipcRenderer.invoke('get-notebook');
         const pages = [...document.querySelectorAll('.notebook-directory [data-page]')].map(button => button.dataset.page);
         const correct = saved.profile.name === 'Smoke Bluey' && getIdleMessage().includes('Smoke Bluey') &&
-          pages.join(',') === 'notes,todos,reminders,about' && !document.getElementById('notebook-services') && !document.querySelector('.notebook-quick-actions');
+          pages.join(',') === 'notes,todos,collections,reminders,about' && !document.getElementById('notebook-services') && !document.querySelector('.notebook-quick-actions');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         document.getElementById('navigation-home').click();
         return correct && document.getElementById('navigation-home').getAttribute('aria-current') === 'page';

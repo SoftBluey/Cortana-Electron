@@ -22,6 +22,6 @@ Each online service handles the information it receives under its own terms and 
 
 ## What stays on your PC
 
-Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a local calendar file when you choose to export a reminder.
+Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, collections, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a local calendar file when you choose to export a reminder.
 
 Speech diagnostics are logged locally. **Settings → Troubleshooting → Copy speech diagnostics** copies recent events and environment details to your clipboard for you to review and share. The report can include the Windows build, runtime versions, audio device details, microphone permissions, file paths, speech stages and error details. The report is designed to omit recognized speech and API keys. Review it for personal details before posting, especially paths and device names.

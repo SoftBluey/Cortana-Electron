@@ -29,7 +29,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Spoken replies.** Cortana uses Microsoft Edge Neural voices by default. These need an internet connection because the reply text goes to the speech service. For an offline voice such as Microsoft Zira, choose **Windows (offline)** under **Spoken replies**. The voices you see depend on what Windows has installed. The **Speaker** setting lets you choose where you hear Cortana’s replies, chimes and alerts.
 
-**Notebook and My day.** The Notebook keeps your notes, tasks and named lists on this computer. You can add groceries by voice, have Cortana read the list back, then check things off in the Notebook. Open **My day** for today’s reminders, unfinished items and running timers together.
+**Notebook and My day.** The Notebook keeps your notes, tasks and named lists on this computer. You can add groceries by voice, have Cortana read the list back, then check things off in the Notebook. Open **My day** for today’s reminders, unfinished items and running timers together. **Collections** keep the things you want to come back to, such as recipes, books, places and links. Each one is a card in the Notebook, and a saved link opens in your browser. Collections stay on this computer and do not sync between devices.
 
 **Reminders and timers.** Set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
 
@@ -42,6 +42,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 ## Things to try
 
 - “Create a shopping list”, then “add milk to my shopping list”.
+- “Create a recipes collection”, then “save banana bread to my recipes collection”.
 - “Remind me to stretch every Friday at 3 pm”. Review the reminder and save it.
 - “Set a five minute timer named tea”. Later, ask “show timers”.
 - “What time is it in Tokyo?” or “weather in Chicago”.
