@@ -59,6 +59,19 @@ test('shortcut recording translates key events and ignores incomplete chords', (
   assert.equal(captureShortcut({ key: 'Enter', altKey: true }), 'Alt+Return');
   assert.equal(captureShortcut({ key: 'ArrowRight', metaKey: true }), 'Super+Right');
   assert.equal(captureShortcut({ key: 'F12' }), 'F12');
+  assert.equal(captureShortcut({ key: '!', code: 'Digit1', keyCode: 49, ctrlKey: true, shiftKey: true }), 'Control+Shift+1');
+  assert.equal(captureShortcut({ key: '&', code: 'Digit1', keyCode: 49, ctrlKey: true }), 'Control+1');
+  assert.equal(captureShortcut({ key: 'a', code: 'KeyQ', keyCode: 65, ctrlKey: true }), 'Control+A');
+  assert.equal(captureShortcut({ key: 'ф', code: 'KeyA', keyCode: 65, ctrlKey: true }), 'Control+A');
+  assert.equal(captureShortcut({ key: ',', code: 'KeyM', keyCode: 188, ctrlKey: true }), '');
+  assert.equal(captureShortcut({ key: ';', code: 'KeyZ', keyCode: 186, ctrlKey: true }), '');
+  // Keys whose virtual key is not a letter or digit (Hungarian ö, BÉPO é) must not record the US-position key.
+  assert.equal(captureShortcut({ key: 'ö', code: 'Digit0', keyCode: 192, ctrlKey: true }), '');
+  assert.equal(captureShortcut({ key: 'é', code: 'KeyW', keyCode: 222, ctrlKey: true }), '');
+  assert.equal(captureShortcut({ key: '+', code: 'Equal', keyCode: 187, ctrlKey: true, shiftKey: true }), 'Control+Shift+Plus');
+  // Swiss Shift+1 and Czech 1 type "+"; Plus would register the OEM plus key instead of the 1 key.
+  assert.equal(captureShortcut({ key: '+', code: 'Digit1', keyCode: 49, ctrlKey: true, shiftKey: true }), 'Control+Shift+1');
+  assert.equal(captureShortcut({ key: '+', code: 'NumpadAdd', keyCode: 107, ctrlKey: true }), 'Control+Plus');
   for (const event of [{ key: 'c' }, { key: 'Shift', ctrlKey: true }, { key: 'C', ctrlKey: true, repeat: true },
     { key: 'e', ctrlKey: true, isComposing: true }, { key: 'e', ctrlKey: true, altKey: true, getModifierState: () => true }]) {
     assert.equal(captureShortcut(event), '');
