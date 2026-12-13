@@ -165,3 +165,46 @@ test('a timer confirmation still returns the orb to idle when the timer fires du
   spoken[0]();
   assert.equal(finished, 1);
 });
+
+function routeFixture() {
+  const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+  const context = vm.createContext({
+    CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
+    CortanaWeather: require('../lib/weather-command'), showMyDay() {}, showTimersPanel() {}, showReminders() {},
+  });
+  vm.runInContext(temporal + between('function matchCalculation(', 'async function executeAssistantSkill(')
+    + between('const priorityCommands =', 'async function startTimer('), context);
+  // The same built-in match that typed, spoken and explicit built-in results use.
+  return query => { context.input = query; const { matchedSkill, matchedCommand, text } = vm.runInContext('matchBuiltIn(input)', context); return matchedSkill || matchedCommand ? { handler: matchedCommand?.handler, match: matchedCommand?.regex.exec(text) } : null; };
+}
+
+test('everyday phrases are not captured by unrelated built-in replies', () => {
+  const route = routeFixture();
+  for (const query of ['typescript tutorial', 'thanksgiving recipes', 'tyre pressure', 'call me a taxi', 'call me back at 5', 'call me maybe',
+    'what version of python should i use', 'who made you cry lyrics',
+    'how to say marry me in french', 'retiled github issues', "what's today's news", 'what day is it in tokyo',
+    'call me by your name', 'call me after work', 'call me please', "call me Mike when you're done",
+    'call me right now', 'call me on skype', 'call me blondie lyrics', 'thank you next', 'thank you notes for teachers',
+    'thank you sir lyrics', 'thanks bye lyrics', 'do you want to marry me lyrics', 'who are you again song',
+    'thanks great lyrics', 'thank you my friend lyrics']) {
+    assert.equal(route(query), null, query);
+  }
+  const handlerOf = query => route(query)?.handler.toString();
+  for (const query of ['thanks', 'thank you so much!', 'ty', 'Thanks, Cortana.', 'thanks for the info', 'thanks a bunch',
+    "thanks, that's helpful", 'thanks man', 'thank you kindly', 'thanks for the information',
+    'thanks bye', 'thank you good night', 'thanks appreciate it', 'thank you sir', "thank you ma'am", 'thank you thank you',
+    'thanks babe', 'thanks very much indeed', 'thank you cortana goodbye', 'thanks great', 'thanks ok', 'thanks you too',
+    'thank you my friend', 'thanks thats all', 'thanks im good', 'thanks nevermind']) assert.match(handlerOf(query), /welcome/, query);
+  for (const query of ['call me Bluey', 'call me Mary Jane', 'Call me Zoë.', 'call me In-su']) assert.match(handlerOf(query), /rememberName/, query);
+  for (const query of ['call me Bluey.', 'call me Bluey, Cortana', 'call me Bluey please', 'call me Bluey now']) assert.equal(route(query).match[1], 'Bluey', query);
+  assert.match(handlerOf('what is the date of easter'), /Wikipedia|wiki/i);
+  for (const query of ["what is today's date", "what's the date today?", 'what day is it', "what's the date right now",
+    "Cortana, what's the date?", 'what is the date and time']) assert.match(handlerOf(query), /getDate/, query);
+  for (const query of ['what version are you?', 'app version', 'what is the app version', 'what version of cortana is this',
+    "what's your app version", 'what version of the app is this', 'show app version', 'Cortana, what version are you?',
+    'what version do you have', "what's your version number", 'what version you are']) assert.match(handlerOf(query), /getAppVersion/, query);
+  for (const query of ['who are you?', 'who are you, Cortana?', 'who are you really', 'tell me who made you', 'hey cortana who are you',
+    'who are you exactly', 'who are you again', 'Cortana, so who are you']) assert.match(handlerOf(query), /I'm Cortana/, query);
+  for (const query of ['will you marry me?', 'cortana would you marry me', 'please marry me', 'will u marry me', 'marry me, Cortana', 'do you want to marry me']) assert.match(handlerOf(query), /flattered/, query);
+  for (const query of ['retiled', 'what is retiled', 'tell me about retiled', 'have you heard of retiled']) assert.match(handlerOf(query), /Retiled\?/, query);
+});

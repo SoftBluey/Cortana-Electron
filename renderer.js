@@ -4541,7 +4541,8 @@ const priorityCommands = [
     {regex:CortanaCollections.commandPattern,handler:(match,original)=>handleCollectionCommand(original||match[0])},
     {regex:/^(?:my day|show my day|what(?:'s| is) on my (?:day|agenda)|daily (?:summary|briefing))[.!?]*$/i,handler:showMyDay},
     {regex:/^(?:what(?:'s| is) my name|who am i)[?!.]*$/i,handler:()=>displayAndSpeak(notebookData.profile?.name.trim()?`You're ${notebookData.profile.name.trim()}.`:"You haven't told me your name yet. Say “call me” followed by your name.",onActionFinished)},
-    {regex:/^call me (.{1,80})$/i,handler:(match,original)=>rememberName((original||match[0]).replace(/^call me /i,''))},
+    // shortcut: a word list cannot tell every adjective ("call me irresponsible") from a name; widen it when a phrase is reported.
+    {regex:/^call me (?!(?:a|an|the|back|later|maybe|now|right|up|again|sometime|soon|when|once|as|if|at|on|in|by|for|to|via|with|after|before|during|every|this|next|first|directly|home|tomorrow|tonight|please|around|anytime|whenever|whatever|what|anything|something|asap|crazy|old)(?=[\s,.!?]|$))(?!.*\s(?:when|once|if|after|before|at|tomorrow|tonight|lyrics|song|meaning|movie)(?=[\s,.!?]|$))(\p{L}[\p{L}'. -]{0,79}?)(?:,? (?:please|right now|now|from now on|cortana))*[.!?]*$/iu,handler:match=>rememberName(match[1])},
     { regex: /^(?:open|show)(?: my)? (desktop|documents|downloads|pictures|music|videos|home)(?: folder)?$/i,
       handler: async match => {
         const result = await ipcRenderer.invoke('open-local-folder', match[1].toLowerCase());
@@ -4639,7 +4640,7 @@ const commands = [
     {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?`Volume is ${Math.round(state.volume)} percent${state.muted?', muted':''}.`:state.error,onActionFinished,{},!state.success);}},
     ...priorityCommands,
     {
-        regex: /(?:what's|what is) (?:the date|today's date)|what day is it|what's today/i,
+        regex: /^(?:what(?:'s| is) (?:the date|today's date)(?: and time)?(?: today)?|what day is it(?: today)?|what's today)(?: (?:right )?now)?(?:,? cortana)?[?!.]*$/i,
         handler: () => {
             getDate();
         }
@@ -4652,20 +4653,20 @@ const commands = [
         }
     },
     {
-        regex: /retiled/i,
+        regex: /^(?:(?:what(?:'s| is)|tell me about|do you know(?: about)?|have you heard (?:of|about)|what do you think (?:of|about)) )?retiled(?:,? cortana)?[?!.]*$/i,
         handler: () => {
             const response = "Retiled? You mean that one project that gives discontinued services like me a second life? Noble work.";
             displayAndSpeak(response, onActionFinished, { showWebLink: true }, false);
         }
     },
     {
-        regex: /(what's your|what) version|app version/i,
+        regex: /^(?:what(?:'s| is) (?:your(?: app)?|the app) version(?: number)?|what(?: app)? version(?: number)?(?: of (?:cortana|the app))?(?: (?:are you|you are)(?: on| running)?| do you have| is (?:this|cortana)| am i running)?|(?:check |show )?app version)(?:,? cortana)?[?!.]*$/i,
         handler: () => {
             getAppVersion();
         }
     },
     {
-        regex: /who (are you|made you|created you|built you)\??/i,
+        regex: /^(?:so |tell me )?who (?:are you|made you|created you|built you)(?: really| anyway| exactly| again)?(?:,? cortana)?[?!.]*$/i,
         handler: () => {
             const response = "I'm Cortana. BlueySoft brought me back with the look and feel of Cortana from Windows 10.";
             displayAndSpeak(response, onActionFinished, {}, false);
@@ -4686,7 +4687,7 @@ const commands = [
         }
     },
     {
-        regex: /marry me\??/i,
+        regex: /^(?:(?:will|would|can) u |do you want to )?marry me(?:,? cortana)?[?!.]*$/i,
         handler: () => {
             const response = "I'm flattered, but I don't think that's in the cards for us.";
             displayAndSpeak(response, onActionFinished, {}, false);
@@ -4982,7 +4983,7 @@ const commands = [
         }
     },
     {
-        regex: /^(thanks|thank you|thx|ty)(.+)?(!|\.)?$/i,
+        regex: /^(?:thanks|thank you|thx|ty)\b(?:[ ,]+(?:so|very|much|a lot|a bunch|a ton|a million|heaps|loads|again|anyways?|indeed|kindly|man|mate|dude|bro|buddy|pal|love|you(?: too)?|friend|my friend|bud|hun|sweetie|girl|to you|ok|okay|great|awesome|perfect|never ?mind|guys|all|everyone|honey|darling|dear|babe|boss|sir|ma'am|cortana|in advance|btw|though|thanks|thank you|cheers|lol|appreciate it|appreciated|(?:good ?)?bye|good ?night|night|see (?:you|ya)(?: later)?))*(?:\s*[,!.;:].*|[ ,]+(?:for|that|that's|thats|it|you're|i|im)\b.*)?[?!.]*$/i,
         handler: () => {
             const responses = ["You're welcome.", "Happy to help.", "Of course."];
             const response = responses[Math.floor(Math.random() * responses.length)];
