@@ -107,7 +107,7 @@ let isBusy = false;
 let micBtnBusy = false;
 let lastQuery = '';
 let anim = null;
-let notebookAnim = null;
+let notebookAnim = null, collectionAnim = null;
 let firstRun = null;
 let firstRunNeeded = false;
 let windowVisible = !document.hidden;
@@ -115,12 +115,15 @@ let windowFocused = true;
 let visualsActive = true;
 function refreshVisualActivity() {
     const visible = windowVisible && windowFocused && !document.hidden;
-    visualsActive = visible &&
-        !firstRun?.visible &&
-        !settingsContainer?.classList.contains('visible') && !document.getElementById('notebook-sidebar')?.classList.contains('visible');
-    for (const [renderer, active] of [[anim?.renderer, visualsActive], [notebookAnim?.renderer,
-        visible && document.getElementById('notebook-sidebar')?.classList.contains('visible') &&
-        !document.getElementById('notebook-intro')?.hidden]]) {
+    const notebookVisible = visible && document.getElementById('notebook-sidebar')?.classList.contains('visible');
+    visualsActive = visible && !firstRun?.visible && !settingsContainer?.classList.contains('visible') && !notebookVisible;
+    const collectionsVisible = notebookVisible && !document.getElementById('notebook-collections')?.hidden &&
+        !document.getElementById('collection-overview')?.hidden;
+    for (const [renderer, active] of [
+        [anim?.renderer, visualsActive],
+        [notebookAnim?.renderer, notebookVisible && !document.getElementById('notebook-intro')?.hidden],
+        [collectionAnim?.renderer, collectionsVisible],
+    ]) {
         if (!renderer) continue;
         renderer.active = active;
         if (!active) { clearTimeout(renderer.timer); renderer.timer = null; renderer._nextFrameAt = null; }
@@ -145,6 +148,7 @@ const AnimationState = Object.freeze({
   SPEAKING: 'speaking',
   SPEAKING_END: 'speaking_end',
   THINKING: 'thinking',
+  WORKING: 'working',
   ERROR: 'error',
   HOP: 'hop',
   BOW: 'bow',
@@ -170,6 +174,20 @@ const ANIMATION_FILES = {
   idle_mid: 'circle_idle_mid.gif',
   idle_end: 'circle_idle_end.gif',
 };
+
+const MIANTUAN_ALIASES = {
+  listening_begin: 'listening', speaking_begin: 'speaking', transition_to_idle: 'idle',
+  static: 'idle', working: 'thinking2', bow: 'happy', error: 'error_start',
+};
+const MIANTUAN_SPECIALS = ['flip', 'happy', 'hop', 'wink'];
+const MIANTUAN_NEXT = {
+  entrance: 'idle', resume: 'idle', listening_end: 'idle',
+  error_start: 'error_mid', error_mid: 'error_end', error_end: 'idle',
+  finished_thinking: 'idle', flip: 'idle', happy: 'idle', hop: 'idle', wink: 'idle',
+};
+const MIANTUAN_FILES = Object.fromEntries([
+  ...Object.keys(MIANTUAN_NEXT), 'idle', 'listening', 'speaking', 'thinking', 'thinking2',
+].map(name => [name, `miantuan_${name}.gif`]));
 
 const SPECIAL_ANIMATIONS = [
   { name: 'Birthday', start: 'bday_start.gif', loop: 'bday_static.gif' },
@@ -375,12 +393,15 @@ class GifRenderer {
     const imageData = this._imageData;
     const pxData = frame.data;
     const { r, g, b } = this.themeColor;
-    const colorKey = `${r},${g},${b}`;
+    const colorKey = `${r},${g},${b},${!!this.lightSurface}`;
     if (this._lastFrame === pxData && this._lastColor === colorKey) return;
     if (this._paletteKey !== colorKey) {
       this._palette = new Uint32Array(256);
+      // On white, let the page show through the softer outer ring. Cap very pale
+      // accents so even a white system colour leaves a visible silhouette.
+      const scale = this.lightSurface ? Math.min(1, 145 / getLuminance(r, g, b)) : 1;
       for (let value = 1; value < 256; value++) {
-        const intensity = value / 255;
+        const intensity = this.lightSurface ? scale : value / 255;
         this._palette[value] = (255 << 24) | (Math.round(b * intensity) << 16) |
           (Math.round(g * intensity) << 8) | Math.round(r * intensity);
       }
@@ -388,7 +409,10 @@ class GifRenderer {
     }
     const rgba = new Uint32Array(imageData.data.buffer);
     for (let i = 0; i < pxData.length; i++) {
-      rgba[i] = frame.alpha ? (this._palette[pxData[i]] & 0xffffff) | (frame.alpha[i] << 24) : this._palette[pxData[i]];
+      const value = pxData[i];
+      const coverage = frame.alpha?.[i] ?? 255;
+      const alpha = this.lightSurface ? Math.round(coverage * value / 255) : coverage;
+      rgba[i] = value ? (this._palette[value] & 0xffffff) | (alpha << 24) : 0;
     }
     this.ctx.putImageData(imageData, 0, 0);
     this._lastFrame = pxData;
@@ -408,7 +432,8 @@ class GifRenderer {
 }
 
 class AnimationManager {
-  constructor(canvasElement) {
+  constructor(canvasElement, skin = 'cortana') {
+    this.skin = skin;
     this.renderer = new GifRenderer(canvasElement);
     this.state = null;
     this.queue = [];
@@ -427,8 +452,35 @@ class AnimationManager {
     await this.goToState(AnimationState.STATIC);
   }
 
+  setSkin(skin) {
+    if (this.skin === skin) return;
+    this.skin = skin;
+    this._lastSpecialIndex = -1;
+    if (!this.state) return;
+    const state = this.state;
+    this.state = null;
+    return this.goToState(['thinking', 'listening', 'speaking'].includes(state) ? state : 'idle');
+  }
+
   async goToState(state, options = {}) {
     if (this._destroyed) return;
+    if (this.skin === 'miantuan') {
+      if (state === AnimationState.SPEAKING_END) state = options.nextState || AnimationState.IDLE;
+      state = MIANTUAN_ALIASES[state] || state;
+      options = {};
+      // Only unwind a pose that actually reached the canvas. A new request
+      // can interrupt these exits just like any other one-shot.
+      if (['speaking', 'idle', 'error_start', 'thinking', 'thinking2'].includes(state) &&
+          this._shownState === this.state && state !== this.state &&
+          ['listening', 'thinking'].includes(this.state)) {
+        options.nextState = state;
+        state = this.state === 'thinking' ? 'finished_thinking' : 'listening_end';
+      } else if (state === 'idle' && ['finished_thinking', 'listening_end'].includes(this.state) &&
+                 this._pendingNext === 'speaking') {
+        this._pendingNext = 'idle';
+        return;
+      }
+    } else if (state === AnimationState.WORKING) state = AnimationState.THINKING;
     if (this.state === state && !this._isPlayingSpecial && !options.nextState &&
         [AnimationState.ENTRANCE, AnimationState.RESUME, AnimationState.IDLE, AnimationState.STATIC, AnimationState.LISTENING,
           AnimationState.SPEAKING, AnimationState.THINKING].includes(state)) return;
@@ -464,15 +516,18 @@ class AnimationManager {
     if (this._destroyed) return;
 
     this.state = state;
+    this._shownState = null;
     const completingState = state;
     this._pendingNext = options.nextState || null;
 
-    if (state === AnimationState.IDLE) {
+    const miantuan = this.skin === 'miantuan';
+    if (!miantuan && state === AnimationState.IDLE) {
       await this._startIdleCycle();
       return;
     }
 
-    const file = ANIMATION_FILES[state];
+    const files = miantuan ? MIANTUAN_FILES : ANIMATION_FILES;
+    const file = files[state];
     if (!file) {
       console.warn(`No animation file for state: ${state}`);
       return;
@@ -485,10 +540,13 @@ class AnimationManager {
       return;
     }
     if (generation !== this._generation) return;
-    const next = options.nextState || NEXT_ANIMATION_STATES[state];
-    prefetchAnimation(next === AnimationState.IDLE ? ANIMATION_FILES.idle_mid : ANIMATION_FILES[next]);
+    this._shownState = state;
+    const next = options.nextState || (miantuan ? MIANTUAN_NEXT : NEXT_ANIMATION_STATES)[state];
+    prefetchAnimation(!miantuan && next === AnimationState.IDLE ? files.idle_mid : files[next]);
+    if (miantuan && state === 'thinking') prefetchAnimation(files.finished_thinking);
 
     const isLooping = (
+      state === 'thinking2' || state === AnimationState.IDLE ||
       state === AnimationState.LISTENING ||
       state === AnimationState.SPEAKING ||
       state === AnimationState.THINKING
@@ -522,7 +580,7 @@ class AnimationManager {
 
     // Use completingState (the state we were playing) not this.state
     // (which may have been updated by a concurrent goToState call)
-    const next = NEXT_ANIMATION_STATES[completingState];
+    const next = (this.skin === 'miantuan' ? MIANTUAN_NEXT : NEXT_ANIMATION_STATES)[completingState];
     if (next) {
       await this._playState(next);
     }
@@ -566,7 +624,7 @@ class AnimationManager {
   }
 
   pickSpecial() {
-    const count = SPECIAL_ANIMATIONS.length;
+    const count = (this.skin === 'miantuan' ? MIANTUAN_SPECIALS : SPECIAL_ANIMATIONS).length;
     if (count === 0) return -1;
     let id;
     do {
@@ -577,6 +635,10 @@ class AnimationManager {
   }
 
   async playSpecial(id) {
+    if (this.skin === 'miantuan') {
+      if (MIANTUAN_SPECIALS[id]) await this.goToState(MIANTUAN_SPECIALS[id]);
+      return;
+    }
     if (this._destroyed || id < 0 || id >= SPECIAL_ANIMATIONS.length) return;
     const generation = ++this._generation;
     this.queue = [];
@@ -899,7 +961,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     resultsDisplay.replaceChildren(initialGreeting);
     
     const circleCanvas = document.getElementById('circle-canvas');
-    anim = new AnimationManager(circleCanvas);
+    anim = new AnimationManager(circleCanvas, initialPresentation.orbSkin);
     anim.renderer.active = false;
     anim.setThemeColor(themeColor);
     applyMovableModeStyles(initialPresentation.isMovable === true);
@@ -1548,6 +1610,16 @@ window.addEventListener('DOMContentLoaded', async () => {
     searchEngineSelect.addEventListener('change', onSearchEngineChanged);
 
     themeColorPicker.addEventListener('input', onThemeColorChanged, false);
+    const skinPicker = document.getElementById('orb-skin');
+    skinPicker.addEventListener('change', async () => {
+        const skin = skinPicker.value;
+        skinPicker.disabled = true;
+        const result = await saveSetting('orbSkin', skin);
+        if (result.success) applyOrbSkin(skin);
+        else skinPicker.value = anim.skin;
+        skinPicker.disabled = false;
+    });
+
     useAccentToggle.addEventListener('change', async () => {
         useWindowsAccent = useAccentToggle.checked;
         saveSetting('useWindowsAccent', useWindowsAccent);
@@ -2539,6 +2611,11 @@ function setupAssistantShortcutCapture() {
     clear.onclick = () => void applyShortcut('');
 }
 
+function applyOrbSkin(skin) {
+    document.getElementById('orb-skin').value = skin;
+    for (const manager of [anim, notebookAnim, collectionAnim]) manager?.setSkin(skin);
+}
+
 async function loadAndApplySettings() {
     const settings = await ipcRenderer.invoke('get-settings');
     firstRunNeeded = settings.firstRunComplete === false;
@@ -2574,6 +2651,7 @@ async function loadAndApplySettings() {
     suppressThemeInput = true;
     themeColorPicker.value = themeColor;
     suppressThemeInput = false;
+    applyOrbSkin(settings.orbSkin || 'cortana');
     useWindowsAccent = settings.useWindowsAccent === true;
     useAccentToggle.checked = useWindowsAccent;
 
@@ -2857,6 +2935,7 @@ function applyThemeColor(color) {
     document.documentElement.style.setProperty('--primary-color', color);
     anim.setThemeColor(color);
     notebookAnim?.setThemeColor(color);
+    collectionAnim?.setThemeColor(color);
     firstRun?.setThemeColor(color);
 
     const defaultHue = 207;
@@ -3773,6 +3852,7 @@ async function executeAssistantSkill({ skill, context }) {
     try {
         const response = skill.execute(context);
         // Keep synchronous skills synchronous, including their presentation.
+        if (response instanceof Promise) anim.goToState(AnimationState.THINKING);
         const resolved = response instanceof Promise ? await response : response;
         if (generation !== assistantRequestGeneration) return;
         presentAssistantResponse(resolved);
@@ -4000,6 +4080,7 @@ function getWeatherDescription(code) {
 
 // Resolves a spoken place through Open-Meteo. Reports its own failure and returns null when there is nothing to use.
 async function findWeatherPlace(location, generation) {
+    anim.goToState(AnimationState.THINKING);
     const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1`, { signal: AbortSignal.timeout(10000) });
     if (generation !== assistantRequestGeneration) return null;
     if (!geoResponse.ok) {
@@ -4402,9 +4483,14 @@ async function handleOpenApplication(appName, silent = false) {
         return;
     }
     
-    if (!silent) displayAndSpeak(`Looking for ${appName}...`, onActionFinished, {}, false);
+    let searching = true;
+    if (silent) anim.goToState(AnimationState.WORKING);
+    else displayAndSpeak(`Looking for ${appName}...`, () => {
+        if (generation === assistantRequestGeneration && searching) anim.goToState(AnimationState.WORKING);
+    }, {}, false);
 
     const apps = await ipcRenderer.invoke('find-application', appName);
+    searching = false;
     if (generation !== assistantRequestGeneration) return;
 
     if (apps.length === 0) {
@@ -4686,7 +4772,10 @@ const priorityCommands = [
     {regex:/^call me (?!(?:a|an|the|back|later|maybe|now|right|up|again|sometime|soon|when|once|as|if|at|on|in|by|for|to|via|with|after|before|during|every|this|next|first|directly|home|tomorrow|tonight|please|around|anytime|whenever|whatever|what|anything|something|asap|crazy|old)(?=[\s,.!?]|$))(?!.*\s(?:when|once|if|after|before|at|tomorrow|tonight|lyrics|song|meaning|movie)(?=[\s,.!?]|$))(\p{L}[\p{L}'. -]{0,79}?)(?:,? (?:please|right now|now|from now on|cortana))*[.!?]*$/iu,handler:match=>rememberName(match[1])},
     { regex: /^(?:open|show)(?: my)? (desktop|documents|downloads|pictures|music|videos|home)(?: folder)?$/i,
       handler: async match => {
+        const generation = assistantRequestGeneration;
+        anim.goToState(AnimationState.WORKING);
         const result = await ipcRenderer.invoke('open-local-folder', match[1].toLowerCase());
+        if (generation !== assistantRequestGeneration) return;
         displayAndSpeak(result.success ? `Opening ${match[1]}.` : result.error, onActionFinished, {}, !result.success);
       } },
     { regex: /^(?:open |show |my )?(?:notebook|to[ -]?do(?: list)?)$/i,
@@ -4761,6 +4850,7 @@ const priorityCommands = [
 ];
 
 async function controlMedia(action, confirmation, level) {
+    anim.goToState(AnimationState.WORKING);
     const generation = assistantRequestGeneration;
     try {
         const result = await ipcRenderer.invoke('media-control', level===undefined?action:{action,level});
@@ -4791,7 +4881,7 @@ const timerCommand = {
 
 const commands = [
     {regex:/^(?:set|turn)(?: the)? volume (?:to )?(\d{1,3})(?: ?%| percent)?[.!]*$/i,handler:match=>controlMedia('setvolume',`Volume set to ${match[1]} percent.`,Number(match[1]))},
-    {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?`Volume is ${Math.round(state.volume)} percent${state.muted?', muted':''}.`:state.error,onActionFinished,{},!state.success);}},
+    {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;anim.goToState(AnimationState.WORKING);const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?`Volume is ${Math.round(state.volume)} percent${state.muted?', muted':''}.`:state.error,onActionFinished,{},!state.success);}},
     {
         // Explicit search wording must reach the web even when AI answers other questions.
         // "google" keeps the whole phrase so "google maps" still finds Google Maps.
@@ -5893,6 +5983,7 @@ function setupFirstRun() {
         createRenderer: canvas => new GifRenderer(canvas),
         load: (renderer, file, height) => renderer.load(path.join(appRoot, file), Math.round(height * Math.min(2, window.devicePixelRatio || 1))),
         getTheme: () => themeColor,
+        getOrbFile: () => anim.skin === 'miantuan' ? MIANTUAN_FILES.idle : ANIMATION_FILES.static,
         getProfile: () => notebookData.profile || {},
         save: async profile => {
             if (profile) {
@@ -6126,7 +6217,13 @@ function renderCollections() {
     selectedCollectionId = current?.id || null;
     document.getElementById('collection-overview').hidden = !!current;
     document.getElementById('collection-detail').hidden = !current;
-    if (notebookPage === 'collections') document.getElementById('notebook-back').setAttribute('aria-label', current ? 'Back to Collections' : 'Back to Notebook');
+    if (notebookPage === 'collections') {
+        refreshVisualActivity();
+        if (!current && collectionAnim && !collectionAnim.state) {
+            collectionAnim.goToState(AnimationState.IDLE).catch(error => console.warn('Collections orb could not be loaded:', error.message));
+        }
+        document.getElementById('notebook-back').setAttribute('aria-label', current ? 'Back to Collections' : 'Back to Notebook');
+    }
     const secondary = text => { const detail = document.createElement('span'); detail.className = 'notebook-secondary'; detail.textContent = text; return detail; };
     if (!current) {
         const cards = document.getElementById('collection-cards');
@@ -6257,7 +6354,11 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
 async function setupNotebookAndSystemControls() {
     notebookData = await ipcRenderer.invoke('get-notebook');
     notebookData.profile = { name: '', home: '', work: '', weatherCity: '', ...notebookData.profile };
-    notebookAnim = new AnimationManager(document.getElementById('notebook-idle-canvas'));
+    collectionAnim = new AnimationManager(document.querySelector('.collection-orb'), anim.skin);
+    collectionAnim.renderer.active = false;
+    collectionAnim.setThemeColor(themeColor);
+    notebookAnim = new AnimationManager(document.getElementById('notebook-idle-canvas'), anim.skin);
+    notebookAnim.renderer.lightSurface = true;
     notebookAnim.renderer.active = false;
     notebookAnim.setThemeColor(themeColor);
     document.getElementById('notebook-my-day').onclick = () => showMyDay();

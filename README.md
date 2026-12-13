@@ -33,6 +33,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Spoken replies.** Cortana uses Microsoft Edge Neural voices by default. These need an internet connection because the reply text goes to the speech service. For an offline voice such as Microsoft Zira, choose **Windows (offline)** under **Spoken replies**. The voices you see depend on what Windows has installed. The **Speaker** setting lets you choose where you hear Cortana’s replies, chimes and alerts.
 
+**Orb skin.** I kept Cortana’s ring as the default. Under **Settings → Personalisation → Orb skin**, you can switch to Miantuan, a little face that turns into a cloud while she thinks. Both skins use your theme colour and appear in Notebook and Collections too. Click Miantuan while she’s idle to see her wink, hop, flip or do a happy bounce.
+
 **Notebook and My day.** The Notebook keeps your notes, tasks and named lists on this computer. You can add groceries by voice, have Cortana read the list back, then check things off in the Notebook. Open **My day** for today’s reminders, unfinished items and running timers together. In the Notebook, **Organizer** has shortcuts for adding tasks and reminders. **Manage Skills** takes you to the settings for voice, search, weather, custom actions, notifications and AI.
 
 **Collections.** Choose the books icon on the left or open **Notebook → Collections**. Start with Books, Movies & TV, Recipes, Restaurants or Shopping, or give your collection a name of your own. Save a title with an optional note and link. Links open in your browser. Collections stay on this computer. Cortana doesn't read your browsing history or sync your collections.

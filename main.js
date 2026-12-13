@@ -259,6 +259,7 @@ const DEFAULT_SETTINGS = {
   speakerDeviceId: "",
   searchEngine: "bing",
   themeColor: "#0078d7",
+  orbSkin: 'cortana',
   useWindowsAccent: false,
   customActions: [],
   isMovable: false,
@@ -655,6 +656,7 @@ const VALID_ENUMS = {
   ttsEngine: ['edge', 'system'],
   timeFormat: ['12', '24'],
   weatherUnits: ['metric', 'imperial'],
+  orbSkin: ['cortana', 'miantuan'],
   idleGreetingMode: ['random', 'specific', 'custom'],
   aiProvider: ['', 'openai', 'ollama', 'lmstudio', 'groq', 'together', 'openrouter', 'perplexity', 'xai', 'mistral', 'google-gemini', 'deepseek', 'custom'],
 };
@@ -2597,7 +2599,7 @@ function createWindow() {
   if (!isLinux && settings.useWindowsAccent) {
     try { initialColor = normalizeAccentColor(systemPreferences.getAccentColor()) || initialColor; } catch (_) {}
   }
-  const presentation = { themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
+  const presentation = { orbSkin: settings.orbSkin, themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
     firstRunComplete: settings.firstRunComplete,
     isMovable: settings.isMovable, idleGreetingMode: settings.idleGreetingMode,
     specificIdleGreeting: settings.specificIdleGreeting, customIdleGreeting: settings.customIdleGreeting,

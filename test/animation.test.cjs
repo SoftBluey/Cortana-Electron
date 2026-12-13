@@ -9,6 +9,7 @@ function renderer() {
   let clock = 0;
   const context = vm.createContext({
     performance: { now: () => clock },
+    getLuminance: (r, g, b) => .299 * r + .587 * g + .114 * b,
     visualsActive: true, setTimeout: (callback, delay) => { timers.push({ callback: () => { clock += delay; callback(); }, delay }); return timers.length; },
     clearTimeout() {}, parseHexColor: () => ({ r: 255, g: 128, b: 0 }),
   });
@@ -119,4 +120,66 @@ test('offline weather gives useful feedback without starting a network request',
     displayAndSpeak: value => { message = value; },
   });
   assert.equal(requests, 0); assert.match(message, /internet connection/);
+});
+
+test('light surfaces tint with coverage instead of darkening the outside ring', () => {
+  const { result, canvas } = renderer();
+  result.lightSurface = true;
+  result.themeColor = { r: 0, g: 120, b: 215 };
+  result.frames[0].alpha = new Uint8Array([0, 128]);
+  result._renderFrame(0);
+  assert.deepEqual(canvas.rendered, [0, 0, 0, 0, 0, 120, 215, 64]);
+  result.themeColor = { r: 255, g: 255, b: 255 };
+  result._renderFrame(1);
+  assert.deepEqual(canvas.rendered.slice(0, 4), [145, 145, 145, 255]);
+});
+
+test('Miantuan finishes listening and thinking before speaking, then returns to idle', async () => {
+  const { result, states, pending, playback } = manager();
+  result.setSkin('miantuan');
+  async function expectFile(name) {
+    const load = pending.shift();
+    assert.equal(load.file, 'miantuan_' + name + '.gif');
+    load.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    return playback.shift();
+  }
+  result.goToState(states.LISTENING_BEGIN);
+  assert.equal(await expectFile('listening'), 'loop');
+  result.goToState(states.THINKING);
+  (await expectFile('listening_end'))();
+  assert.equal(await expectFile('thinking'), 'loop');
+  result.goToState(states.SPEAKING_BEGIN);
+  (await expectFile('finished_thinking'))();
+  assert.equal(await expectFile('speaking'), 'loop');
+  result.goToState(states.SPEAKING_END, { nextState: states.TRANSITION_TO_IDLE });
+  assert.equal(await expectFile('idle'), 'loop');
+  result.goToState(states.ERROR, { nextState: states.TRANSITION_TO_IDLE });
+  for (const part of ['start', 'mid', 'end']) (await expectFile('error_' + part))();
+  assert.equal(await expectFile('idle'), 'loop');
+});
+
+test('an interrupted Miantuan exit cannot start a stale reply or leak into Cortana', async () => {
+  const { result, states, pending, playback } = manager();
+  result.setSkin('miantuan');
+  const wait = result.goToState(states.THINKING);
+  pending[0].resolve(); await wait;
+  const reply = result.goToState(states.SPEAKING_BEGIN);
+  pending[1].resolve(); await reply;
+  const exit = playback[1];
+  const change = result.setSkin('cortana');
+  pending[2].resolve(); await change;
+  exit();
+  assert.equal(pending.length, 3);
+  assert.equal(pending[2].file, 'circle_idle_mid.gif');
+});
+
+test('weather and air quality start thinking before the location lookup resolves', async () => {
+  const lookup = source.slice(source.indexOf('async function findWeatherPlace('), source.indexOf('async function getAirQuality('));
+  const events = [];
+  const context = { assistantRequestGeneration: 1, AbortSignal, AnimationState: { THINKING: 'thinking' },
+    anim: { goToState: state => events.push(state) },
+    fetch: async () => { events.push('fetch'); context.assistantRequestGeneration++; return {}; } };
+  await vm.runInNewContext(lookup + ';findWeatherPlace("London", 1)', context);
+  assert.deepEqual(events, ['thinking', 'fetch']);
 });
