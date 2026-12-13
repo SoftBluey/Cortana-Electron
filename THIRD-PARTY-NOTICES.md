@@ -1,4 +1,4 @@
-# Third-party notices for Cortana Electron 8.4.0
+# Third-party notices for Cortana Electron 9.0.0
 
 The project distributes its own application code under GNU GPL version 3. The installer puts the project license in `resources/LICENSE.txt`. BlueySoft's earlier MIT notice is preserved for copies of code originally distributed on those terms. Each third-party component retains its own terms. This notice grants no rights in Microsoft branding, artwork, sounds, voices or online services.
 
@@ -9,7 +9,7 @@ On Windows and Linux, look beside the executable for `LICENSE.electron.txt` and 
 Electron 45.6.0 is MIT licensed, copyright Electron contributors and GitHub Inc. Its Chromium 156.0.8078.114 distribution includes separately licensed software such as Chromium, V8 and FFmpeg. Chromium pins the FFmpeg fork to `9db86ce5b5b454dfc96c435f9f0723012980c37f`, and Electron applies its own patch series. Preserve the version-matched Chromium credits and comply with the source and replacement obligations applicable to included LGPL components. [Electron license](https://github.com/electron/electron/blob/v45.6.0/LICENSE) · [Chromium dependency pins](https://github.com/chromium/chromium/blob/156.0.8078.114/DEPS) · [FFmpeg source](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f) · [Electron's FFmpeg patches](https://github.com/electron/electron/tree/v45.6.0/patches/ffmpeg) · [FFmpeg licensing](https://ffmpeg.org/legal.html)
 
 FFmpeg is a separate shared library (`ffmpeg.dll` on Windows and `libffmpeg.so`
-on Linux). The release companion `Cortana-Electron-8.4.0-third-party-source.tar.gz`
+on Linux). The release companion `Cortana-Electron-9.0.0-third-party-source.tar.gz`
 provides the corresponding source, Electron's patches and build inputs, and
 replacement instructions. You may modify FFmpeg for your own use and reverse
 engineer the combined work to debug those modifications under the LGPL terms.
@@ -46,7 +46,7 @@ covered by GNU LGPL 2.1. The full license and credits are in
 `resources/appimage-notices/libfuse/`. You may modify the library and relink
 the runtime for your own use, including reverse-engineering the combined
 runtime to debug your modifications under LGPL-2.1. The release companion
-`Cortana-Electron-8.4.0-AppImage-runtime-source-x64.tar.gz` includes the
+`Cortana-Electron-9.0.0-AppImage-runtime-source-x64.tar.gz` includes the
 corresponding libfuse source and patch, the work that links it in source form,
 the remaining runtime source inputs and scripts to rebuild and replace it.
 See the [runtime notices](build/appimage-notices/README.md) and

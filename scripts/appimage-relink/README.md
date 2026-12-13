@@ -22,7 +22,7 @@ your own patch in `patch -p1` format to apply on top of it.
 ```sh
 bash relink.sh "$PWD/runtime-x86_64"
 bash relink.sh "$PWD/runtime-modified-x86_64" "$PWD/my-libfuse-change.patch"
-bash replace-runtime.sh ./Cortana-Electron-8.4.0.AppImage ./runtime-modified-x86_64 ./Cortana-Electron-modified.AppImage
+bash replace-runtime.sh ./Cortana-Electron-9.0.0.AppImage ./runtime-modified-x86_64 ./Cortana-Electron-modified.AppImage
 ./Cortana-Electron-modified.AppImage
 ```
 
