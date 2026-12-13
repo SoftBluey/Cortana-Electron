@@ -345,3 +345,74 @@ test('local model failure keeps actionable setup advice and never falls back to 
   assert.equal(f.events.at(-1).data.code, 'LOCAL_MODEL_MISSING');
   assert.match(f.events.at(-1).data.advice, /npm run speech:prepare/);
 });
+
+test('a failed capture release is reported once without blocking later voice input, replies or wake', async () => {
+  let captures = 0;
+  const untilAborted = ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true }));
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => {
+    const first = ++captures === 1;
+    return {
+      recognize: first ? untilAborted : async ({ onReady }) => { onReady({ sampleRate: 16000, channels: 1 }); return 'next request'; },
+      listen: untilAborted,
+      async close() { if (first) throw new Error('close failed once'); },
+    };
+  } });
+  const old = f.controller.startManual();
+  await tick();
+  await assert.rejects(f.controller.stop(false), /close failed once/);
+  await old;
+  await f.controller.startManual();
+  assert.equal(f.events.at(-1).channel, 'speech-result');
+  assert.equal(f.events.at(-1).data.text, 'next request');
+  await f.controller.setSpeaking(true);
+  await f.controller.setSpeaking(false);
+  f.controller.wakeEnabled = true;
+  const wake = f.controller.startWake();
+  await tick();
+  assert.equal(f.controller.active?.kind, 'wake');
+  await f.controller.shutdown();
+  await wake;
+});
+
+test('a WinRT wake detection resets the failure count so earlier session endings cannot block wake', async () => {
+  const f = fixture(); f.controller.wakeEnabled = true;
+  const endSession = async () => {
+    f.instances.at(-1).completedCallback(null, { status: 6 });
+    await tick(); await tick();
+    clearTimeout(f.controller.retryTimer); f.controller.retryTimer = null;
+  };
+  for (let i = 0; i < 2; i++) { await f.controller.startWake(); await endSession(); }
+  assert.equal(f.controller.retry, 2);
+  await f.controller.startWake();
+  f.instances.at(-1).resultCallback(null, { result: { status: 0, text: 'Hey Cortana' } });
+  assert.equal(f.controller.retry, 0);
+  await tick(); await tick(); await tick();
+  await f.controller.stop(false);
+  await f.controller.startWake(); await endSession();
+  assert.equal(f.controller.retry, 1);
+  assert.equal(f.controller.wakeBlocked, false);
+  await f.controller.shutdown();
+});
+
+test('wake listening re-arms by itself after a cancel or manual start whose release fails', async () => {
+  let captures = 0;
+  const untilAborted = ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true }));
+  const f = fixture({ engine: 'sherpa-onnx', localCapture: () => {
+    const failing = ++captures <= 2;
+    return { recognize: untilAborted, listen: untilAborted, async close() { if (failing) throw new Error('close failed'); } };
+  } });
+  const rearm = () => new Promise(resolve => setTimeout(resolve, 450));
+  f.controller.wakeEnabled = true;
+  const old = f.controller.startManual();
+  await tick();
+  await assert.rejects(f.controller.stop(true, 'manual-cancel'), /close failed/);
+  await old;
+  await rearm();
+  assert.equal(f.controller.active?.kind, 'wake');
+  await f.controller.startManual();
+  assert.equal(f.events.at(-1).channel, 'speech-error');
+  await rearm();
+  assert.equal(f.controller.active?.kind, 'wake');
+  assert.equal(captures, 3);
+  await f.controller.shutdown();
+});
