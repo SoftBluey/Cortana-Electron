@@ -26,6 +26,8 @@ test('reminder day, AM/PM and relative-duration semantics survive parsing', () =
     ['on Monday at 7 am', new Date(2026, 9, 12, 7)],
     ['in twenty-five minutes', new Date(fixed + 25 * 60000)],
     ['in two days', new Date(fixed + 2 * 86400000)],
+    ['in ninety minutes', new Date(fixed + 90 * 60000)],
+    ['in seventy-five minutes', new Date(fixed + 75 * 60000)],
     ['today at 9 am', new Date(2026, 9, 9, 9)],
   ]) assert.equal(parse(text)?.getTime(), expected.getTime(), text);
 });
@@ -83,6 +85,17 @@ test('spoken calculations reach the existing calculator without consuming unrela
   }
 });
 
+test('number words up to ninety reach snooze and the calculator', () => {
+  const context = vm.createContext({}); vm.runInContext(temporal, context);
+  for (const [words, value] of [['seventy', 70], ['eighty', 80], ['ninety', 90], ['ninety-five', 95]]) {
+    context.input = words;
+    assert.equal(vm.runInContext('parseTemporalNumberWords(input)', context), value, words);
+  }
+  const code = source.slice(source.indexOf('function matchCalculation('), source.indexOf('const assistantSkills ='));
+  vm.runInContext(code, context);
+  assert.equal(vm.runInContext("matchCalculation('ninety plus eighty five')", context), '90 + 85');
+});
+
 function timerCommandFixture() {
   const code = source.slice(source.indexOf('const timerNumberPattern ='), source.indexOf('const commands ='));
   const calls = [];
@@ -107,6 +120,14 @@ test('timer duration can come before or after timer without losing units or name
     ['  start a timer for 5 seconds  ', [5, 'second', 5000, '']],
     ['Set timer for five minutes.', [5, 'minute', 300000, '']],
     ['Start five minute timer called Tea', [5, 'minute', 300000, 'Tea']],
+    ['set a timer for ninety minutes', [90, 'minute', 5400000, '']],
+    ['start a timer for seventy five minutes', [75, 'minute', 4500000, '']],
+    ['set a 15-minute timer', [15, 'minute', 900000, '']],
+    ['start a fifteen-minute timer', [15, 'minute', 900000, '']],
+    ['start a twenty-five-minute timer', [25, 'minute', 1500000, '']],
+    ['set a timer for an hour', [1, 'hour', 3600000, '']],
+    ['set a timer for a minute', [1, 'minute', 60000, '']],
+    ['start an hour timer', [1, 'hour', 3600000, '']],
   ]) {
     assert.equal(fixture.run(query), true, query);
     assert.deepEqual(fixture.calls.at(-1), expected, query);
@@ -117,7 +138,7 @@ test('timer phrasing does not consume other commands or malformed durations', ()
   const fixture = timerCommandFixture();
   for (const query of ['what is a 15 min timer', 'cancel my timer', 'set a timer for weather',
     'remind me to set a timer for 15 min', 'set a -5 min timer', 'set a 1.5.2 min timer',
-    'set a 15 minute timer for my oven', 'set a 5 day timer', 'set a 5 minute timer named ' + 'a'.repeat(129)]) {
+    'set a 15 minute timer for my oven', 'set a 5 day timer', 'set a timer for any minutes', 'set an 15 minute timer', 'set a 5 minute timer named ' + 'a'.repeat(129)]) {
     assert.equal(fixture.run(query), false, query);
   }
   assert.equal(fixture.calls.length, 0);
