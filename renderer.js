@@ -1059,6 +1059,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             document.getElementById(id).closest('.setting-item').hidden = true;
         }
         document.getElementById('everything-warning').style.display = 'none';
+        document.getElementById('everything-hint').hidden = true;
         // Windows recognition does not exist here; Local English is the one recognition engine.
         for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
     }
@@ -1981,18 +1982,26 @@ function showSearchPanel(categories) {
 
     let globalIndex = 0;
     categories.forEach((cat, ci) => {
+        const group = document.createElement('div');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-labelledby', `search-category-${ci}`);
         const header = document.createElement('div');
         header.className = 'search-panel-category';
+        header.id = `search-category-${ci}`;
         header.textContent = cat.name;
-        searchPanel.appendChild(header);
+        group.appendChild(header);
+        searchPanel.appendChild(group);
 
         cat.items.forEach((item, ii) => {
             const el = document.createElement('div');
             el.className = 'search-panel-item';
             el.dataset.index = globalIndex;
+            el.id = `search-item-${globalIndex}`;
+            el.setAttribute('role', 'option');
 
             const icon = document.createElement('div');
             icon.className = 'search-panel-item-icon';
+            icon.setAttribute('aria-hidden', 'true');
             if (item.icon === 'cortana' || item.icon === 'web') {
                 const img = document.createElement('img');
                 img.src = searchIconPng;
@@ -2038,7 +2047,7 @@ function showSearchPanel(categories) {
             });
 
             allPanelItems.push({ el, action: item.action });
-            searchPanel.appendChild(el);
+            group.appendChild(el);
             globalIndex++;
         });
     });
@@ -2046,6 +2055,7 @@ function showSearchPanel(categories) {
     if (allPanelItems.length > 0) {
         searchPanel.inert = false; document.getElementById('app-container').classList.add('search-panel-open');
         searchPanel.classList.add('visible');
+        searchBar.setAttribute('aria-expanded', 'true');
         selectedPanelIndex = 0;
         updatePanelSelection();
     } else {
@@ -2069,6 +2079,8 @@ function hideSearchPanel() {
     searchPanelQuery = '';
     searchPanel.inert = true; document.getElementById('app-container').classList.remove('search-panel-open');
     searchPanel.classList.remove('visible');
+    searchBar.setAttribute('aria-expanded', 'false');
+    searchBar.removeAttribute('aria-activedescendant');
     allPanelItems = [];
     selectedPanelIndex = -1;
     micBtn.style.display = '';
@@ -2126,7 +2138,11 @@ function onSearchKeyDown(event) {
 }
 
 function updatePanelSelection() {
+    const selected = allPanelItems[selectedPanelIndex];
+    if (selected) searchBar.setAttribute('aria-activedescendant', selected.el.id);
+    else searchBar.removeAttribute('aria-activedescendant');
     allPanelItems.forEach((item, index) => {
+        item.el.setAttribute('aria-selected', String(index === selectedPanelIndex));
         if (index === selectedPanelIndex) {
             item.el.classList.add('selected');
             const top=item.el.offsetTop, bottom=top+item.el.offsetHeight;
@@ -3187,7 +3203,8 @@ function setupTTS() {
         });
 
         const ziraIsAvailable = availableVoices.some(v => v.name.includes("Zira"));
-        voiceWarning.style.display = ziraIsAvailable ? 'none' : 'block';
+        // Zira is a Windows voice; Linux speech-dispatcher voices never include it.
+        voiceWarning.style.display = (isLinux || ziraIsAvailable) ? 'none' : 'block';
 
         const preferredVoiceIsAvailable = availableVoices.some(v => v.name === preferredVoiceName);
 
@@ -5792,6 +5809,7 @@ function setNavigationPage(page) {
 function collapseNavigation() {
     document.getElementById('cortana-navigation').classList.remove('expanded');
     document.getElementById('navigation-toggle').setAttribute('aria-expanded', 'false');
+    document.getElementById('navigation-toggle').setAttribute('aria-label', 'Expand navigation');
 }
 // Period UWP page transitions keep shared controls and the background fixed.
 // Move the heading and body in two short, ordered regions.
@@ -6059,6 +6077,8 @@ function openNotebook(page = 'overview') {
     document.getElementById('notebook-btn').setAttribute('aria-expanded', 'true');
     selectNotebookPage(page, true, alreadyOpen);
     if (!alreadyOpen) showPane(sidebar);
+    // The Notebook only covers the results pane, so keep its links out of the Tab order.
+    animationContainer.inert = reminderContainer.inert = true;
     ipcRenderer.send('set-settings-visibility', true);
     searchBar.disabled = true;
     refreshVisualActivity();
@@ -6074,6 +6094,7 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
         return;
     }
     hidePane(sidebar, immediate);
+    animationContainer.inert = reminderContainer.inert = false;
     document.getElementById('notebook-btn').setAttribute('aria-expanded', 'false');
     if (!switching) {
         setNavigationPage('home');
@@ -6232,7 +6253,7 @@ async function setupNotebookAndSystemControls() {
         if (settingsContainer.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); customActionFormContainer.classList.contains('visible') ? hideCustomActionForm() : closeSettings(); return; }
         if (sidebar.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); notebookBack(); }
         if (sidebar.classList.contains('visible') && event.key === 'Tab') {
-            const controls = [...document.querySelectorAll('#cortana-navigation button, #notebook-sidebar button, #notebook-sidebar input, #notebook-sidebar textarea, #notebook-sidebar select')].filter(el => !el.disabled && el.getClientRects().length);
+            const controls = [...document.querySelectorAll('#cortana-navigation button, #notebook-sidebar button, #notebook-sidebar input, #notebook-sidebar textarea, #notebook-sidebar select, .search-container button')].filter(el => !el.disabled && el.getClientRects().length);
             const first = controls[0], last = controls[controls.length - 1];
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
