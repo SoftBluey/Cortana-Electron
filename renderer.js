@@ -5599,9 +5599,6 @@ function sanitizeActionValue(type, value) {
         case 'speak':
             // Limit speech text length and remove potentially harmful characters
             return trimmed.slice(0, 5000);
-        case 'open_app':
-            // Validate path - only allow alphanumeric, spaces, dots, dashes, underscores, backslashes, colons
-            return trimmed.slice(0, 260).replace(/[<>|&^%]/g, '');
         case 'open_url':
             // Validate URL
             try {
@@ -5611,9 +5608,10 @@ function sanitizeActionValue(type, value) {
                 }
             } catch (_) {}
             return '';
+        case 'open_app':
         case 'play_sound':
-            // Allow file paths and URLs
-            return trimmed.slice(0, 260);
+            // Paths are opened directly, never through a shell, so '&' and '%' are valid file-name characters.
+            return trimmed.slice(0, 4096);
         case 'run_command':
             // Limit command length and remove dangerous characters
             return trimmed.slice(0, 4096).replace(/[\x00-\x1F\x7F]/g, '');

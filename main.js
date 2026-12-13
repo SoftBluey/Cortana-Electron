@@ -923,13 +923,13 @@ if (gotTheLock) {
   app.whenReady().then(async () => {
   app.setAppUserModelId(APP_ID);
   
-  // Clean up generated speech files left by previous sessions.
+  // Clean up generated speech and calendar files left by previous sessions.
   try {
     const tempDir = os.tmpdir();
     const files = fssync.readdirSync(tempDir);
     for (const file of files) {
-      if (/^cortana-tts-[0-9a-f-]{36}\.(mp3|wav)$/.test(file)) {
-        fssync.unlinkSync(path.join(tempDir, file));
+      if (/^cortana-tts-[0-9a-f-]{36}\.(mp3|wav)$|^cortana-event-\d+\.ics$/.test(file)) {
+        try { fssync.unlinkSync(path.join(tempDir, file)); } catch (e) { /* another user's or in-use file */ }
       }
     }
   } catch (e) { /* ignore cleanup errors */ }
@@ -1740,11 +1740,11 @@ function validateActionStep(step) {
   if (typeof step.value !== 'string' || !step.value.trim()) return false;
 
   if (step.type === 'open_url') {
-    if (!step.value.startsWith('http:') && !step.value.startsWith('https:')) {
-      return false;
-    }
+    if (!validateExternalUrl(step.value)) return false;
   } else if (step.type === 'open_app' || step.type === 'play_sound') {
-    if (!isSafeFallbackAppName(step.value)) return false;
+    // Paths go to shell.openPath/gio or a file URL, never a shell, so only open-action-path's rules apply.
+    if (step.value.length > 4096) return false;
+    if (hasControlChars(step.value)) return false;
   } else if (step.type === 'run_command') {
     if (step.value.length > 4096) return false;
     if (hasControlChars(step.value)) return false;
@@ -2659,13 +2659,10 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       ].join("\r\n");
 
       const icsPath = path.join(os.tmpdir(), `cortana-event-${Date.now()}.ics`);
-      await fs.writeFile(icsPath, ics);
+      // Owner-only and never into an existing file: it stays in the shared temp folder until the next start.
+      await fs.writeFile(icsPath, ics, { flag: 'wx', mode: 0o600 });
+      // Keep the file until the next start: a cold-starting calendar app may read it long after openPath returns.
       const openError = await shell.openPath(icsPath);
-      setTimeout(() => {
-        fs.unlink(icsPath).catch((err) => {
-          console.warn('[calendar] Failed to clean up ICS file:', err.message);
-        });
-      }, 5000);
       return openError ? { success: false, error: 'Could not open the calendar file. Choose a calendar app in Windows and try again.' } : { success: true };
     } catch (error) {
       console.error("Failed to create calendar event:", error);
