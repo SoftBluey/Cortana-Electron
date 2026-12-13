@@ -3644,7 +3644,7 @@ function matchCalculation(query) {
     if (expression.length > 200) return null;
 
     const operators = { plus: '+', minus: '-', negative: '-', times: '*', 'multiplied by': '*', 'divided by': '/' };
-    const words = { ...temporalNumberWords, seventy: 70, eighty: 80, ninety: 90 };
+    const words = temporalNumberWords;
     const normalized = expression.toLowerCase().replace(/[!.]+$/, '')
         .replace(/\b(?:multiplied by|divided by|plus|minus|negative|times)\b/g, operator => operators[operator])
         .replace(/\b[a-z]+(?:[ -][a-z]+)*\b/g, phrase => {
@@ -4017,7 +4017,10 @@ const temporalNumberWords = {
     'thirty': 30,
     'forty': 40,
     'fifty': 50,
-    'sixty': 60
+    'sixty': 60,
+    'seventy': 70,
+    'eighty': 80,
+    'ninety': 90
 };
 
 function parseTemporalNumberWords(sequence) {
@@ -4606,12 +4609,12 @@ const timerUnitPattern = 'minute|min|second|sec|hour|hr';
 const timerCommand = {
     // Accept both "a timer for 15 min" and "a 15 min timer" without changing routing.
     regex: new RegExp(
-        `^\\s*(?:set|start)\\s+(?:(?:a|the)\\s+)?(?:timer\\s+(?:for\\s+)?(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?|(?:about\\s+)?(${timerNumberPattern})\\s*(${timerUnitPattern})s?\\s+timer)(?:\\s+(?:named|called)\\s+(.{1,128})|[.!]?)\\s*$`,
+        `^\\s*(?:set|start)\\s+(?:(?:a|the)\\s+)?(?:timer\\s+(?:for\\s+)?(?:about\\s+)?(${timerNumberPattern}|an?(?=\\s))[\\s-]*(${timerUnitPattern})s?|(?:about\\s+)?(${timerNumberPattern}|an?(?=\\s))[\\s-]*(${timerUnitPattern})s?\\s+timer)(?:\\s+(?:named|called)\\s+(.{1,128})|[.!]?)\\s*$`,
         'i'
     ),
     handler: match => {
         const amount = match[1] || match[3];
-        const value = /^\d+$/.test(amount) ? Number(amount) : parseTemporalNumberWords(amount);
+        const value = /^\d+$/.test(amount) ? Number(amount) : /^an?$/i.test(amount) ? 1 : parseTemporalNumberWords(amount);
         const unit = (match[2] || match[4]).toLowerCase();
         const multiplier = unit.startsWith('min') ? 60000 : unit.startsWith('sec') ? 1000 : 3600000;
         return startTimer(value, unit, value * multiplier, match[5] || '');
