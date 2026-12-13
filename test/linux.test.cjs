@@ -36,7 +36,7 @@ test('apps started through GIO get neither Cortana\'s pipes nor the C locale', {
   const app = path.join(folder, 'example.desktop');
   fs.writeFileSync(app, entry('Example'));
   // A stand-in for gio that leaves a long-running app behind, as GIO does for Exec entries.
-  fs.writeFileSync(path.join(folder, 'gio'), `#!/bin/sh\nsleep 30 &\necho $! > "${folder}/pid"\nenv > "${folder}/env"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(folder, 'gio'), `#!/bin/sh\nsleep 30 &\necho $! > "${folder}/pid"\necho LC_ALL="$LC_ALL" > "${folder}/env"\n`, { mode: 0o755 });
   const saved = { PATH: process.env.PATH, LC_ALL: process.env.LC_ALL };
   process.env.PATH = folder + path.delimiter + process.env.PATH;
   process.env.LC_ALL = 'de_DE.UTF-8';

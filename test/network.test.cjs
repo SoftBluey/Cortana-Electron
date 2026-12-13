@@ -5,7 +5,7 @@ const http = require('node:http');
 const vm = require('node:vm');
 const { releaseInfo } = require('../lib/release');
 
-const source = fs.readFileSync(require.resolve('../main.js'), 'utf8');
+const source = fs.readFileSync(require.resolve('../main.js'), 'utf8').replace(/\r\n/g, '\n');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 
 // Each reply is sent in two writes that split the UTF-8 bytes of "ü".
@@ -26,8 +26,7 @@ async function fixture({ lookupDelay = 0 } = {}) {
     res.write(body.subarray(0, split));
     setTimeout(() => res.end(body.subarray(split)), 20);
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
+  let port;
   // Like https.globalAgent, arms a socket timeout before DNS (scaled down from 5 s);
   // no keep-alive so that every request goes through the slow name lookup.
   const agent = new http.Agent({ timeout: 100 });
@@ -56,6 +55,9 @@ async function fixture({ lookupDelay = 0 } = {}) {
     between('ipcMain.handle("wikipedia-lookup"', 'ipcMain.handle("create-calendar-event"'),
     'this.fetchLatestRelease = fetchLatestRelease; this.fetchDuckDuckGoResults = fetchDuckDuckGoResults; this.queryEverything = queryEverything;',
   ].join('\n'), context);
+  // Start listening only after the fixture has compiled successfully.
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  port = server.address().port;
   return {
     port, handlers, ...context,
     close: () => { agent.destroy(); server.closeAllConnections(); server.close(); },
