@@ -4096,6 +4096,11 @@ function parseTemporalNumberWords(sequence) {
     return words.length === 2 && first >= 20 && first % 10 === 0 && second >= 1 && second <= 9 ? first + second : null;
 }
 
+// "One on one" is not 1:00; a bare number is only a clock after "at".
+function isLoneNumber(text) {
+    return /^\d+$/.test(text.trim()) || Object.hasOwn(temporalNumberWords, text.trim().toLowerCase());
+}
+
 function normalizeTemporalNumberWords(text) {
     const wordPattern = Object.keys(temporalNumberWords).join('|');
     const pattern = new RegExp(
@@ -4115,53 +4120,57 @@ function parseReminderRequest(fullText) {
         /^(?:(?:in|at|on)\s+)?(.+?)\s+to\s+(.+)$/i
     );
 
-    if (timeFirst) {
+    // "One to one with Sam": a bare number before "to" is text unless it follows "at".
+    if (timeFirst && !(isLoneNumber(timeFirst[1]) && !/^at\s/i.test(text))) {
         const parsedDate = parseDateTime(timeFirst[1].trim());
         if (parsedDate) {
+            // "tomorrow to call mom at 3 pm": a trailing clock belongs to the day in front.
+            const clock = timeFirst[2].match(/^(.+)\s+at\s+(.+)$/i);
+            const withClock = clock && parseDateTime(`${timeFirst[1].trim()} at ${clock[2]}`);
             return {
-                reminderText: timeFirst[2].trim(),
-                timeText: formatDateTimeForInput(parsedDate),
+                reminderText: (withClock ? clock[1] : timeFirst[2]).trim(),
+                timeText: formatDateTimeForInput(withClock || parsedDate),
             };
         }
     }
 
     const dayTime = text.match(
-        /^(.+?)\s+\b(tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b\s+(?:at|on|in)\s+(.+)$/i
+        /^(.*?)\s*\b(tomorrow|tonight|today|(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b\s+(?:at|on|in)\s+(.+)$/i
     );
 
-    if (dayTime && dayTime[1].trim()) {
+    const dayTimeText = dayTime?.[1].replace(/(?:^|\s+)(?:on|at)$/i, '').trim();
+    if (dayTimeText) {
         const parsedDate = parseDateTime(
             `${dayTime[2]} ${dayTime[3].trim()}`.trim()
         );
         if (parsedDate) {
             return {
-                reminderText: dayTime[1].trim(),
+                reminderText: dayTimeText,
                 timeText: formatDateTimeForInput(parsedDate),
             };
         }
     }
 
-    const timeOnly = text.match(/^(?:in|at|on)\s+(.+)$/i)
-        || text.match(/^(tomorrow|tonight|today)(?:\s+(?:at|on|in)\s+(.+))?$/i);
+    const timeOnly = !isLoneNumber(text) && parseDateTime(text);
     if (timeOnly) {
-        const parsedDate = parseDateTime(text);
-        if (parsedDate) {
-            return {
-                reminderText: '',
-                timeText: formatDateTimeForInput(parsedDate),
-            };
-        }
+        return {
+            reminderText: '',
+            timeText: formatDateTimeForInput(timeOnly),
+        };
     }
 
-    const textFirst = text.match(
-        /^(.+)\s+(?:in|at|on)\s+(.+)$/i
-    );
-
-    if (textFirst) {
-        const parsedDate = parseDateTime(textFirst[2].trim());
+    // The reminder itself may contain in/at/on, so use the first split whose
+    // remainder is entirely a time.
+    for (const textFirst of text.matchAll(/\s(?:in|at|on)(?=\s)/gi)) {
+        const reminderText = text.slice(0, textFirst.index).trim();
+        const rest = text.slice(textFirst.index + textFirst[0].length).trim();
+        if (!/at$/i.test(textFirst[0]) && isLoneNumber(rest)) continue;
+        // "check in at 3 pm": let the later "at" split so the particle stays.
+        if (/^(?:in|at|on)\s/i.test(rest)) continue;
+        const parsedDate = reminderText && parseDateTime(rest);
         if (parsedDate) {
             return {
-                reminderText: textFirst[1].trim(),
+                reminderText,
                 timeText: formatDateTimeForInput(parsedDate),
             };
         }
@@ -4190,7 +4199,7 @@ function parseDateTime(text) {
     const date = new Date(now);
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     text = text.replace(/^on\s+/, '');
-    const day = text.match(/\b(today|tonight|tomorrow|(?:next\s+)?sunday|(?:next\s+)?monday|(?:next\s+)?tuesday|(?:next\s+)?wednesday|(?:next\s+)?thursday|(?:next\s+)?friday|(?:next\s+)?saturday)\b/);
+    const day = text.match(/(?:\bon\s+)?\b(today|tonight|tomorrow|(?:next\s+)?sunday|(?:next\s+)?monday|(?:next\s+)?tuesday|(?:next\s+)?wednesday|(?:next\s+)?thursday|(?:next\s+)?friday|(?:next\s+)?saturday)\b/);
     if (day) {
         if (day[1] === 'tomorrow') date.setDate(date.getDate() + 1);
         const index = days.indexOf(day[1].replace(/^next\s+/, ''));
@@ -4205,7 +4214,7 @@ function parseDateTime(text) {
     }
 
     // Local dictation can return "seven thirty p m" instead of "7:30 PM".
-    text = text.replace(/\b([ap])\.?\s*m\.?$/, '$1m').replace(/^noon$/, '12 pm').replace(/^midnight$/, '12 am');
+    text = text.replace(/\s*o['’]?clock\b/, '').replace(/\b([ap])\.?\s*m\.?$/, '$1m').replace(/^noon$/, '12 pm').replace(/^midnight$/, '12 am');
     const spokenClock = text.match(/^([a-z]+|\d{1,2})(?: (?!am$|pm$)(?:oh )?([a-z -]+?|\d{2}))?(?: (am|pm))?$/);
     if (spokenClock) {
         const number = value => /^\d+$/.test(value) ? Number(value) : parseTemporalNumberWords(value);
@@ -4219,6 +4228,7 @@ function parseDateTime(text) {
     const ampm = clock[3];
     if (minute > 59 || (ampm ? hour < 1 || hour > 12 : hour > 23)) return null;
     if (ampm) hour = hour % 12 + (ampm === 'pm' ? 12 : 0);
+    else if (day?.[1] === 'tonight' && hour >= 1 && hour <= 11) hour += 12;
     date.setHours(hour, minute, 0, 0);
     // A clock without an explicit day means its next occurrence.
     if (!day && date <= now) date.setDate(date.getDate() + 1);
@@ -4951,17 +4961,17 @@ const commands = [
         }
     },
     {
-        regex: /^(?:schedule|create|add|make) (?:an? |a )?(?:event|appointment|calendar event|meeting|reminder|call)(?: for| about|:)?\s+(.+)/i,
+        regex: /^(?:schedule|create|add|make) (?:an? |a )?(event|appointment|calendar event|meeting|reminder|call)(?: for| about|:)?\s+(.+)/i,
         handler: (match) => {
             const generation = assistantRequestGeneration;
-            const full = match[1].trim();
+            const full = match[2].trim();
             const reminderRequest = parseReminderRequest(full);
             const timeMatch = full.match(/(.+?)\s+(?:for|at|on)\s+(.+)/i);
             let title, timeText, parsedDate;
-            if (reminderRequest.timeText && reminderRequest.reminderText) {
-                title = reminderRequest.reminderText.replace(/\s+(?:for|at|on)$/i, '');
+            if (reminderRequest.timeText) {
+                title = reminderRequest.reminderText.replace(/(?:^|\s+)(?:for|at|on)$/i, '') || match[1];
                 parsedDate = new Date(reminderRequest.timeText);
-            } else if (timeMatch) {
+            } else if (timeMatch && !isLoneNumber(timeMatch[2])) {
                 title = timeMatch[1].trim();
                 timeText = timeMatch[2].trim();
             } else {
