@@ -62,6 +62,8 @@ test('spoken clocks and reminder phrasing preserve the user’s words', () => {
     ['Make a reminder for noon to Pick Up Sam.', 'Pick Up Sam', '12:00'],
     ['remind me to check in at the hotel at four oh five p.m.', 'check in at the hotel', '16:05'],
     ['remind me to review my reminders at midnight', 'review my reminders', '00:00'],
+    ['Schedule a reminder to Call Mom at 5 pm', 'Call Mom', '17:00'],
+    ['schedule reminder for Pay Rent on friday at 9 am', 'Pay Rent', '09:00'],
   ]) {
     const [action, draft] = run(query);
     assert.deepEqual([action, draft.initialText, draft.initialTime.slice(-5)], ['remind', title, time], query);

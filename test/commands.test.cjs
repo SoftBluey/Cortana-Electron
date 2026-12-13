@@ -38,6 +38,101 @@ test('reminder text retains capitalization and internal prepositions', () => {
   assert.equal(result.reminderText, 'Check in at the hotel');
   assert.equal(result.timeText, '2026-10-10T15:00');
 });
+test('tonight, "on <day>" and spoken clock times resolve to the intended time', () => {
+  for (const [text, expected] of [
+    ['tonight at 9', new Date(2026, 9, 9, 21)],
+    ['tonight at 9 pm', new Date(2026, 9, 9, 21)],
+    ['3 pm on friday', new Date(2026, 9, 16, 15)],
+    ['7 am on monday', new Date(2026, 9, 12, 7)],
+    ['seven am', new Date(2026, 9, 10, 7)],
+    ['seven a m', new Date(2026, 9, 10, 7)],
+    ["seven o'clock", new Date(2026, 9, 10, 7)],
+    ['tomorrow at seven pm', new Date(2026, 9, 10, 19)],
+    ['seven thirty pm', new Date(2026, 9, 9, 19, 30)],
+    ['in an hour', new Date(fixed + 3600000)],
+  ]) assert.equal(parse(text)?.getTime(), expected.getTime(), text);
+  for (const text of ['seven sixty pm', 'thirteen pm', 'seven junk']) assert.equal(parse(text), null, text);
+});
+
+test('reminder text keeps its own prepositions and the time is found wherever it is said', () => {
+  const context = vm.createContext({ Date: FixedDate });
+  vm.runInContext(temporal, context);
+  for (const [input, reminderText, timeText] of [
+    ['put the chicken in the oven at 6 pm', 'put the chicken in the oven', '2026-10-09T18:00'],
+    ['turn in homework at 5 pm', 'turn in homework', '2026-10-09T17:00'],
+    ['check in at the hotel at 3 pm', 'check in at the hotel', '2026-10-09T15:00'],
+    ['check in at 3 pm', 'check in', '2026-10-09T15:00'],
+    ['move in on saturday', 'move in', '2026-10-10T09:00'],
+    ['log on at 9 am', 'log on', '2026-10-10T09:00'],
+    ['check in at 3 pm on friday', 'check in', '2026-10-16T15:00'],
+    ['pay rent on friday at 9 am', 'pay rent', '2026-10-16T09:00'],
+    ['tomorrow at 9 am to call mom', 'call mom', '2026-10-10T09:00'],
+    ['call mom at 3 pm on friday', 'call mom', '2026-10-16T15:00'],
+    ['call mom at seven pm', 'call mom', '2026-10-09T19:00'],
+    ['take out the trash tonight at 9', 'take out the trash', '2026-10-09T21:00'],
+    ['go to the gym at 5 pm', 'go to the gym', '2026-10-09T17:00'],
+    ['one to one with Sam at 3 pm', 'one to one with Sam', '2026-10-09T15:00'],
+    ['1 to 1 with Sam at 3 pm', '1 to 1 with Sam', '2026-10-09T15:00'],
+    ['nine to five shift tomorrow at 8 am', 'nine to five shift', '2026-10-10T08:00'],
+    ['friday to pay rent', 'pay rent', '2026-10-16T09:00'],
+    ['in 2 hours to call mom', 'call mom', '2026-10-09T14:00'],
+    ['tomorrow to call mom at 3 pm', 'call mom', '2026-10-10T15:00'],
+    ['tonight to take my meds at 10', 'take my meds', '2026-10-09T22:00'],
+    ['on friday to pay rent at 9 am', 'pay rent', '2026-10-16T09:00'],
+    ['tomorrow at 9 am to meet Sam at the station', 'meet Sam at the station', '2026-10-10T09:00'],
+    ['one on one', 'one on one', ''],
+    ['call mom in 5', 'call mom in 5', ''],
+    ['meet Sam on two', 'meet Sam on two', ''],
+    ['call mom next monday at 9 am', 'call mom', '2026-10-12T09:00'],
+    ['pay rent on next friday at 9 am', 'pay rent', '2026-10-16T09:00'],
+    ['next monday at 9 am', '', '2026-10-12T09:00'],
+    ['read what comes next tomorrow at 9', 'read what comes next', '2026-10-10T09:00'],
+  ]) {
+    context.input = input;
+    assert.deepEqual({ ...vm.runInContext('parseReminderRequest(input)', context) }, { reminderText, timeText }, input);
+  }
+});
+
+function commandFixture(regexStart, globals) {
+  const start = source.lastIndexOf('{', source.indexOf('regex: ' + regexStart));
+  const context = vm.createContext({ Date: FixedDate, ...globals });
+  vm.runInContext(temporal, context);
+  return { context, command: vm.runInContext('(' + source.slice(start, source.indexOf('\n    }', start) + 6) + ')', context) };
+}
+
+test('calendar events keep the title and the whole date', async () => {
+  const calls = [], replies = [];
+  const { command } = commandFixture('/^(?:schedule|create|add|make) (?:an? |a )?(', {
+    assistantRequestGeneration: 0, onActionFinished() {}, formatDateTimeOptions: () => ({}),
+    displayAndSpeak: text => replies.push(text),
+    ipcRenderer: { invoke: async (channel, data) => { calls.push({ ...data }); return { success: true }; } },
+  });
+  for (const [query, title, date] of [
+    ['schedule meeting for tomorrow at 3 pm', 'meeting', new Date(2026, 9, 10, 15)],
+    ['schedule a meeting on friday at 2 pm', 'meeting', new Date(2026, 9, 16, 14)],
+    ['add an event for friday at 2 pm', 'event', new Date(2026, 9, 16, 14)],
+    ['schedule a call for 3 pm', 'call', new Date(2026, 9, 9, 15)],
+    ['schedule a meeting at 3 pm', 'meeting', new Date(2026, 9, 9, 15)],
+    ['schedule a meeting with Sam on friday at 2 pm', 'with Sam', new Date(2026, 9, 16, 14)],
+    ['schedule a meeting for one to one with Sam at 3 pm', 'one to one with Sam', new Date(2026, 9, 9, 15)],
+    ['schedule a meeting for tomorrow to discuss the budget at 3 pm', 'discuss the budget', new Date(2026, 9, 10, 15)],
+    ['schedule meeting for next monday at 9 am', 'meeting', new Date(2026, 9, 12, 9)],
+    ['schedule a meeting with Sam next friday at 2 pm', 'with Sam', new Date(2026, 9, 16, 14)],
+  ]) {
+    const match = query.match(command.regex);
+    command.handler(match);
+    await new Promise(setImmediate);
+    assert.deepEqual(calls.at(-1), { title, dateTime: date.toISOString() }, query);
+  }
+  assert.deepEqual(replies.filter(text => text.startsWith('What time')), []);
+  calls.length = 0;
+  for (const query of ['schedule a call for one on one', 'schedule a call for 1 on 1', 'schedule a call for 3', 'schedule a call for one']) {
+    command.handler(query.match(command.regex));
+    await new Promise(setImmediate);
+    assert.equal(replies.at(-1), 'What time should I schedule that for?', query);
+  }
+  assert.deepEqual(calls, []);
+});
 test('calculator rejects malformed decimals while retaining valid decimal math', () => {
   const code = source.slice(source.indexOf('function calculateResponse('), source.indexOf('async function getWeather('));
   const calculate = input => vm.runInNewContext(code + ';calculateResponse(input)', {
