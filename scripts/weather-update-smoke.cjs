@@ -62,6 +62,8 @@ app.whenReady().then(async () => {
       try{const categories=await generateCategorizedResults("what's my weather?");showSearchPanel(categories);const item=allPanelItems.find(item=>item.el.textContent.includes('Use a built-in command'));if(!item)return false;item.action();await new Promise(r=>setTimeout(r,20));hideSearchPanel();return city==='Chicago';}
       finally{window.fetch=originalFetch;ipcRenderer.invoke=originalInvoke;}
     `));
+    // Let the app's launch-time update check finish so the mocked checks below do not join it.
+    await js('await cortana.checkForUpdates();');
     const originalGet=https.get, originalOpen=shell.openExternal;
     let fixture, calls=0, opened=[];
     shell.openExternal=async url=>{opened.push(url);};

@@ -32,15 +32,25 @@ async function installModelFile(filename, temporary, file) {
 async function downloadModelFile(directory, file, fetchFile) {
   const filename = path.join(directory, file.name);
   const temporary = `${filename}.download.${crypto.randomUUID()}`;
+  // Time out waiting for a response or a stalled body, not the whole transfer, so slow connections can finish.
+  const controller = new AbortController();
+  let timer;
+  const abortAfter = ms => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new Error(`The download for ${file.name} stopped responding.`)), ms);
+  };
   try {
+    if (file.content === undefined) abortAfter(180000);
     const response = file.content !== undefined ? new Response(file.content) : await fetchFile(file.url || `${MODEL_URL}/${file.name}`, {
-      signal: AbortSignal.timeout(180000),
+      signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Could not download ${file.name}: HTTP ${response.status}.`);
     if (!response.body) throw new Error(`The download for ${file.name} had no content.`);
+    abortAfter(60000);
     let size = 0;
     const limit = new Transform({
       transform(chunk, _encoding, callback) {
+        abortAfter(60000);
         size += chunk.length;
         callback(size > file.size ? new Error(`The download for ${file.name} exceeded its expected size.`) : null, chunk);
       },
@@ -49,6 +59,7 @@ async function downloadModelFile(directory, file, fetchFile) {
     await verifyModelFile(temporary, file);
     await installModelFile(filename, temporary, file);
   } finally {
+    clearTimeout(timer);
     try { await fs.promises.unlink(temporary); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
@@ -100,4 +111,4 @@ if (require.main === module) {
   ensureSpeechModel().then(() => ensureWakeModel()).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 
-module.exports = { ensureSpeechModel, ensureWakeModel };
+module.exports = { ensureSpeechModel, ensureWakeModel, downloadModelFile };
