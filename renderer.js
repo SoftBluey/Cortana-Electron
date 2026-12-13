@@ -3265,17 +3265,18 @@ async function speak(text, onSpeechEndCallback) {
 }
 
 async function speakEdge(text, finish, generation) {
+    const fallbackVoice = window.cortana?.platform === 'linux' ? 'your offline system voice' : 'your Windows voice';
     let result;
     try { result = await ipcRenderer.invoke('synthesize-edge-tts', { text, voice: edgeVoice, pitch, rate }); }
     catch (error) { result = { success: false, error: error.message }; }
     if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
     if (!result.success) {
         console.warn('Edge TTS failed; using local voice:', result.error);
-        showSpeechOutputError('The selected Edge voice is unavailable. Using your Windows voice for this reply.');
+        showSpeechOutputError(`The selected Edge voice is unavailable. Using ${fallbackVoice} for this reply.`);
         return speakSystem(text, finish, generation);
     }
     playGeneratedSpeech(result.filePath, finish, generation, () => {
-        showSpeechOutputError('The selected Edge voice could not play. Using your Windows voice for this reply.');
+        showSpeechOutputError(`The selected Edge voice could not play. Using ${fallbackVoice} for this reply.`);
         void speakSystem(text, finish, generation);
     });
 }

@@ -209,7 +209,7 @@
         "libsecret-1.so.0()(64bit)",
         "libnotify.so.4()(64bit)",
         "/usr/bin/gio",
-        "/usr/bin/gdbus",
+        "/usr/bin/dbus-send",
         "/usr/bin/pactl",
         "xdg-utils"
       ]
