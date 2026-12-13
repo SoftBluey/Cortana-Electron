@@ -138,6 +138,34 @@ test('a failed microphone close waits for actual process exit before the next ca
   await next.result;
 });
 
+test('a microphone press after a killed worker never exits fails within the stop deadline, then recovers on exit', { timeout: 5000 }, async () => {
+  const { SpeechController } = require('../lib/speech-controller');
+  const worker = fakeWorker(), speech = host(worker, { stopTimeout: 20 }), events = [];
+  const controller = new SpeechController({ getEngine: () => 'sherpa-onnx', createLocalCapture: () => speech.capture(),
+    send: (channel, data) => events.push({ channel, data }), log() {} });
+  const stuck = speech.run('recognize');
+  await tick(); await tick();
+  const child = worker.child;
+  child.kill = () => { child.killed = true; return true; };
+  worker.end({ type: 'error', code: 'LOCAL_INPUT_STOP_FAILED', message: 'Close failed' });
+  assert.equal(child.killed, true);
+  await controller.startManual();
+  assert.equal(events.at(-1).channel, 'speech-error');
+  assert.equal(events.at(-1).data.code, 'LOCAL_SPEECH_STOP_FAILED');
+  assert.doesNotMatch(events.at(-1).data.advice, /Windows speech language/);
+  assert.equal(worker.children.length, 1);
+  assert.equal(worker.requests.length, 1);
+  child.emit('exit', 1);
+  await assert.rejects(stuck.result, { code: 'LOCAL_INPUT_STOP_FAILED' });
+  const next = controller.startManual();
+  await tick(); await tick(); await tick();
+  assert.equal(worker.children.length, 2);
+  worker.reply({ type: 'ready', sampleRate: 16000, channels: 1, kind: 'recognize' });
+  worker.end({ type: 'result', text: 'HELLO' });
+  await next;
+  assert.deepEqual(events.at(-1), { channel: 'speech-result', data: { final: true, text: 'Hello' } });
+});
+
 test('shutting down a local worker discards work queued for that lifetime', async () => {
   const worker = fakeWorker(), speech = host(worker);
   const running = speech.warm();
