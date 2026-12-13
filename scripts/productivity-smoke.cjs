@@ -122,12 +122,41 @@ app.whenReady().then(async()=>{
    checks.push({name:'A saved link opens once in the browser through the validated route',passed:opened.length===1&&opened[0]==='https://example.com/pie',detail:opened});console.log(checks.at(-1).passed?'PASS':'FAIL',checks.at(-1).name,checks.at(-1).passed?'':JSON.stringify(opened));
    await run('Escape leaves a collection, then Collections, then the Notebook',"const press=async()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,50));};const steps=[];if(document.getElementById('collection-detail').hidden)return 'not in a collection';await press();steps.push(notebookPage+':'+!document.getElementById('collection-overview').hidden);await press();steps.push(notebookPage);await press();await new Promise(r=>setTimeout(r,300));steps.push(String(document.getElementById('notebook-sidebar').classList.contains('visible')));return {passed:steps.join()==='collections:true,overview,false',steps};");
    await run('Long collection names, titles and notes wrap without covering their delete controls',"const previous=notebookData;try{notebookData=structuredClone(previous);notebookData.collections.push({id:'long',name:'L'.repeat(80),category:'other',items:[{id:'i',title:'https://example.com/'+'w'.repeat(480),url:'https://example.com/'+'w'.repeat(480),note:'N'.repeat(512)}]});openNotebook('collections');showCollection(null);await new Promise(r=>setTimeout(r,350));const pane=document.querySelector('.notebook-content'),cardsFit=pane.scrollWidth===pane.clientWidth;showCollection('long');await new Promise(r=>setTimeout(r,350));const heading=document.getElementById('collection-heading').getBoundingClientRect(),remove=document.getElementById('delete-collection').getBoundingClientRect(),body=document.querySelector('.collection-item-body').getBoundingClientRect(),itemButton=document.querySelector('#collection-items .notebook-delete').getBoundingClientRect();return {passed:cardsFit&&heading.right<=remove.left&&body.right<=itemButton.left&&pane.scrollWidth===pane.clientWidth,cardsFit,heading:heading.toJSON(),remove:remove.toJSON(),body:body.toJSON(),itemButton:itemButton.toJSON(),width:pane.clientWidth,scrollWidth:pane.scrollWidth};}finally{notebookData=previous;selectedCollectionId=null;renderCollections();closeNotebook({immediate:true});}");
-   await js("openNotebook('collections');showCollection(null);");await delay(450);
+   win.show(); win.focus(); win.webContents.setBackgroundThrottling(false);
+   await run('Collections rail opens starter templates and keeps them separate from saved collections',`
+     document.getElementById('navigation-collections').click();
+     await new Promise(r=>setTimeout(r,450));
+     const starter=document.querySelector('.collection-starter');
+     if(!starter||!starter.getClientRects().length||notebookPage!=='collections')return false;
+     starter.click();
+     const input=document.getElementById('collection-name');
+     const correct=input.value==='Books'&&document.activeElement===input&&notebookData.collections.length===2;
+     input.value='';showCollection(null);
+     return correct&&document.getElementById('navigation-collections').getAttribute('aria-current')==='page';
+   `);
+   await delay(550);
    fs.writeFileSync(path.join(output,label+'-collections.png'),(await win.webContents.capturePage()).toPNG());
    await js("showCollection(notebookData.collections[0].id);");await delay(450);
    fs.writeFileSync(path.join(output,label+'-collection.png'),(await win.webContents.capturePage()).toPNG());
    await js("openNotebook();");await delay(450);
    fs.writeFileSync(path.join(output,label+'-notebook.png'),(await win.webContents.capturePage()).toPNG());
+   await run('Organizer quick actions and keyboard access to skill settings',`
+     document.getElementById('quick-task').click();
+     if(selectedListId!=='tasks'||document.activeElement.id!=='todo-text')return false;
+     notebookBack();
+     const organizer=document.getElementById('organizer-tab');
+     organizer.focus();organizer.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+     return document.activeElement.id==='skills-tab'&&!document.getElementById('skills').hidden&&document.getElementById('organizer').hidden;
+   `);
+   await delay(450);
+   fs.writeFileSync(path.join(output,label+'-skills.png'),(await win.webContents.capturePage()).toPNG());
+   await run('Manage Skills opens the selected section and Home returns to the assistant',`
+     document.querySelector('[data-skill="voice"]').click();
+     const selected=document.activeElement.id==='skill-voice'&&settingsContainer.classList.contains('visible');
+     document.getElementById('navigation-home').click();
+     document.getElementById('organizer-tab').click();
+     return selected&&!searchBar.disabled;
+   `);
    await js("closeNotebook({immediate:true});");
    await js("clearSearchBar();searchBar.style.height='';openNotebook('todos');selectedListId=notebookData.lists[0].id;renderTodos();");await delay(350);
    fs.writeFileSync(path.join(output,label+'-lists.png'),(await win.webContents.capturePage()).toPNG());

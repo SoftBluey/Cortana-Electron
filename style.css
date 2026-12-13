@@ -1625,10 +1625,23 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 .notebook-content { font-size: 15px; line-height: 1.5; }
 .notebook-content h2 { font-size: 20px; font-weight: 400; margin: 12px 0; }
 .notebook-content p, .notebook-content label { font-size: inherit; line-height: inherit; }
-#notebook-intro { border-bottom: 1px solid #444; padding-bottom: 16px; }
-.notebook-tabs { display: flex; gap: 4px; margin: 12px 0 20px; }
-.notebook-tabs button { flex: 1; padding: 8px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #aaa; cursor: pointer; }
-.notebook-tabs button[aria-current] { color: white; border-bottom-color: var(--primary-color); }
+#home-example { display: none; }
+#animation-container.idle #results-display:not(:has(#timer-display)) + #home-example {
+    display: inline-block; margin: 18px 0 8px; padding: 7px 12px; cursor: pointer;
+    background: transparent; color: var(--text-color); border: 1px solid currentColor; font: 14px var(--cortana-text-font);
+}
+#home-example:hover { background: #8883; }
+#notebook-sidebar.organizer-open { background: #efefef; color: #181818; }
+.organizer-open .settings-header { background: #e7e7e7; }
+.organizer-open #notebook-back, .organizer-open #notebook-title { color: #222; }
+.organizer-open .notebook-content { padding: 0; scrollbar-gutter: auto; }
+#notebook-intro { background: #fafafa; border-bottom: 1px solid #ccc; }
+#notebook-profile { width: 100%; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; background: transparent; color: #333; border: 0; text-align: left; font: inherit; cursor: pointer; }
+#notebook-profile-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#notebook-profile .directory-icon { width: 36px; text-align: right; border-left: 1px solid #ccc; }
+.notebook-tabs { display: flex; }
+.notebook-tabs button { flex: 1; padding: 9px 0 6px; border: 0; border-bottom: 4px solid transparent; background: transparent; color: #444; font: 14px var(--cortana-text-font); cursor: pointer; }
+.notebook-tabs button[aria-selected="true"] { color: #181818; font-weight: 600; border-bottom-color: var(--primary-color); }
 .todo-input-row { display: flex; gap: 8px; margin: 8px 0 12px; }
 .notebook-content input[type="text"], #notebook-notes-text, .notebook-content select { box-sizing: border-box; background: #171717; border: 1px solid #888; color: white; padding: 8px 12px; min-width: 0; width: 100%; border-radius: 0; font: inherit; }
 .notebook-content input[type="text"]:hover, #notebook-notes-text:hover, .notebook-content select:hover { background: #333; }
@@ -1656,13 +1669,13 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 }
 
 /* 1607-style persistent rail. Expanded labels overlay rather than rescale text. */
-#cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 208px; z-index: 30; background: #101010; overflow: hidden; clip-path: inset(0 160px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
+#cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 208px; z-index: 30; background: color-mix(in srgb, var(--primary-color) 38%, black); overflow: hidden; clip-path: inset(0 160px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
 #cortana-navigation.expanded { clip-path: inset(0); transition-duration: var(--motion-enter); }
 #cortana-navigation button { position: relative; inset: auto; display: flex; align-items: center; width: 208px; height: 48px; border: 0; background: transparent; color: white; cursor: pointer; text-align: left; -webkit-app-region: no-drag; }
 #cortana-navigation #settings-btn { justify-content: flex-start; right: auto; padding: 0; }
 #cortana-navigation button { padding: 0; gap: 0; }
 #cortana-navigation button:hover { background: #292929; }
-#cortana-navigation button[aria-current="page"] { background: color-mix(in srgb, var(--primary-color) 65%, #101010); }
+#cortana-navigation button[aria-current="page"] { background: color-mix(in srgb, var(--primary-color) 78%, black); color: var(--primary-text-color); box-shadow: inset 3px 0 var(--primary-color); }
 .rail-icon { font: 16px var(--cortana-icon-font); width: 48px; flex-shrink: 0; text-align: center; }
 .rail-label { font-size: 14px; white-space: nowrap; }
 .navigation-bottom { position: absolute; bottom: 0; width: 100%; }
@@ -1671,18 +1684,21 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 #notebook-sidebar { background: #171717; overflow: hidden; }
 .notebook-content { padding: 8px 12px 20px; }
 .notebook-content, .settings-content { scrollbar-gutter: stable; }
-.notebook-directory { margin: 0 -12px; }
-.notebook-directory button { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: white; text-align: left; padding: 8px 14px; font-size: 14px; cursor: pointer; }
-.notebook-directory button:hover { background: #303030; }
-.directory-icon, .directory-arrow { font: 16px var(--cortana-icon-font); }
+.notebook-directory { display: grid; gap: 9px; padding: 12px 14px; }
+.notebook-directory > * { background: white; box-shadow: 0 1px 2px #0002; }
+.notebook-directory button { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 10px; background: white; border: 0; color: #191919; text-align: left; padding: 10px 12px; font: 14px var(--cortana-text-font); cursor: pointer; }
+.notebook-directory small { display: block; font-size: 12px; color: #626262; margin-top: 2px; }
+.notebook-directory button.quick-add { border-top: 1px solid #eee; color: color-mix(in srgb, var(--primary-color) 64%, black); min-height: 35px; padding: 6px 8px 6px 38px; font-size: 13px; font-weight: 600; }
+.notebook-directory button:hover, .notebook-tabs button:hover, #notebook-profile:hover, .organizer-open #notebook-back:hover { background: #e0e0e0; }
+.organizer-open button:focus-visible { outline-color: #13568b; }
+.directory-icon, .directory-arrow { font: 18px var(--cortana-icon-font); }
 .directory-icon { width: 20px; }
-.directory-arrow { margin-left: auto; font-size: 10px; color: #aaa; }
-.notebook-directory hr { border: 0; border-top: 1px solid #3a3a3a; margin: 8px 14px; }
+.directory-arrow { margin-left: auto; font-size: 12px; color: #666; }
 .notebook-page > label { display: block; margin: 12px 0 5px; }
 .notebook-page > p { color: #aaa; margin: 12px 0; }
 .notebook-page > .settings-button { margin: 12px 0; }
 .notebook-content select { display: block; }
-#notebook-idle-canvas { display: block; width: auto; height: 144px; max-width: 100%; object-fit: contain; margin: 0 auto 12px; }
+#notebook-idle-canvas { display: block; width: auto; height: 64px; max-width: 100%; object-fit: contain; }
 #notebook-save-status:empty { margin: 0; min-height: 0; }
 .settings-section > summary { cursor: pointer; color: #aaa; font-size: 13px; padding: 12px 0; }
 .settings-section > summary:hover { color: white; }
@@ -1753,11 +1769,19 @@ body.movable-mode #app-container.wake-expanding {
 #notebook-list-select { margin: 6px 0 16px; }
 #list-form { margin-top: 24px; padding-top: 16px; border-top: 1px solid #333; }
 .notebook-content .list-command-help, .notebook-secondary { color: #aaa; font-size: 13px; line-height: 1.5; }
-#collection-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
-#collection-cards > p { grid-column: 1 / -1; margin: 0; color: #aaa; }
-.collection-card { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 76px; padding: 10px 12px; background: #1a1a1a; border: 1px solid #555; border-radius: 0; color: white; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.collection-card:hover { background: #2e2e2e; }
-.collection-card:active { background: #111; }
+.collection-orb { width: 35px; height: 35px; margin: 4px auto 8px; border: 5px solid var(--primary-color); border-radius: 50%; box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 50%, black); }
+#collections-title { color: color-mix(in srgb, var(--primary-color) 55%, white); font: 300 19px/1.3 var(--cortana-greeting-font); margin: 8px auto 18px; text-align: center; }
+#collection-cards, #collection-starters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#collection-cards:not(:empty) + #collection-starters:not(:empty) { margin-top: 10px; }
+.collection-card, .collection-starter { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 9px 7px; background: black; border: 0; border-radius: 0; color: white; font: 600 14px var(--cortana-text-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.collection-card .notebook-secondary, .collection-starter .notebook-secondary { color: #ccc; font-weight: 400; font-size: 12px; }
+.collection-card:hover, .collection-starter:hover { background: #303030; outline: 1px solid #888; }
+.collection-cover { margin: 0 -9px 5px; aspect-ratio: 4; background: url('lib/collection-covers.svg') center 100% / 100% 600% no-repeat; }
+.collection-cover.books { background-position-y: 0%; }
+.collection-cover.movies { background-position-y: 20%; }
+.collection-cover.recipes { background-position-y: 40%; }
+.collection-cover.restaurants { background-position-y: 60%; }
+.collection-cover.shopping { background-position-y: 80%; }
 #collection-category { margin: 6px 0 16px; }
 #collection-form, #collection-items { margin-top: 24px; padding-top: 16px; border-top: 1px solid #333; }
 #collection-item-form label { display: block; margin: 12px 0 5px; }

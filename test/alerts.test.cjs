@@ -4,6 +4,10 @@ const { createAlerts, parseAlertCommand } = require('../lib/alerts');
 
 test('alert phrases leave media and ordinary timer commands outside alert routing', () => {
   assert.deepEqual(parseAlertCommand('Please deactivate the alarm!'), { action: 'dismiss' });
+  assert.deepEqual(parseAlertCommand('snooze the alarm ten minutes'), { action: 'snooze', minutes: 'ten' });
+  assert.deepEqual(parseAlertCommand('give me five more minutes'), { action: 'snooze', minutes: 'five' });
+  assert.deepEqual(parseAlertCommand('snooze for a minute'), { action: 'snooze', minutes: '1' });
+  assert.equal(parseAlertCommand('set a timer for five more minutes'), null);
   assert.deepEqual(parseAlertCommand('snooze'), { action: 'snooze', minutes: '5' });
   assert.deepEqual(parseAlertCommand('snooze for twenty-five minutes'), { action: 'snooze', minutes: 'twenty-five' });
   assert.deepEqual(parseAlertCommand('snooze for whenever'), { action: 'snooze', minutes: '' });

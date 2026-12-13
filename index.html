@@ -14,6 +14,7 @@
           <button id="navigation-toggle" aria-label="Expand navigation" aria-expanded="false"><span class="rail-icon">&#xE700;</span><span class="rail-label">Cortana</span></button>
           <button id="navigation-home" aria-label="Home" aria-current="page"><span class="rail-icon">&#xE80F;</span><span class="rail-label">Home</span></button>
           <button id="notebook-btn" aria-label="Notebook" aria-controls="notebook-sidebar" aria-expanded="false"><span class="rail-icon">&#xE82D;</span><span class="rail-label">Notebook</span></button>
+          <button id="navigation-collections" title="Collections" aria-label="Collections" aria-controls="notebook-sidebar"><span class="rail-icon">&#xE8F1;</span><span class="rail-label">Collections</span></button>
           <div class="navigation-bottom">
             <button id="navigation-about" aria-label="About me"><span class="rail-icon">&#xE77B;</span><span class="rail-label">About me</span></button>
             <button id="settings-btn" title="Settings" aria-label="Settings"><span class="rail-icon">&#xE713;</span><span class="rail-label">Settings</span><img id="settings-btn-icon" alt="" hidden /></button>
@@ -79,16 +80,35 @@
             <div class="notebook-content">
               <div class="notebook-body">
               <div id="notebook-intro" hidden>
-                <canvas id="notebook-idle-canvas" aria-hidden="true"></canvas>
+                <button data-page="about" id="notebook-profile" title="Edit your name">
+                  <canvas id="notebook-idle-canvas" aria-hidden="true"></canvas>
+                  <span id="notebook-profile-name">About me</span><span class="directory-icon" aria-hidden="true">&#xE70B;</span>
+                </button>
+                <div class="notebook-tabs" role="tablist" aria-label="Notebook">
+                  <button role="tab" aria-selected="true" id="organizer-tab" aria-controls="organizer">Organizer</button>
+                  <button role="tab" aria-selected="false" id="skills-tab" aria-controls="skills" tabindex="-1">Manage Skills</button>
+                </div>
               </div>
               <div id="notebook-overview" class="notebook-page">
-                <div class="notebook-directory" aria-label="Your Notebook">
-                  <button id="notebook-my-day"><span class="directory-icon">&#xE8FD;</span>My day<span class="directory-arrow">&#xE76C;</span></button>
-                  <button data-page="notes"><span class="directory-icon">&#xE70B;</span>Notes<span class="directory-arrow">&#xE76C;</span></button>
-                  <button data-page="todos"><span class="directory-icon">&#xE73A;</span>Lists &amp; tasks<span class="directory-arrow">&#xE76C;</span></button>
+                <div id="organizer" class="notebook-directory" role="tabpanel" aria-labelledby="organizer-tab">
+                  <div>
+                    <button data-page="todos"><span class="directory-icon">&#xE73A;</span><span>Lists &amp; tasks<small>Keep track of groceries and to-dos</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                    <button id="quick-task" class="quick-add">＋ Add to your To Do list</button>
+                  </div>
+                  <div>
+                    <button data-page="reminders"><span class="directory-icon">&#xE787;</span><span>Reminders<small>See what's coming up</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                    <button id="quick-reminder" class="quick-add">＋ Create a reminder</button>
+                  </div>
                   <button data-page="collections"><span class="directory-icon">&#xE8F1;</span>Collections<span class="directory-arrow">&#xE76C;</span></button>
-                  <button data-page="reminders"><span class="directory-icon">&#xE787;</span>Reminders<span class="directory-arrow">&#xE76C;</span></button>
-                  <button data-page="about"><span class="directory-icon">&#xE77B;</span>About me<span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-page="notes"><span class="directory-icon">&#xE70B;</span>Notes<span class="directory-arrow">&#xE76C;</span></button>
+                  <button id="notebook-my-day"><span class="directory-icon">&#xE8FD;</span>My day<span class="directory-arrow">&#xE76C;</span></button>
+                </div>
+                <div id="skills" class="notebook-directory" role="tabpanel" aria-labelledby="skills-tab" hidden>
+                  <button data-skill="voice"><span>Voice<small>Microphone, wake phrase and spoken replies</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-skill="search"><span>Search &amp; weather<small>Weather city and search preferences</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-skill="custom"><span>Custom Actions<small>Choose what happens when you say a phrase</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-skill="notifications"><span>Notifications<small>Reminder sounds and ringing</small></span><span class="directory-arrow">&#xE76C;</span></button>
+                  <button data-skill="ai"><span>AI replies<small>Optional answers from your provider</small></span><span class="directory-arrow">&#xE76C;</span></button>
                 </div>
               </div>
               <div id="notebook-day" class="notebook-page" hidden>
@@ -117,8 +137,10 @@
               </div>
               <div id="notebook-collections" class="notebook-page" hidden>
                 <div id="collection-overview">
-                  <h2>Your collections</h2>
+                  <div class="collection-orb" aria-hidden="true"></div>
+                  <h2 id="collections-title">Let's get started on your collections</h2>
                   <div id="collection-cards"></div>
+                  <div id="collection-starters"></div>
                   <form id="collection-form"><label for="collection-name">Create a collection</label><div class="todo-input-row"><input id="collection-name" type="text" maxlength="80" placeholder="Recipes, books, places..." required /><button type="submit">Create</button></div></form>
                   <p class="list-command-help">Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections stay on this computer.</p>
                 </div>
@@ -154,6 +176,7 @@
             <canvas id="circle-canvas"></canvas>
             <div id="content-wrapper">
               <div id="results-display"></div>
+              <button id="home-example" type="button">“What can you do?”</button>
               <div id="web-link-container">
                 <hr class="divider" />
                 <a href="#" id="web-link">
@@ -322,7 +345,7 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <h2>Voice</h2>
+                  <h2 tabindex="-1" id="skill-voice">Voice</h2>
                   <div id="online-speech-warning"
                        aria-live="polite"
                        style="display:none; align-items:flex-start; gap:8px; padding:10px 12px;
@@ -371,14 +394,14 @@
                   <p class="setting-hint">Wake listening keeps the microphone open while enabled. A Bluetooth headset may stay in hands-free audio mode. Leave it off to listen only after pressing the microphone button or shortcut.</p>
                 </div>
                 <div class="settings-section">
-                  <h2>Custom Actions</h2>
+                  <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>
                   <div id="custom-actions-list" class="reminder-list"></div>
                   <button id="add-custom-action-btn" class="settings-button">
                     Add New Action
                   </button>
                 </div>
                 <div class="settings-section">
-                  <h2>Search</h2>
+                  <h2 tabindex="-1" id="skill-search">Search</h2>
                   <div class="setting-item"><label for="weather-city-input">Weather city</label><input id="weather-city-input" class="settings-text-input" maxlength="120" placeholder="e.g., Chicago" aria-describedby="weather-city-hint" /></div>
                   <p id="weather-city-hint" class="setting-hint">Say “my weather” or “what’s the weather?” to use this city. You can still ask for another city, like “weather in London”. Leave this empty and Cortana will ask which city to check.</p>
                   <div class="setting-item">
@@ -418,7 +441,7 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <h2>AI</h2>
+                  <h2 tabindex="-1" id="skill-ai">AI</h2>
                   <p class="setting-hint">Optional answers from your chosen provider when a built-in command does not match. Online providers receive those questions; local providers need their server running. Built-in commands still work with this off.</p>
                   <div class="setting-item">
                     <label for="ai-toggle">Use AI replies</label>
@@ -487,7 +510,7 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <h2>Notifications</h2>
+                  <h2 tabindex="-1" id="skill-notifications">Notifications</h2>
                   <div class="setting-item">
                     <label for="ring-until-dismissed">Keep alerts ringing</label>
                     <label class="toggle-switch">
@@ -675,6 +698,7 @@
     <script src="lib/shortcuts.js"></script>
     <script src="lib/voice-policy.js"></script>
     <script src="lib/audio-device-policy.js"></script>
+    <script src="lib/command-phrases.js"></script>
     <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>

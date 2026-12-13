@@ -26,6 +26,22 @@ For changes to weather, web search or online voices, `npm run checkup -- --live`
 On Linux with XWayland, pass `--ozone-platform=x11` to Electron verification
 commands so they keep their original process and exit status.
 
+## Windows 10 design references
+
+The home orb, greeting and search box keep the classic assistant layout.
+[Microsoft's October 2017 preview](https://blogs.windows.com/windows-insider/2017/10/13/announcing-windows-10-insider-preview-build-17017-pc/)
+introduced Collections and described a Home focused on tips and search.
+[Build 17063](https://blogs.windows.com/windows-insider/2017/12/19/announcing-windows-10-insider-preview-build-17063-pc/)
+introduced the Organizer and Skills tabs and combined Lists with Collections.
+Compare the rail, profile row, tabs, quick actions and collection tiles with
+[these Windows 10 screenshots](https://pureinfotech.com/windows-10-redstone-4-version-1803-new-features/).
+
+The recreation keeps Collections available separately in the narrow assistant
+window. Its illustrated category shortcuts create local collections on demand.
+The profile uses the local nickname, and Skills links to working preferences.
+Check both window modes with the productivity smoke helper, including keyboard
+navigation and the draft left behind after a failed save.
+
 ## Linux development builds and compatibility checks
 
 The [Linux verification workflow](.github/workflows/linux-build.yml) runs on branch pushes and pull requests. Windows checks and installer builds run locally. After pushing, open the commit's Actions run and check the source, package, desktop and distribution job summaries. A failed setup or package download can prevent later checks from running. The first failing step and its log identify how far the job got.

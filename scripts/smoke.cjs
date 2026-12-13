@@ -470,7 +470,7 @@ app.whenReady().then(async () => {
         const saved = await ipcRenderer.invoke('get-notebook');
         const pages = [...document.querySelectorAll('.notebook-directory [data-page]')].map(button => button.dataset.page);
         const correct = saved.profile.name === 'Smoke Bluey' && getIdleMessage().includes('Smoke Bluey') &&
-          pages.join(',') === 'notes,todos,collections,reminders,about' && !document.getElementById('notebook-services') && !document.querySelector('.notebook-quick-actions');
+          pages.join(',') === 'todos,reminders,collections,notes' && document.getElementById('notebook-profile-name').textContent === saved.profile.name && !document.getElementById('notebook-services') && !document.querySelector('.notebook-quick-actions');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         document.getElementById('navigation-home').click();
         return correct && document.getElementById('navigation-home').getAttribute('aria-current') === 'page';
@@ -678,7 +678,7 @@ app.whenReady().then(async () => {
           await new Promise(resolve => setTimeout(resolve, 250));
           if (!check(document.getElementById('notebook-idle-canvas'))) return {page:'Notebook'};
           const notebookHeight = document.getElementById('notebook-idle-canvas').getBoundingClientRect().height;
-          if (notebookHeight <= orb.height || notebookHeight > idleHeight) return {page:'Notebook idle sizing',idleHeight,activeHeight:orb.height,notebookHeight};
+          if (notebookHeight < 48 || notebookHeight > document.getElementById('notebook-profile').clientHeight || notebookHeight >= orb.height) return {page:'Notebook idle sizing',idleHeight,activeHeight:orb.height,notebookHeight};
           closeNotebook({immediate:true}); setStateIdle(); return true;
         } finally { cancelActiveTimer(); speak = originalSpeak; ipcRenderer.invoke = originalInvoke; }
       `);

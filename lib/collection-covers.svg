@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="240" viewBox="0 0 160 240">
+  <defs>
+    <clipPath id="strip"><rect width="160" height="40"/></clipPath>
+    <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#19395a"/><stop offset="1" stop-color="#e58861"/></linearGradient>
+    <pattern id="shelf" width="76" height="40" patternUnits="userSpaceOnUse">
+      <rect width="76" height="40" fill="#392825"/>
+      <path fill="#d6ab61" d="M1 4h9v33H1zM44 8h5v29h-5z"/>
+      <path fill="#558880" d="M11 9h6v28h-6zM29 1h11v36H29zM63 5l5-1 8 31-5 1z"/>
+      <path fill="#b5503b" d="M18 3h10v34H18zM50 2h10v35H50z"/>
+      <path stroke="#ffe3b3" d="M2 8h7M2 10h7M19 31h8M19 28h8M31 5h7M31 33h7M51 7h8M51 9h8M51 30h8"/>
+      <path fill="#85502c" d="M0 37h76v3H0z"/>
+    </pattern>
+    <pattern id="lights" width="10" height="6" patternUnits="userSpaceOnUse"><circle cx="5" cy="3" r="1.4" fill="#ffe482"/></pattern>
+    <pattern id="stripe" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fae5b8"/><rect width="10" height="20" fill="#bd4931"/></pattern>
+    <g id="tomato"><circle r="10" fill="#c9371c"/><circle r="8" fill="#ff6f39"/><path fill="#ffcb77" d="M-6 0l5-2v4zM4-5L2-1 1-4zM4 5L2 1 1 4z"/></g>
+    <g id="bag"><path d="M5 14V8a6 6 0 0 1 12 0v6" stroke="#f4eee1" fill="none" stroke-width="2"/><path d="M1 10h20l2 27H-1z" fill="currentColor"/><path d="M17 10h4l2 27h-5z" opacity=".2"/></g>
+  </defs>
+  <rect width="160" height="40" fill="url(#shelf)"/>
+  <g transform="translate(0 40)" clip-path="url(#strip)">
+    <rect width="160" height="40" fill="#3c1524"/>
+    <path d="M0 0h160l-18 40H18z" fill="#8f2835"/>
+    <rect x="22" width="116" height="40" fill="url(#lights)"/>
+    <rect x="28" y="6" width="104" height="28" fill="#162e43"/>
+    <path d="M74 10v20l17-10z" fill="#fff1cc"/>
+  </g>
+  <g transform="translate(0 80)" clip-path="url(#strip)">
+    <rect width="160" height="40" fill="#9d6039"/>
+    <circle cx="114" cy="19" r="39" fill="#fcdfab"/><circle cx="114" cy="19" r="33" fill="#e8ac51"/>
+    <path d="M0 0h31v40H0z" fill="url(#stripe)"/>
+    <use href="#tomato" x="53" y="13"/><use href="#tomato" x="93" y="24"/><use href="#tomato" x="119" y="6"/><use href="#tomato" x="135" y="29"/>
+    <path fill="#4a7738" d="M112 35Q98 17 123 19Q124 30 112 35M56 34Q54 15 76 23Q71 34 56 34M89 7Q84-3 104 2Q101 12 89 7"/>
+  </g>
+  <g transform="translate(0 120)" clip-path="url(#strip)">
+    <rect width="160" height="40" fill="#184546"/>
+    <path d="M8 14h38v26H8zM114 14h38v26h-38zM57 14h46v26H57z" fill="#ffbb65"/>
+    <path stroke="#43232a" stroke-width="3" d="M27 12v28M133 12v28M80 12v28M0 29h160"/>
+    <path d="M0 0h160v10H0z" fill="url(#stripe)"/>
+    <path d="M0 40V19q19-2 17 21m25 0q-3-24 17-15v15m77 0q-3-23 24-22v22" fill="#567944"/>
+  </g>
+  <g transform="translate(0 160)" clip-path="url(#strip)">
+    <rect width="160" height="40" fill="#376078"/>
+    <use href="#bag" x="2" y="8" color="#ed9064"/><use href="#bag" x="33" y="1" color="#e2b043"/>
+    <use href="#bag" x="53" y="11" color="#b23a65"/><use href="#bag" x="84" y="6" color="#61b8ad"/>
+    <use href="#bag" x="104" y="2" color="#dc643c"/><use href="#bag" x="136" y="8" color="#ceae87"/>
+  </g>
+  <g transform="translate(0 200)" clip-path="url(#strip)">
+    <rect width="160" height="40" fill="url(#dusk)"/><circle cx="103" cy="19" r="10" fill="#ffce83"/>
+    <path d="M0 38L47 5l30 25 8-8 23 11 31-22 21 15v14H0z" fill="#355374"/>
+    <path d="M0 11l44 20 18-7 35 14 30-14 12 3 21-12v25H0z" fill="#112b3b"/>
+  </g>
+</svg>

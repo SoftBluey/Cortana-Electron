@@ -1788,7 +1788,7 @@ async function onSearchInput(event) {
 }
 
 async function generateCategorizedResults(query) {
-    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(query);
+    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(query));
     if (alertCommand) {
         return [{ name: 'Cortana', items: [{
             type: 'cortana', title: alertCommand.action === 'dismiss' ? 'Dismiss alert' : 'Snooze alert',
@@ -1826,8 +1826,7 @@ async function generateCategorizedResults(query) {
 
     const cortanaItems = [];
 
-    const matchedSkill = matchAssistantSkill(query);
-    const matchedCommand = commands.find(c => query.match(c.regex));
+    const { matchedSkill, matchedCommand, text } = matchBuiltIn(query);
 
     if (matchedSkill || matchedCommand) {
         cortanaItems.push({
@@ -1844,7 +1843,7 @@ async function generateCategorizedResults(query) {
                 if (matchedSkill) {
                     executeAssistantSkill(matchedSkill);
                 } else {
-                    matchedCommand.handler(query.match(matchedCommand.regex), query);
+                    matchedCommand.handler(text.match(matchedCommand.regex), text);
                 }
             }
         });
@@ -3665,7 +3664,7 @@ function matchCalculation(query) {
 const assistantSkills = [
     {
         match(query) {
-            const locationMatch = query.match(/(?:(?:what's|what is|tell me) the time|what time is it) (?:in|for|at) (.+)/i);
+            const locationMatch = query.match(/^(?:(?:what's|what is|tell me) the time|what time is it) (?:in|for|at) (.+)/i);
             if (locationMatch) return { kind: 'location', location: locationMatch[1] };
             if (/^(?:(?:what's|what is|tell me) the time|what time is it)(?: (?:right )?now)?[?!.]*$/i.test(query)) return { kind: 'local' };
             return null;
@@ -3686,7 +3685,7 @@ const assistantSkills = [
 ];
 
 function matchAssistantSkill(query) {
-    // Time patterns are unanchored: do not steal existing reminder/weather requests.
+    // Leave explicit productivity and weather requests to their dedicated handlers.
     if (priorityCommands.some(command => command.regex.test(query))) return null;
     for (const skill of assistantSkills) {
         const context = skill.match(query);
@@ -4027,14 +4026,12 @@ const temporalNumberWords = {
 };
 
 function parseTemporalNumberWords(sequence) {
+    if (/^-|-$|--/.test(sequence)) return null;
     const words = sequence.toLowerCase().split(/[\s-]+/).filter(Boolean);
     if (!words.length) return null;
-    let total = 0;
-    for (const word of words) {
-        if (!(word in temporalNumberWords)) return null;
-        total += temporalNumberWords[word];
-    }
-    return total;
+    const [first, second] = words.map(word => Object.hasOwn(temporalNumberWords, word) ? temporalNumberWords[word] : null);
+    if (words.length === 1) return first;
+    return words.length === 2 && first >= 20 && first % 10 === 0 && second >= 1 && second <= 9 ? first + second : null;
 }
 
 function normalizeTemporalNumberWords(text) {
@@ -4053,7 +4050,7 @@ function parseReminderRequest(fullText) {
     const text = fullText.trim();
 
     const timeFirst = text.match(
-        /^(?:in|at|on)\s+(.+?)\s+to\s+(.+)$/i
+        /^(?:(?:in|at|on)\s+)?(.+?)\s+to\s+(.+)$/i
     );
 
     if (timeFirst) {
@@ -4095,7 +4092,7 @@ function parseReminderRequest(fullText) {
     }
 
     const textFirst = text.match(
-        /^(.+?)\s+(?:in|at|on)\s+(.+)$/i
+        /^(.+)\s+(?:in|at|on)\s+(.+)$/i
     );
 
     if (textFirst) {
@@ -4119,6 +4116,8 @@ function parseDateTime(text) {
     text = normalizeTemporalNumberWords(text.toLowerCase().trim().replace(/[!.?]+$/, ''));
     // Parse durations before clock times, and consume the entire input. Date's
     // setHours silently normalizes invalid clocks such as 25:00 or 12:75.
+    text = text.replace(/^(?:in )?an? (hour|minute|second|day)$/, '1 $1')
+        .replace(/^(in )?half (?:an? )?hour$/, '30 minutes');
     const relative = text.match(/^(?:in\s+)?(\d+)\s*(second|minute|hour|day)s?$/);
     if (relative) {
         const ms = Number(relative[1]) * { second: 1000, minute: 60000, hour: 3600000, day: 86400000 }[relative[2]];
@@ -4143,6 +4142,14 @@ function parseDateTime(text) {
         return date;
     }
 
+    // Local dictation can return "seven thirty p m" instead of "7:30 PM".
+    text = text.replace(/\b([ap])\.?\s*m\.?$/, '$1m').replace(/^noon$/, '12 pm').replace(/^midnight$/, '12 am');
+    const spokenClock = text.match(/^([a-z]+|\d{1,2})(?: (?!am$|pm$)(?:oh )?([a-z -]+?|\d{2}))?(?: (am|pm))?$/);
+    if (spokenClock) {
+        const number = value => /^\d+$/.test(value) ? Number(value) : parseTemporalNumberWords(value);
+        const hour = number(spokenClock[1]), minutes = spokenClock[2] ? number(spokenClock[2]) : 0;
+        if (hour !== null && minutes !== null) text = hour + ':' + String(minutes).padStart(2, '0') + (spokenClock[3] || '');
+    }
     const clock = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
     if (!clock) return null;
     let hour = Number(clock[1]);
@@ -4554,7 +4561,7 @@ const priorityCommands = [
         }
     },
     {
-        regex: /(show|what are|list|do i have any|my) reminders/i,
+        regex: /^(?:show|what are|list|do i have any|my|what are my) reminders[?!.]*$/i,
         handler: () => {
             showReminders();
         }
@@ -4657,7 +4664,7 @@ const commands = [
     {
         regex: /who (are you|made you|created you|built you)\??/i,
         handler: () => {
-            const response = "I'm Cortana. I'm a remake of the 1607 version from Windows 10, brought back by BlueySoft.";
+            const response = "I'm Cortana. BlueySoft brought me back with the look and feel of Cortana from Windows 10.";
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
@@ -4671,7 +4678,7 @@ const commands = [
     {
         regex: /^(?:what can you do|what are your skills|help|what can i ask you)[!.?]*$/i,
         handler: () => {
-            const response = "Try “my day”, “create a shopping list”, “add milk to my shopping list”, “remind me to stretch every day at 3 pm”, or “set a timer for 5 minutes named tea”. I can tell you the time, date, and weather; do math and unit conversions; set reminders, timers, and alarms; control volume; open apps; prepare calendar events; look things up; tell jokes; and search the web.";
+            const response = "Try “show me my day”, “create a recipes collection”, “put milk on my shopping list” or “timer for half an hour”. I can also set reminders and alarms, open apps, check the weather, do math, play music and search the web.";
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
@@ -5012,6 +5019,14 @@ const commands = [
     }
 ];
 
+// Direct queries and explicit built-in search results must agree. Only built-ins
+// see the normalized phrase. Custom actions, AI and web search use the original.
+function matchBuiltIn(query) {
+    const text = CortanaPhrases.normalize(query, parseTemporalNumberWords);
+    const matchedSkill = matchAssistantSkill(text);
+    return { text, matchedSkill, matchedCommand: matchedSkill ? null : commands.find(c => c.regex.test(text)) };
+}
+
 // Helper function to check if a command text would match any command handler
 function wouldCommandMatch(text) {
     const lowerText = text.toLowerCase();
@@ -5026,16 +5041,8 @@ function wouldCommandMatch(text) {
     });
     if (customAction) return true;
     
-    if (matchAssistantSkill(lowerText)) return true;
-
-    // Check if it matches any built-in command
-    for (const command of commands) {
-        if (lowerText.match(command.regex)) {
-            return true;
-        }
-    }
-    
-    return false;
+    const { matchedSkill, matchedCommand } = matchBuiltIn(text);
+    return !!(matchedSkill || matchedCommand);
 }
 
 async function startTimer(value, unit, ms, name = '') {
@@ -5207,18 +5214,14 @@ function processQuery(query) {
         return;
     }
 
-    const matchedSkill = matchAssistantSkill(query);
+    const { matchedSkill, matchedCommand, text } = matchBuiltIn(query);
     if (matchedSkill) {
         executeAssistantSkill(matchedSkill);
         return;
     }
-
-    for (const command of commands) {
-        const match = query.match(command.regex);
-        if (match) {
-            command.handler(match, query);
-            return;
-        }
+    if (matchedCommand) {
+        matchedCommand.handler(text.match(matchedCommand.regex), text);
+        return;
     }
 
     if (aiEnabled && (navigator.onLine || isLoopback(aiApiUrl))) {
@@ -5675,7 +5678,7 @@ async function actOnAlert(command) {
 }
 
 function handleAlertQuery(query) {
-    const command = activeAlert && CortanaAlerts.parseAlertCommand(query);
+    const command = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(query));
     if (!command) return false;
     if (command.action === 'snooze') {
         const value = command.minutes;
@@ -5777,7 +5780,7 @@ let collectionView = 0;
 let notebookWrites = Promise.resolve();
 const notebookTitles = { overview: 'Notebook', day: 'My day', about: 'About me', reminders: 'Reminders', todos: 'Lists & tasks', collections: 'Collections', notes: 'Notes' };
 function setNavigationPage(page) {
-    for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['settings-btn','settings']]) {
+    for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['navigation-collections','collections'], ['settings-btn','settings']]) {
         const button = document.getElementById(id);
         if (name === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     }
@@ -5848,6 +5851,9 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     const changed = notebookPage !== page;
     ++collectionView;
     notebookPage = page;
+    setNavigationPage(page === 'collections' ? 'collections' : 'notebook');
+    document.getElementById('notebook-sidebar').classList.toggle('organizer-open', page === 'overview');
+    document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || 'About me';
     for (const item of document.querySelectorAll('.notebook-page')) item.hidden = item.id !== `notebook-${page}`;
     document.getElementById('notebook-title').textContent = notebookTitles[page];
     document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? 'Back to Cortana' : 'Back to Notebook');
@@ -5958,9 +5964,30 @@ function renderCollections() {
     if (!current) {
         const cards = document.getElementById('collection-cards');
         cards.replaceChildren();
-        if (!collections.length) { const empty = document.createElement('p'); empty.textContent = 'Nothing here yet. Start a collection for recipes, books, places or links you want to keep.'; cards.append(empty); }
+        const starters = document.getElementById('collection-starters');
+        starters.replaceChildren();
+        document.getElementById('collections-title').textContent = collections.length ? 'Your collections' : "Let's get started on your collections";
+        const cover = category => {
+            const band = document.createElement('span');
+            band.className = 'collection-cover ' + category;
+            band.setAttribute('aria-hidden', 'true');
+            return band;
+        };
+        for (const category of CortanaCollections.starters) {
+            const label = CortanaCollections.categories[category];
+            if (collections.some(entry => entry.category === category) || CortanaCollections.find(notebookData, label)) continue;
+            const starter = document.createElement('button');
+            starter.type = 'button'; starter.className = 'collection-starter';
+            starter.append(cover(category), document.createTextNode(label), secondary('+ Create'));
+            starter.onclick = () => {
+                const input = document.getElementById('collection-name');
+                input.value = label; input.focus(); input.select();
+            };
+            starters.append(starter);
+        }
         for (const collection of collections) {
             const card = document.createElement('button'); card.type = 'button'; card.className = 'collection-card';
+            card.append(cover(collection.category));
             const name = document.createElement('span'); name.textContent = collection.name;
             card.append(name, secondary(`${CortanaCollections.categories[collection.category]} · ${collection.items.length} item${collection.items.length === 1 ? '' : 's'}`));
             card.onclick = () => showCollection(collection.id);
@@ -6026,7 +6053,6 @@ function openNotebook(page = 'overview') {
     notebookPreviousFocus = document.activeElement;
     const sidebar = document.getElementById('notebook-sidebar');
     const alreadyOpen = sidebar.classList.contains('visible');
-    setNavigationPage('notebook');
     document.getElementById('notebook-btn').setAttribute('aria-expanded', 'true');
     selectNotebookPage(page, true, alreadyOpen);
     if (!alreadyOpen) showPane(sidebar);
@@ -6066,6 +6092,42 @@ async function setupNotebookAndSystemControls() {
     notebookAnim.setThemeColor(themeColor);
     document.getElementById('notebook-my-day').onclick = () => showMyDay();
     document.getElementById('notebook-btn').onclick = () => openNotebook();
+    document.getElementById('navigation-collections').onclick = () => {
+        selectedCollectionId = null;
+        openNotebook('collections');
+    };
+    document.getElementById('home-example').onclick = () => {
+        searchBar.value = 'What can you do?';
+        onSearch();
+    };
+    const tabs = [...document.querySelectorAll('.notebook-tabs button')];
+    for (const tab of tabs) {
+        tab.onclick = () => {
+            for (const item of tabs) {
+                item.setAttribute('aria-selected', String(item === tab));
+                item.tabIndex = item === tab ? 0 : -1;
+                document.getElementById(item.getAttribute('aria-controls')).hidden = item !== tab;
+            }
+        };
+        tab.onkeydown = event => {
+            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[1] : tabs.find(item => item !== tab);
+            next.click(); next.focus();
+        };
+    }
+    document.getElementById('quick-task').onclick = () => {
+        selectedListId = 'tasks';
+        renderTodos(); selectNotebookPage('todos');
+        document.getElementById('todo-text').focus();
+    };
+    document.getElementById('quick-reminder').onclick = () => document.getElementById('notebook-add-reminder').click();
+    for (const button of document.querySelectorAll('[data-skill]')) button.onclick = () => {
+        showSettingsUI();
+        const heading = document.getElementById('skill-' + button.dataset.skill);
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start' });
+    };
     document.getElementById('navigation-toggle').onclick = () => {
         const expanded = document.getElementById('cortana-navigation').classList.toggle('expanded');
         document.getElementById('navigation-toggle').setAttribute('aria-expanded', String(expanded));
