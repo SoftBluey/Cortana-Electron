@@ -156,3 +156,30 @@ test('a paused cue retries when Chromium aborts switching its loaded player', as
   output.select(speaker);
   assert.equal(await output.play(audio), true);
 });
+
+test('AI error statuses keep their specific advice when the body is not JSON', async () => {
+  const http = require('node:http'), vm = require('node:vm');
+  const source = require('node:fs').readFileSync(require.resolve('../main.js'), 'utf8');
+  const handler = source.slice(source.indexOf('ipcMain.handle("ask-openai"'), source.indexOf("  ipcMain.on('set-assistant-shortcut-recording'"));
+  let reply;
+  const server = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(reply[0], { 'Content-Type': reply[2] }); res.end(reply[1]); }); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  let ask;
+  vm.runInNewContext(handler, {
+    ipcMain: { handle: (_name, fn) => { ask = fn; } }, http, https: require('node:https'), Buffer, setTimeout, clearTimeout,
+    settings: { aiApiUrl: `http://127.0.0.1:${server.address().port}/api`, aiModel: 'fixture' }, DEFAULT_SETTINGS: { aiSystemPrompt: 'Be brief.' },
+    normalizeEndpoint, isLoopback, AI_REQUEST_TIMEOUT_MS: 5000, AI_MAX_RESPONSE_BYTES: 1024,
+  });
+  try {
+    for (const [status, body, type, advice] of [[404, '404 page not found', 'text/plain', /could not use these settings/],
+      [401, '<html>Unauthorized</html>', 'text/html', /did not accept/], [429, '<html>Slow down</html>', 'text/html', /usage limit/],
+      [404, '{"error":"model not found"}', 'application/json', /could not use these settings/], [200, 'not json', 'text/plain', /Check your connection/]]) {
+      reply = [status, body, type];
+      const result = await ask({}, 'why is the sky blue');
+      assert.equal(result.success, false, `${status} ${body}`);
+      assert.match(result.error, advice, `${status} ${body}`);
+    }
+    reply = [200, JSON.stringify({ choices: [{ message: { content: ' Rayleigh scattering. ' } }] }), 'application/json'];
+    assert.deepEqual({ ...await ask({}, 'why is the sky blue') }, { success: true, text: 'Rayleigh scattering.' });
+  } finally { server.close(); }
+});
