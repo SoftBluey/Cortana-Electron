@@ -90,6 +90,21 @@ app.whenReady().then(async()=>{
    await run('Read a named list through Tasks aliases without intercepting other commands',"return CortanaLists.find(notebookData,'to-do').id==='tasks'&&CortanaLists.parse('explain linked lists')===null;");
    await run('Collection commands save beside the lists without changing them',"closeNotebook({immediate:true});const lists=JSON.stringify(notebookData.lists);for(const query of ['create a Recipes collection','save Banana bread to my recipes collection','save https://example.com/soup to my recipes collection']){processQuery(query);await new Promise(r=>setTimeout(r,150));}const button=[...resultsDisplay.querySelectorAll('button')].some(item=>item.textContent==='Open collection');processQuery('read my recipes collection');await new Promise(r=>setTimeout(r,50));const data=await ipcRenderer.invoke('get-notebook');return {passed:button&&resultsDisplay.textContent.includes('Recipes: Banana bread; https://example.com/soup.')&&data.collections[0].category==='recipes'&&data.collections[0].items[1].url==='https://example.com/soup'&&JSON.stringify(data.lists)===lists&&data.notes==='Legacy note'&&data.todos[0].id==='legacy',text:resultsDisplay.textContent,collections:data.collections};");
    await run('A failed save leaves the collection as it was and says so',"const original=ipcRenderer.invoke,before=JSON.stringify(notebookData.collections);ipcRenderer.invoke=(channel,...args)=>channel==='save-notebook'?Promise.resolve({success:false,error:'Disk full'}):original.call(ipcRenderer,channel,...args);try{await handleCollectionCommand('save Lost to my recipes collection');return {passed:JSON.stringify(notebookData.collections)===before&&resultsDisplay.textContent.includes(\"couldn't save that collection change\"),text:resultsDisplay.textContent};}finally{ipcRenderer.invoke=original;}");
+   await run('A failed item save keeps the draft and a failed deletion leaves the item in place',`
+     openNotebook('collections');showCollection(notebookData.collections[0].id);
+     const original=ipcRenderer.invoke, title=document.getElementById('collection-item-title');
+     const before=JSON.stringify(notebookData.collections);
+     ipcRenderer.invoke=(channel,...args)=>channel==='save-notebook'?Promise.resolve({success:false,error:'Disk full'}):original.call(ipcRenderer,channel,...args);
+     try {
+       title.value='Retry me';
+       document.getElementById('collection-item-form').requestSubmit();
+       await notebookWrites;
+       const retained=title.value==='Retry me'&&JSON.stringify(notebookData.collections)===before;
+       document.querySelector('#collection-items .notebook-delete').click();
+       await notebookWrites;
+       return retained&&JSON.stringify(notebookData.collections)===before&&document.querySelectorAll('#collection-items .todo-item').length===2;
+     } finally { ipcRenderer.invoke=original;title.value='';closeNotebook({immediate:true}); }
+   `);
    await run('The Notebook creates a collection, saves a link with a note and shows it as a card',`
      openNotebook();document.querySelector('[data-page="collections"]').click();await new Promise(r=>setTimeout(r,350));
      if(notebookPage!=='collections'||document.getElementById('collection-overview').hidden)return {page:notebookPage};

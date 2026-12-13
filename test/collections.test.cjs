@@ -86,7 +86,7 @@ test('Notebook accepts data without collections and rejects malformed ones', () 
   for (const bad of [
     [{ ...good, category: 'toString' }], [{ ...good, category: ['recipes'] }], [{ ...good, name: ' ' }], [good, { ...good, id: 'b', name: ' recipes ' }], [good, good],
     [{ ...good, items: [{ id: 'x', title: '' }] }], [{ ...good, items: [{ id: 'x', title: 'Pie', url: 'javascript:alert(1)' }] }],
-    [{ ...good, items: [{ id: 'x', title: 'Pie', url: 42 }] }], [{ ...good, items: [{ id: 'x', title: 'Pie', note: '' }] }],
+    ...[42, ['https://example.com/'], 'www.example.com'].map(url => [{ ...good, items: [{ id: 'x', title: 'Pie', url }] }]), [{ ...good, items: [{ id: 'x', title: 'Pie', note: '' }] }],
     [{ ...good, items: [{ id: 'x', title: 'Pie' }, { id: 'x', title: 'Tart' }] }], [{ ...good, items: 'none' }], 'none',
   ]) assert.equal(validNotebook({ ...original, collections: bad }), false, JSON.stringify(bad).slice(0, 80));
 });

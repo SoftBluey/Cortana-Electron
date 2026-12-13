@@ -4454,9 +4454,7 @@ async function handleListCommand(query) {
 async function handleCollectionCommand(query) {
     const generation = assistantRequestGeneration;
     const command = CortanaCollections.parse(query); if (!command) return;
-    const previous = structuredClone(notebookData);
-    const result = CortanaCollections.apply(notebookData, command, () => crypto.randomUUID());
-    if (result.changed && !await persistNotebook()) { notebookData = previous; renderCollections(); displayAndSpeak("I couldn't save that collection change. Please try again.", onActionFinished, {}, true); return; }
+    const result = await updateCollections(data => CortanaCollections.apply(data, command, () => crypto.randomUUID()));
     if (generation !== assistantRequestGeneration) return;
     selectedCollectionId = result.collectionId || null;
     renderCollections();
@@ -5775,6 +5773,8 @@ let notebookPreviousFocus = null;
 let notebookPage = 'overview';
 let selectedListId = 'tasks';
 let selectedCollectionId = null;
+let collectionView = 0;
+let notebookWrites = Promise.resolve();
 const notebookTitles = { overview: 'Notebook', day: 'My day', about: 'About me', reminders: 'Reminders', todos: 'Lists & tasks', collections: 'Collections', notes: 'Notes' };
 function setNavigationPage(page) {
     for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['settings-btn','settings']]) {
@@ -5846,6 +5846,7 @@ function hidePane(element, immediate = false) {
 function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     if (!Object.hasOwn(notebookTitles, page)) page = 'overview';
     const changed = notebookPage !== page;
+    ++collectionView;
     notebookPage = page;
     for (const item of document.querySelectorAll('.notebook-page')) item.hidden = item.id !== `notebook-${page}`;
     document.getElementById('notebook-title').textContent = notebookTitles[page];
@@ -5866,12 +5867,33 @@ function notebookBack() {
     else if (notebookPage === 'overview') closeNotebook();
     else selectNotebookPage();
 }
-async function persistNotebook() {
+// Queue ordinary saves with collection edits so a later note cannot write back stale collections.
+function queueNotebook(operation) {
+    const result = notebookWrites.then(operation);
+    notebookWrites = result.catch(() => {});
+    return result;
+}
+function persistNotebook() {
+    return queueNotebook(() => writeNotebook(notebookData));
+}
+function updateCollections(change) {
+    return queueNotebook(async () => {
+        const data = { ...notebookData, collections: structuredClone(notebookData.collections || []) };
+        const result = change(data);
+        if (!result.changed) return result;
+        if (!await writeNotebook(data)) {
+            return { success: false, message: "I couldn't save that collection change. Please try again." };
+        }
+        notebookData.collections = data.collections;
+        return result;
+    });
+}
+async function writeNotebook(data) {
     const generation = ++notebookSaveGeneration;
     const status = document.getElementById('notebook-save-status');
     status.textContent = 'Saving...';
     try {
-        const result = await ipcRenderer.invoke('save-notebook', notebookData);
+        const result = await ipcRenderer.invoke('save-notebook', data);
         if (generation === notebookSaveGeneration) {
             status.textContent = result.success ? 'Saved on this computer' : result.error;
             if (result.success) {
@@ -5906,7 +5928,19 @@ function renderTodos() {
         row.append(check, label, remove); list.appendChild(row);
     }
 }
+async function editCollection(change) {
+    const id = selectedCollectionId, view = collectionView;
+    const result = await updateCollections(data => {
+        const current = data.collections.find(entry => entry.id === id);
+        return current ? change(current, data) : { success: false, message: 'Collection no longer available.' };
+    });
+    if (view !== collectionView || id !== selectedCollectionId) return false;
+    if (!result.success) document.getElementById('notebook-save-status').textContent = result.message;
+    renderCollections();
+    return result.success;
+}
 function showCollection(id) {
+    ++collectionView;
     selectedCollectionId = id;
     renderCollections();
     document.querySelector('.notebook-content').scrollTop = 0;
@@ -5953,7 +5987,10 @@ function renderCollections() {
         const details = [item.url && item.url !== CortanaCollections.link(item.title) && new URL(item.url).hostname, item.note].filter(Boolean);
         if (details.length) body.append(secondary(details.join(' · ')));
         const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = `Delete ${item.title}`; remove.setAttribute('aria-label', `Delete ${item.title}`);
-        remove.onclick = () => { current.items = current.items.filter(saved => saved.id !== item.id); renderCollections(); persistNotebook(); };
+        remove.onclick = () => editCollection(collection => {
+            collection.items = collection.items.filter(saved => saved.id !== item.id);
+            return { success: true, changed: true };
+        });
         row.append(body, remove); list.append(row);
     }
 }
@@ -6001,6 +6038,7 @@ function openNotebook(page = 'overview') {
     clearTimeout(blurCleanupTimer);
 }
 function closeNotebook({ immediate = false, switching = false } = {}) {
+    ++collectionView;
     const sidebar = document.getElementById('notebook-sidebar');
     if (!sidebar || !sidebar.classList.contains('visible')) {
         if (sidebar && immediate) hidePane(sidebar, true);
@@ -6062,31 +6100,50 @@ async function setupNotebookAndSystemControls() {
     const notes = document.getElementById('notebook-notes-text'); notes.value = notebookData.notes;
     notes.oninput = () => { notebookData.notes = notes.value; persistNotebook(); };
     for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => { selectedCollectionId = null; selectNotebookPage(tab.dataset.page); };
-    const collectionStatus = message => { document.getElementById('notebook-save-status').textContent = message; };
     document.getElementById('collection-form').onsubmit = async event => {
         event.preventDefault();
         const input = document.getElementById('collection-name');
-        const result = CortanaCollections.apply(notebookData, { action: 'create', name: input.value }, () => crypto.randomUUID());
-        if (!result.success) { collectionStatus(result.message); return; }
-        input.value = ''; showCollection(result.collectionId); await persistNotebook();
+        const button = event.currentTarget.querySelector('button');
+        if (button.disabled) return;
+        const view = collectionView, name = input.value;
+        button.disabled = true;
+        const result = await updateCollections(data => CortanaCollections.apply(data, { action: 'create', name }, () => crypto.randomUUID()));
+        button.disabled = false;
+        if (view !== collectionView || input.value !== name) return;
+        if (!result.success) { document.getElementById('notebook-save-status').textContent = result.message; return; }
+        input.value = '';
+        showCollection(result.collectionId);
     };
     const collectionCategory = document.getElementById('collection-category');
     for (const [value, label] of Object.entries(CortanaCollections.categories)) { const option = document.createElement('option'); option.value = value; option.textContent = label; collectionCategory.append(option); }
-    const currentCollection = () => notebookData.collections?.find(collection => collection.id === selectedCollectionId);
-    collectionCategory.onchange = () => { const collection = currentCollection(); if (collection) { collection.category = collectionCategory.value; persistNotebook(); } };
-    document.getElementById('collection-item-form').onsubmit = event => {
-        event.preventDefault();
-        const collection = currentCollection(); if (!collection) return;
-        const [title, url, note] = ['title', 'url', 'note'].map(name => document.getElementById(`collection-item-${name}`));
-        const result = CortanaCollections.addItem(collection, { title: title.value, url: url.value, note: note.value }, () => crypto.randomUUID());
-        if (!result.success) { collectionStatus(result.message); return; }
-        title.value = url.value = note.value = ''; renderCollections(); persistNotebook(); title.focus();
+    collectionCategory.onchange = () => {
+        const category = collectionCategory.value;
+        return editCollection(collection => {
+            collection.category = category;
+            return { success: true, changed: true };
+        });
     };
-    document.getElementById('delete-collection').onclick = () => {
-        const collection = currentCollection();
+    document.getElementById('collection-item-form').onsubmit = async event => {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button');
+        if (button.disabled) return;
+        const inputs = ['title', 'url', 'note'].map(name => document.getElementById('collection-item-' + name));
+        const [title, url, note] = inputs.map(input => input.value);
+        button.disabled = true;
+        const saved = await editCollection(collection => CortanaCollections.addItem(collection, { title, url, note }, () => crypto.randomUUID()));
+        button.disabled = false;
+        if (saved && inputs.every((input, index) => input.value === [title, url, note][index])) {
+            for (const input of inputs) input.value = '';
+            inputs[0].focus();
+        }
+    };
+    document.getElementById('delete-collection').onclick = async () => {
+        const collection = notebookData.collections?.find(entry => entry.id === selectedCollectionId);
         if (!collection || !confirm(`Delete your ${collection.name} collection and its ${collection.items.length} items?`)) return;
-        notebookData.collections = notebookData.collections.filter(item => item !== collection);
-        showCollection(null); persistNotebook();
+        if (await editCollection((current, data) => {
+            data.collections = data.collections.filter(item => item !== current);
+            return { success: true, changed: true };
+        })) showCollection(null);
     };
     for (const [id, key] of [['notebook-name','name']]) {
         const input = document.getElementById(id); input.value = notebookData.profile[key];
