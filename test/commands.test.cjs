@@ -139,7 +139,9 @@ test('calculator rejects malformed decimals while retaining valid decimal math',
     input, createAssistantResponse: (text, options = {}) => ({ text, ...options }),
   });
   for (const value of ['1.2.3 + 4', '2..5', '.', '1 / 0']) assert.equal(calculate(value).isError, true, value);
-  for (const [value, expected] of [['.5 + .5', '1'], ['2. * 3', '6'], ['(2+3)*4', '20'], ['-40 + 4', '-36']]) {
+  for (const [value, expected] of [['.5 + .5', '1'], ['2. * 3', '6'], ['(2+3)*4', '20'], ['-40 + 4', '-36'],
+    ['0.1 + 0.2', '0.3'], ['1.1 * 3', '3.3'], ['10 / 3', '3.33333333333333'], ['12 * 3', '36'],
+    ['1234567890123 + 1', '1234567890124'], ['987654321 * 12345', '12192592592745'], ['1234567890123456 + 1', '1234567890123457']]) {
     assert.equal(calculate(value).text, `The answer is ${expected}.`);
   }
 });
@@ -174,7 +176,16 @@ test('spoken calculations reach the existing calculator without consuming unrela
     context.input = input;
     assert.equal(vm.runInContext('calculateResponse(matchCalculation(input)).text', context), 'The answer is ' + answer + '.', input);
   }
-  for (const input of ['plus size clothing', 'four plus four lyrics', 'four five plus six', 'times square', 'remind me to calculate four plus four']) {
+  for (const [input, answer] of [['12 * 3', 36], ['calculate (2+3)*4', 20], ['1,000 + 1', 1001], ['1 000 + 1', 1001], ['5 - -3', 8], ['what is 9/11', 0.818181818181818],
+    ['2000-50-25', 1925], ['1500-20-10', 1470], ['1000/10/2', 50], ['2024-13-01', 2010], ['1899-12-31', 1856],
+    ['calculate 10-5-25', -20], ['Compute 2024-12-13', 1999], ['how much is 555-123-4567', -4135], ['calculate 20/10/10', 0.2]]) {
+    context.input = input;
+    assert.equal(vm.runInContext('calculateResponse(matchCalculation(input)).text', context), 'The answer is ' + answer + '.', input);
+  }
+  for (const input of ['plus size clothing', 'four plus four lyrics', 'four five plus six', 'times square', 'remind me to calculate four plus four',
+    'what is 1984', '2024-12-13', '2024-12-13.', '2024/12/13', '12/25/2024', '12-25-2024', '12/25/24', '25-12-2024', '31/12/99', '2024-1-5',
+    '(555) 123-4567', '555-123-4567', '1-800-555-1234', '+1-800-555-1234', '+1 800-555-1234', '1,5 + 1', '2 (3)',
+    '2024-12-13!', 'what is 2024-12-13!', '12/25/2024!', '555-123-4567!', '1-800-555-1234!', 'what is 10-5-25']) {
     context.input = input;
     assert.equal(vm.runInContext('matchCalculation(input)', context), null, input);
   }

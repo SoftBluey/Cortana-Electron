@@ -3644,8 +3644,18 @@ function presentAssistantResponse(response) {
 }
 
 function matchCalculation(query) {
+    const explicit = /^(?:calculate|compute|how much is)\s/i.test(query.trim());
     const expression = query.trim().replace(/^(?:what(?:'s| is)|calculate|compute|how much is)\s+/i, '').replace(/\?$/, '');
-    if (/^[\d\s.+\-*/(),]+$/.test(expression)) return expression;
+    // Unspaced three-part dates with a real month and day (2024-12-13, 12/25/24, 25-12-2024) and dashed phone
+    // numbers are not sums unless the user asked to calculate; "9/11" stays a fraction and "1500-20-10" a subtraction.
+    const month = '(?:0?[1-9]|1[0-2])', day = '(?:0?[1-9]|[12]\\d|3[01])';
+    const date = String.raw`(?:19|20)\d\d[-/]${month}[-/]${day}|(?:${month}[-/]${day}|${day}[-/]${month})[-/](?:19|20)?\d\d`;
+    if (!explicit && new RegExp(String.raw`^(?:${date}|(?:\+?1[- ])?\d{3}-\d{3}-\d{4})[\s!.]*$`).test(expression)) return null;
+    if (/^[\d\s.+\-*/(),]+$/.test(expression)) {
+        // Require an operator between operands; commas and spaces only group thousands, so lone numbers are not sums.
+        const operand = String.raw`[\s(+-]*(?:\d{1,3}(?:[, ]\d{3})+(?:\.[\d.]*)?|[\d.]+)[\s)]*`;
+        return new RegExp(`^${operand}(?:[+\\-*/]${operand})+$`).test(expression) ? expression : null;
+    }
     if (expression.length > 200) return null;
 
     const operators = { plus: '+', minus: '-', negative: '-', times: '*', 'multiplied by': '*', 'divided by': '/' };
@@ -3815,7 +3825,8 @@ function calculateResponse(query) {
             throw new Error('Invalid calculation');
         }
         
-        responseText = `The answer is ${result}.`;
+        // Round away binary floating-point noise such as 0.1 + 0.2 = 0.30000000000000004; integers are already exact.
+        responseText = `The answer is ${Number.isInteger(result) ? result : Number(result.toPrecision(15))}.`;
         return createAssistantResponse(responseText, { showWebLink: true });
     } catch (error) {
         responseText = "That doesn't look like a valid calculation.";
