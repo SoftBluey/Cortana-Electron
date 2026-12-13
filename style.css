@@ -462,6 +462,11 @@ body.slim-mode #search-panel {
     text-decoration: underline;
 }
 
+/* Links on the dark pane, such as Wikipedia's Read more, use the readable accent. */
+#results-display > .search-result-title {
+    color: var(--text-color);
+}
+
 .search-result-snippet {
     color: #444;
     font-size: 13px;
@@ -571,6 +576,11 @@ body.slim-mode #search-panel {
 #search-bar::placeholder {
     color: #a2a2a2;
     opacity: 1;
+}
+
+#search-bar:focus::placeholder,
+#app-container.search-panel-open .search-container #search-bar::placeholder {
+    color: #6b6b6b;
 }
 
 /* While listening, the field's text is drawn by #speech-text so recognized
@@ -697,7 +707,7 @@ body.slim-mode #search-panel {
     font-family: var(--cortana-text-font);
 }
 
-.search-panel-category:first-child {
+.search-panel > :first-child > .search-panel-category {
     margin-top: 0;
 }
 
@@ -763,7 +773,7 @@ body.slim-mode #search-panel {
 
 .search-panel-item-subtitle {
     font-size: 11px;
-    color: #888;
+    color: #595959;
     font-family: var(--cortana-text-font);
     font-weight: 400;
 }
@@ -803,7 +813,7 @@ body.slim-mode #search-panel {
 
 .reminder-title {
     font-size: 22px;
-    color: var(--primary-color);
+    color: var(--text-color);
     margin-bottom: 25px;
     font-weight: 300;
 }
@@ -840,11 +850,18 @@ body.slim-mode #search-panel {
     border-radius: 0;
 }
 
+#reminder-text-input:focus-visible,
+#reminder-time-input:focus-visible,
+#custom-action-trigger-input:focus-visible {
+    outline: 2px solid var(--text-color);
+    outline-offset: -2px;
+}
+
 #reminder-text-input::placeholder,
 #reminder-time-input::placeholder,
 #custom-action-trigger-input::placeholder,
 .action-item-value-input::placeholder {
-    color: #74776f;
+    color: #949494;
 }
 
 #reminder-time-input::-webkit-calendar-picker-indicator {
@@ -1042,7 +1059,7 @@ body.slim-mode #search-panel {
 
 .saved-toast {
     font-size: 11px;
-    color: var(--primary-color);
+    color: var(--text-color);
     opacity: 0;
     transition: opacity 0.3s ease;
     margin-right: 16px;
@@ -1094,12 +1111,12 @@ body.slim-mode #search-panel {
 }
 
 .settings-footer p {
-    color: #666;
+    color: #949494;
     font-size: 12px;
 }
 
 .settings-footer a {
-    color: var(--primary-color);
+    color: var(--text-color);
     text-decoration: none;
 }
 
@@ -1473,6 +1490,12 @@ input:checked + .slider:before {
     transform: translateX(20px);
 }
 
+/* The real checkbox is hidden, so its keyboard focus is drawn on the track. */
+.toggle-switch input:focus-visible + .slider {
+    outline: 2px solid var(--text-color);
+    outline-offset: 2px;
+}
+
 .settings-button {
     width: 100%;
     padding: 4px 16px;
@@ -1514,7 +1537,7 @@ input:checked + .slider:before {
 }
 
 .update-message {
-    color: var(--primary-color);
+    color: var(--text-color);
     font-size: 14px;
     margin: 10px 0;
 }
@@ -1797,6 +1820,10 @@ body.movable-mode #app-container.wake-expanding {
 @media (forced-colors: active) {
     .todo-item input[type="checkbox"] { appearance: auto; }
     .todo-item input[type="checkbox"]:checked::before { content: none; }
+    .slider:before { background: CanvasText; }
+    input:checked + .slider { background: Highlight; border-color: Highlight; }
+    input:checked + .slider:before { background: HighlightText; }
+    .search-panel-item.selected, #cortana-navigation button[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 #reminder-repeat { width:100%; padding:8px; margin:4px 0 12px; border:1px solid #888; border-radius:0; color:#fff; background:#252525; font:inherit; }
 
