@@ -10,10 +10,10 @@ function fixture() {
   const save = name => (...args) => calls.push([name, ...args]);
   const context = vm.createContext({
     CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
-    CortanaWeather: require('../lib/weather-command'), showMyDay: () => calls.push(['day']),
+    CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), showMyDay: () => calls.push(['day']),
     startTimer: save('timer'), cancelNamedTimer: save('cancel'), showTimersPanel: save('timers'),
     handleCollectionCommand: save('collection'), handleListCommand: save('list'), showReminderUI: save('remind'),
-    showReminders: save('reminders'), getWeather: save('weather'), notebookData: { profile: { weatherCity: 'Seattle' } },
+    showReminders: save('reminders'), getWeather: save('weather'), getAirQuality: save('air'), notebookData: { profile: { weatherCity: 'Seattle' } },
     handleOpenApplication: save('open'), openNotebook: save('notebook'), getDate: save('date'),
     executeAssistantSkill: ({context}) => calls.push(['skill', context.location || context.expression || context.kind]),
     executeActionSequence: save('custom'), customActions: [], performWebSearch: save('web'),
@@ -86,6 +86,7 @@ test('voice-friendly requests select the right built-in without re-routing origi
     ['what is the temperature for tonight', 'weather', 'Seattle', 'tonight', undefined],
     ['How is the weather for this weekend in London?', 'weather', 'London', 'weekend', undefined],
     ['What’s the weather for Friday Harbor on Saturday?', 'weather', 'Friday Harbor', 'saturday', true],
+    ['Hey Cortana, what’s the air quality in Delhi?', 'air', 'Delhi', undefined], ['Cortana, air quality', 'air', 'Seattle', undefined],
     ['What’s the current time in New York?', 'skill', 'New York'],
     ['Can you tell me what time it is?', 'skill', 'local'], ['Please calculate six times seven.', 'skill', '6 * 7'],
     ['Tell me the date', 'date'], ['Could you open Notepad?', 'open', 'Notepad'],

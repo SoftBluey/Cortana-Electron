@@ -3834,28 +3834,13 @@ async function getWeather(location, period, exact) {
     }
     let responseText;
     try {
-        const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1`, { signal: AbortSignal.timeout(10000) });
-        if (generation !== assistantRequestGeneration) return;
-        if (!geoResponse.ok) {
-            responseText = `Sorry, I had trouble connecting to the location service.`;
-            displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
-            return;
-        }
-
-        const geoData = await geoResponse.json();
-        if (generation !== assistantRequestGeneration) return;
-        if (!geoData.results || geoData.results.length === 0) {
-            responseText = `Sorry, I couldn't find a location named ${location}.`;
-            displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
-            return;
-        }
-
-        const { name, admin1, country, latitude, longitude } = geoData.results[0];
-        if (exact && !CortanaWeather.sameName(location, name)) {
+        const place = await findWeatherPlace(location, generation);
+        if (!place || generation !== assistantRequestGeneration) return;
+        if (exact && !CortanaWeather.sameName(location, place.found)) {
             displayAndSpeak(unclearPlaceReply, onActionFinished, {}, false);
             return;
         }
-        const locationNameForSpeech = (admin1 && admin1.toLowerCase() !== name.toLowerCase()) ? `${name}, ${admin1}` : `${name}, ${country}`;
+        const { latitude, longitude, name: locationNameForSpeech } = place;
 
         const isImperial = weatherUnits === 'imperial';
         const tempUnit = isImperial ? 'fahrenheit' : 'celsius';
@@ -3939,6 +3924,56 @@ function getWeatherDescription(code) {
         99: 'thunderstorm with heavy hail'
     };
     return descriptions[code] || 'unknown conditions';
+}
+
+// Resolves a spoken place through Open-Meteo. Reports its own failure and returns null when there is nothing to use.
+async function findWeatherPlace(location, generation) {
+    const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1`, { signal: AbortSignal.timeout(10000) });
+    if (generation !== assistantRequestGeneration) return null;
+    if (!geoResponse.ok) {
+        displayAndSpeak(`Sorry, I had trouble connecting to the location service.`, onActionFinished, { showWebLink: true }, true);
+        return null;
+    }
+
+    const geoData = await geoResponse.json();
+    if (generation !== assistantRequestGeneration) return null;
+    if (!geoData.results || geoData.results.length === 0) {
+        displayAndSpeak(`Sorry, I couldn't find a location named ${location}.`, onActionFinished, { showWebLink: true }, true);
+        return null;
+    }
+
+    const { name, admin1, country, latitude, longitude } = geoData.results[0];
+    return { latitude, longitude, found: name, name: (admin1 && admin1.toLowerCase() !== name.toLowerCase()) ? `${name}, ${admin1}` : `${name}, ${country}` };
+}
+
+async function getAirQuality(location, exact = false) {
+    const generation = assistantRequestGeneration;
+    if (!navigator.onLine) {
+        displayAndSpeak('Air quality needs an internet connection. Local commands and your Notebook still work offline.', onActionFinished);
+        return;
+    }
+    try {
+        const place = await findWeatherPlace(location, generation);
+        if (!place) return;
+        if (exact && !CortanaAirQuality.sameName(location, place.found)) {
+            displayAndSpeak(`Sorry, I'm not sure which place you mean by ${location}. Try “air quality in” and the city, like “air quality in Chicago”.`, onActionFinished, { showWebLink: true }, true);
+            return;
+        }
+        const response = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.latitude}&longitude=${place.longitude}&current=us_aqi`, { signal: AbortSignal.timeout(10000) });
+        if (generation !== assistantRequestGeneration) return;
+        const index = response.ok ? (await response.json()).current?.us_aqi : null;
+        if (generation !== assistantRequestGeneration) return;
+        // The service answers with an empty reading where its air quality model has no coverage.
+        if (!Number.isFinite(index)) {
+            displayAndSpeak(`Sorry, I couldn't get the air quality for ${place.name}.`, onActionFinished, { showWebLink: true }, true);
+            return;
+        }
+        lastQuery = `air quality in ${location}`;
+        displayAndSpeak(`The air quality in ${place.name} is ${CortanaAirQuality.category(index)} right now, with a US AQI of ${index}.`, onActionFinished, { showWebLink: true }, false);
+    } catch (error) {
+        if (generation !== assistantRequestGeneration) return;
+        displayAndSpeak("Sorry, something went wrong. Try again in a little bit.", onActionFinished, { showWebLink: true }, true);
+    }
 }
 
 async function getLocationTimeResponse(rawInput) {
@@ -4612,6 +4647,15 @@ const priorityCommands = [
             displayAndSpeak("Sure, what would you like me to remind you about?", () => {
                 showReminderUI({});
             }, {}, false);
+        }
+    },
+    {
+        regex: CortanaAirQuality.commandPattern,
+        handler: (_match, originalQuery) => {
+            const request = CortanaAirQuality.parse(originalQuery || _match[0]);
+            const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
+            if (location) { getAirQuality(location, request.exact); return; }
+            displayAndSpeak("Which city should I check? Try “air quality in Chicago”. You can save a city in Settings > Search for “my air quality”.", onActionFinished, {}, false);
         }
     },
     {
