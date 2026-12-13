@@ -1852,22 +1852,6 @@ async function generateCategorizedResults(query) {
         });
     }
 
-    if (navigator.onLine) cortanaItems.push({
-        type: 'cortana',
-        title: `Search for "${query}"`,
-        subtitle: 'Search the web with Cortana',
-        icon: PANEL_ICONS.cortana,
-        action: () => {
-            lastQuery = query;
-            isBusy = true;
-            setStateActive();
-            anim.goToState(AnimationState.THINKING);
-            resultsDisplay.innerHTML = '';
-            playCue(requestSound);
-            performWebSearch(query);
-        }
-    });
-
     if (aiEnabled && (navigator.onLine || isLoopback(aiApiUrl))) {
         cortanaItems.push({
             type: 'cortana',
@@ -1889,6 +1873,22 @@ async function generateCategorizedResults(query) {
             }
         });
     }
+
+    if (navigator.onLine) cortanaItems.push({
+        type: 'cortana',
+        title: `Search for "${query}"`,
+        subtitle: 'Search the web with Cortana',
+        icon: PANEL_ICONS.cortana,
+        action: () => {
+            lastQuery = query;
+            isBusy = true;
+            setStateActive();
+            anim.goToState(AnimationState.THINKING);
+            resultsDisplay.innerHTML = '';
+            playCue(requestSound);
+            performWebSearch(query);
+        }
+    });
 
     categories.push({ name: 'Cortana', items: cortanaItems });
 
@@ -4731,6 +4731,16 @@ const timerCommand = {
 const commands = [
     {regex:/^(?:set|turn)(?: the)? volume (?:to )?(\d{1,3})(?: ?%| percent)?[.!]*$/i,handler:match=>controlMedia('setvolume',`Volume set to ${match[1]} percent.`,Number(match[1]))},
     {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?`Volume is ${Math.round(state.volume)} percent${state.muted?', muted':''}.`:state.error,onActionFinished,{},!state.success);}},
+    {
+        // Explicit search wording must reach the web even when AI answers other questions.
+        // "google" keeps the whole phrase so "google maps" still finds Google Maps.
+        // A bare Google desktop app name is left to the Apps results, AI and web search as before.
+        regex: /^(?:search(?: the web| the internet| online)? for|look up) (.+)$|^google (?!(?:chrome|drive|earth(?: pro)?|play games)[?!.]*$).+$/i,
+        handler: (match) => {
+            const term = (match[1] || match[0]).trim().replace(/[?!.]+$/, '');
+            performWebSearch(term || match[0]);
+        }
+    },
     ...priorityCommands,
     {
         regex: /^(?:what(?:'s| is) (?:the date|today's date)(?: and time)?(?: today)?|what day is it(?: today)?|what's today)(?: (?:right )?now)?(?:,? cortana)?[?!.]*$/i,

@@ -1559,6 +1559,16 @@ function registerIpcHandlers() {
             res.on('end', () => {
               if (settled) return;
 
+              if (
+                typeof res.statusCode === 'number' &&
+                (res.statusCode < 200 || res.statusCode >= 300)
+              ) {
+                const failure = new Error('AI provider request failed.');
+                failure.status = res.statusCode;
+                finish(reject, failure);
+                return;
+              }
+
               let parsed;
               try {
                 parsed = responseData
@@ -1573,16 +1583,6 @@ function registerIpcHandlers() {
                     }.`
                   )
                 );
-                return;
-              }
-
-              if (
-                typeof res.statusCode === 'number' &&
-                (res.statusCode < 200 || res.statusCode >= 300)
-              ) {
-                const failure = new Error('AI provider request failed.');
-                failure.status = res.statusCode;
-                finish(reject, failure);
                 return;
               }
 

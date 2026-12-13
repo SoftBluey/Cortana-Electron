@@ -202,6 +202,45 @@ test('number words up to ninety reach snooze and the calculator', () => {
   assert.equal(vm.runInContext("matchCalculation('ninety plus eighty five')", context), '90 + 85');
 });
 
+test('spoken and Enter-selected questions prefer enabled AI over web search, like typed queries', async () => {
+  const code = source.slice(source.indexOf('async function generateCategorizedResults('), source.indexOf('function generateWebSuggestions('));
+  const { isLoopback } = require('../lib/ai-endpoint');
+  const context = vm.createContext({
+    activeAlert: null, customActions: [], matchBuiltIn: text => ({ text, matchedCommand: /^open (.+)$/i.test(text) ? {} : undefined }),
+    navigator: { onLine: true }, aiEnabled: true, aiApiUrl: 'http://127.0.0.1:11434', isLoopback, PANEL_ICONS: {},
+    WINDOWS_SETTINGS: [], ipcRenderer: { invoke: async () => [] }, generateWebSuggestions: async () => [],
+  });
+  vm.runInContext(code, context);
+  const titles = async query => [...(await context.generateCategorizedResults(query)).find(c => c.name === 'Cortana').items].map(i => i.title);
+  assert.deepEqual(await titles('why is the sky blue'), ['Ask AI about "why is the sky blue"', 'Search for "why is the sky blue"']);
+  assert.deepEqual(await titles('open notepad'), ['Run "open notepad"', 'Ask AI about "open notepad"', 'Search for "open notepad"']);
+  context.aiEnabled = false;
+  assert.deepEqual(await titles('why is the sky blue'), ['Search for "why is the sky blue"']);
+  context.aiEnabled = true; context.navigator.onLine = false;
+  assert.deepEqual(await titles('why is the sky blue'), ['Ask AI about "why is the sky blue"']);
+});
+
+test('explicit web-search wording runs a web search even when AI is enabled', () => {
+  const start = source.indexOf('const commands = [');
+  const searches = [];
+  const context = vm.createContext({ priorityCommands: [], timerCommand: { regex: /^$/ }, performWebSearch: query => searches.push(query) });
+  vm.runInContext(source.slice(start, source.indexOf('\n];', start) + 3) + ';this.commands = commands;', context);
+  // matchBuiltIn hands commands the normalized phrase.
+  const run = query => { const text = require('../lib/command-phrases').normalize(query, () => null); const command = context.commands.find(c => c.regex.test(text)); if (command) command.handler(text.match(command.regex), text); return command; };
+  for (const [query, term] of [['search for cats', 'cats'], ['Search the web for pizza near me.', 'pizza near me'],
+    ['search online for cheap flights', 'cheap flights'], ['look up flights to paris?', 'flights to paris'],
+    ['google cortana', 'google cortana'], ['google maps', 'google maps'], ['google chrome extensions', 'google chrome extensions'], ['search for what day is it', 'what day is it'],
+    ['Hey Cortana, search for cats please', 'cats'], ['could you look up flights to paris?', 'flights to paris']]) {
+    searches.length = 0;
+    assert.ok(run(query), query);
+    assert.deepEqual(searches, [term], query);
+  }
+  searches.length = 0;
+  for (const query of ['why is the sky blue', 'google', 'look up', 'searching for meaning', 'research for my essay',
+    'google chrome', 'Google Drive', 'google earth.', 'Google Earth Pro', 'google play games', 'Google Chrome, please']) assert.equal(run(query), undefined, query);
+  assert.equal(searches.length, 0);
+});
+
 function timerCommandFixture() {
   const code = source.slice(source.indexOf('const timerNumberPattern ='), source.indexOf('const commands ='));
   const calls = [];
