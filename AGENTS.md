@@ -58,6 +58,7 @@ for a feature. Keep platform limitations current in the README.
 | `lib/lists.js`, `lib/collections.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list and collection parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/command-phrases.js` | Maps conversational English to built-in commands for speech, typing and search results. Keep custom triggers and fallback requests on the original text. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
+| `lib/i18n.js`, `locales/` | Interface translations. English text is the message key; `preload.js` loads the system-language file and `lib/i18n.js` translates the markup before `renderer.js` runs. Wrap new renderer text in `localize()` and regenerate `locales/en.json` with `scripts/extract-strings.cjs`. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, release validation and weather commands. Several expose both CommonJS exports and browser globals. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |

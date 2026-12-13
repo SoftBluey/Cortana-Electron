@@ -1,10 +1,24 @@
 const { contextBridge, ipcRenderer, clipboard } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
+const { pickLocale } = require('./lib/i18n');
 const { pathToFileURL } = require('node:url');
 const presentationArgument = process.argv.find(value => value.startsWith('--cortana-presentation='));
 const presentation = presentationArgument ? JSON.parse(presentationArgument.slice('--cortana-presentation='.length)) : {};
 const assetRoot = path.join(__dirname, ipcRenderer.sendSync('get-is-packaged') ? '../assets' : 'assets');
-const api = { assetRoot, presentation, platform: process.platform,
+const translations = (() => {
+ const folder = path.join(__dirname, 'locales');
+ try {
+  const available = fs.readdirSync(folder).filter(name => /^[a-z]{2,3}(?:[-_][A-Za-z\d]+)*\.json$/i.test(name)).map(name => name.slice(0, -5));
+  const language = pickLocale(navigator.languages, available);
+  if (language === 'en') return { language, messages: {} };
+  const parsed = JSON.parse(fs.readFileSync(path.join(folder, `${language}.json`), 'utf8'));
+  const messages = {};
+  for (const [key, value] of Object.entries(parsed)) if (typeof value === 'string' && value) messages[key] = value;
+  return { language: language.replace(/_/g, '-'), messages };
+ } catch { return { language: 'en', messages: {} }; }
+})();
+const api = { assetRoot, presentation, translations, platform: process.platform,
  decodeAnimation: (filename, maxHeight = 400) => { if (typeof filename !== 'string' || !/^[\w -]+\.gif$/i.test(filename)) throw new Error('Invalid animation asset'); if (!Number.isInteger(maxHeight) || maxHeight < 1 || maxHeight > 822) throw new Error('Invalid animation size'); return ipcRenderer.invoke('decode-animation', filename, maxHeight); },
  fileUrl: filename => pathToFileURL(filename).href,
  copyDiagnostics: value => { if (typeof value !== 'string' || value.length > 100000) throw new Error('Invalid diagnostic text'); clipboard.writeText(value); },

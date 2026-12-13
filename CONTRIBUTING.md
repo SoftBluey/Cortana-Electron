@@ -26,6 +26,24 @@ For changes to weather, web search or online voices, `npm run checkup -- --live`
 On Linux with XWayland, pass `--ozone-platform=x11` to Electron verification
 commands so they keep their original process and exit status.
 
+## Translations
+
+Interface text is translated through `locales/*.json`. `locales/en.json` is the
+English source: each key is the exact text shown in `index.html` (or passed to
+`localize('...')` in `renderer.js`), and its value is the same text. After
+changing interface text, run `node scripts/extract-strings.cjs` to regenerate it;
+`npm test` fails while it is out of date. Other files, such as `de.json` or
+`pt_BR.json`, hold translated values for the same keys. Cortana picks the file
+matching the system language and falls back to English for any missing or empty
+string.
+
+To translate with Weblate, add a component with the file format **JSON file**,
+the file mask `locales/*.json` and the monolingual base file `locales/en.json`.
+
+Translation currently covers the interface markup and the text `renderer.js`
+passes through `localize()`. Spoken replies and command phrases are still English,
+and voice commands are only recognised in English.
+
 ## Windows 10 design references
 
 The home orb, greeting and search box keep the classic assistant layout.
