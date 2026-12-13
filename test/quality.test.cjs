@@ -92,12 +92,12 @@ test('startup uses Cortana own current-user entry and detects silent Windows rej
 
 test('Windows console tools open through the shell, GUI tools through a detached spawn', async () => {
   const source = require('node:fs').readFileSync(require.resolve('../main.js'), 'utf8');
-  const handler = source.slice(source.indexOf('ipcMain.on("run-special-command"'), source.indexOf('const SHOW_DIALOG_OPERATIONS'));
+  const handler = source.slice(source.indexOf('ipcMain.on("run-special-command"'), source.indexOf('const showDialogOperations'));
   const EventEmitter = require('node:events');
   const spawned = [], opened = [];
   let run, openError = '';
   require('node:vm').runInNewContext(handler, {
-    ipcMain: { on: (_name, fn) => { run = fn; } }, isLinux: false, MS_SETTINGS_URI_WHITELIST: new Set(), console: { warn() {}, error() {} },
+    ipcMain: { on: (_name, fn) => { run = fn; } }, localize: require('../lib/i18n').localize, isLinux: false, MS_SETTINGS_URI_WHITELIST: new Set(), console: { warn() {}, error() {} },
     path: require('node:path').win32, process: { env: { SystemRoot: 'C:\\Windows' } },
     shell: { openPath: async (target) => { opened.push(target); return openError; } },
     spawn: (command, args, options) => { const child = new EventEmitter(); child.unref = () => { child.unrefed = true; }; spawned.push({ command, args, options, child }); return child; },

@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { localize, plural } = require('../lib/i18n');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
 const actionForm = between('const actionNames =', 'let activeAlert =') + between('function validateAndApplyActionFormState(', 'function setupFirstRun(');
@@ -40,7 +41,7 @@ function createDom(ids = []) {
 
 function loadActionForm() {
   const { document, byId, Element } = createDom(['add-action-to-sequence-btn']);
-  const context = vm.createContext({ URL, document, ipcRenderer: {} });
+  const context = vm.createContext({ URL, document, ipcRenderer: {}, localize, plural });
   context.actionSequenceList = document.body.appendChild(new Element('div'));
   context.customActionTriggerInput = new Element('input');
   context.customActionTriggerInput.value = 'good morning';
@@ -105,7 +106,7 @@ test('rebuilding the custom action steps keeps keyboard focus on the matching co
 
 test('deleting a task keeps keyboard focus in the list', () => {
   const { document, byId } = createDom(['todo-list', 'todo-text', 'list-heading', 'delete-list', 'notebook-list-select']);
-  const context = vm.createContext({ document, CortanaLists: require('../lib/lists'), persistNotebook() {}, selectedListId: 'tasks' });
+  const context = vm.createContext({ document, localize, CortanaLists: require('../lib/lists'), persistNotebook() {}, selectedListId: 'tasks' });
   context.notebookData = { notes: '', todos: ['Milk', 'Eggs', 'Bread'].map((text, index) => ({ id: String(index), text, done: false })) };
   vm.runInContext(todos + ';renderTodos()', context);
   const remove = text => byId['todo-list'].querySelectorAll('.notebook-delete').find(button => button.getAttribute('aria-label') === 'Delete ' + text);

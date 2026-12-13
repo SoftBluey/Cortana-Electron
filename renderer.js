@@ -2,7 +2,7 @@ window.onerror = (msg, src, line, col, err) => {
     console.error('[renderer] Uncaught:', msg, src, line, err && err.stack);
 };
 
-const { localize } = CortanaI18n;
+const { localize, plural } = CortanaI18n;
 
 let searchBar, searchIcon, searchPanel, micBtn, micIcon;
 let animationContainer, gifDisplay, resultsDisplay, contentWrapper;
@@ -47,7 +47,7 @@ let rate = 1;
 let ttsEngine = "edge";
 let edgeVoice = "en-US-JennyNeural";
 let edgeVoices = [];
-let timeFormat = "12";
+let timeFormat = "auto";
 let weatherUnits = 'metric';
 let searchResultsActive = false;
 let aiEnabled = false;
@@ -264,7 +264,6 @@ async function loadAnimation(filename, height = animationHeight()) {
 const initialPresentation = window.cortana.presentation || {};
 const isLinux = window.cortana.platform === 'linux';
 if (isLinux) document.documentElement.classList.add('linux');
-const systemName = isLinux ? 'System' : 'Windows';
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
 useWindowsAccent = initialPresentation.useWindowsAccent === true;
 idleGreetingMode = initialPresentation.idleGreetingMode || idleGreetingMode;
@@ -680,147 +679,149 @@ class AnimationManager {
 }
 // ===================== END ANIMATION STATE MACHINE =====================
 
+// Returns the English text unchanged so it can stay the stored specificIdleGreeting value (and WINDOWS_SETTINGS names); the extractor still collects it.
+const english = { localize: text => text };
 const WINDOWS_SETTINGS = [
-  { name: 'Display', uri: 'ms-settings:display' },
-  { name: 'Sound', uri: 'ms-settings:sound' },
-  { name: 'Notifications & actions', uri: 'ms-settings:notifications' },
-  { name: 'Focus assist', uri: 'ms-settings:quiethours' },
-  { name: 'Power & sleep', uri: 'ms-settings:powersleep' },
-  { name: 'Battery', uri: 'ms-settings:battery' },
-  { name: 'Storage', uri: 'ms-settings:storagesense' },
-  { name: 'Tablet mode', uri: 'ms-settings:tabletmode' },
-  { name: 'Multitasking', uri: 'ms-settings:multitasking' },
-  { name: 'Clipboard', uri: 'ms-settings:clipboard' },
-  { name: 'Bluetooth & other devices', uri: 'ms-settings:bluetooth' },
-  { name: 'Printers & scanners', uri: 'ms-settings:printers' },
-  { name: 'Mouse', uri: 'ms-settings:mousetouchpad' },
-  { name: 'Touchpad', uri: 'ms-settings:devices-touchpad' },
-  { name: 'Typing', uri: 'ms-settings:typing' },
-  { name: 'Pen & Windows Ink', uri: 'ms-settings:pen' },
-  { name: 'AutoPlay', uri: 'ms-settings:autoplay' },
-  { name: 'USB', uri: 'ms-settings:usb' },
-  { name: 'Network & Internet', uri: 'ms-settings:network' },
-  { name: 'Wi-Fi', uri: 'ms-settings:network-wifi' },
-  { name: 'Ethernet', uri: 'ms-settings:network-ethernet' },
-  { name: 'VPN', uri: 'ms-settings:network-vpn' },
-  { name: 'Airplane mode', uri: 'ms-settings:network-airplanemode' },
-  { name: 'Mobile hotspot', uri: 'ms-settings:network-mobilehotspot' },
-  { name: 'Data usage', uri: 'ms-settings:datausage' },
-  { name: 'Proxy', uri: 'ms-settings:network-proxy' },
-  { name: 'Personalization', uri: 'ms-settings:personalization' },
-  { name: 'Background', uri: 'ms-settings:personalization-background' },
-  { name: 'Colors', uri: 'ms-settings:personalization-colors' },
-  { name: 'Lock screen', uri: 'ms-settings:lockscreen' },
-  { name: 'Themes', uri: 'ms-settings:themes' },
-  { name: 'Fonts', uri: 'ms-settings:fonts' },
-  { name: 'Start', uri: 'ms-settings:personalization-start' },
-  { name: 'Taskbar', uri: 'ms-settings:taskbar' },
-  { name: 'Apps & features', uri: 'ms-settings:appsfeatures' },
-  { name: 'Default apps', uri: 'ms-settings:defaultapps' },
-  { name: 'Offline maps', uri: 'ms-settings:maps' },
-  { name: 'Video playback', uri: 'ms-settings:videoplayback' },
-  { name: 'Accounts', uri: 'ms-settings:accounts' },
-  { name: 'Your info', uri: 'ms-settings:yourinfo' },
-  { name: 'Email & app accounts', uri: 'ms-settings:emailandaccounts' },
-  { name: 'Sign-in options', uri: 'ms-settings:signinoptions' },
-  { name: 'Work access', uri: 'ms-settings:workplace' },
-  { name: 'Family & other people', uri: 'ms-settings:otherusers' },
-  { name: 'Date & time', uri: 'ms-settings:dateandtime' },
-  { name: 'Region & language', uri: 'ms-settings:regionlanguage' },
-  { name: 'Speech', uri: 'ms-settings:speech' },
-  { name: 'Game bar', uri: 'ms-settings:gaming-gamebar' },
-  { name: 'Captures', uri: 'ms-settings:gaming-gamedvr' },
-  { name: 'Game Mode', uri: 'ms-settings:gaming-gamemode' },
-  { name: 'Ease of Access', uri: 'ms-settings:easeofaccess' },
-  { name: 'Narrator', uri: 'ms-settings:easeofaccess-narrator' },
-  { name: 'Magnifier', uri: 'ms-settings:easeofaccess-magnifier' },
-  { name: 'High contrast', uri: 'ms-settings:easeofaccess-highcontrast' },
-  { name: 'Closed captions', uri: 'ms-settings:easeofaccess-closedcaptioning' },
-  { name: 'Keyboard', uri: 'ms-settings:easeofaccess-keyboard' },
-  { name: 'Cortana', uri: 'ms-settings:cortana' },
-  { name: 'Search', uri: 'ms-settings:search' },
-  { name: 'Privacy', uri: 'ms-settings:privacy' },
-  { name: 'Update & Security', uri: 'ms-settings:windowsupdate' },
-  { name: 'Windows Update', uri: 'ms-settings:windowsupdate' },
-  { name: 'Backup', uri: 'ms-settings:backup' },
-  { name: 'Troubleshoot', uri: 'ms-settings:troubleshoot' },
-  { name: 'Recovery', uri: 'ms-settings:recovery' },
-  { name: 'About', uri: 'ms-settings:about' },
+  { name: english.localize('Display'), uri: 'ms-settings:display' },
+  { name: english.localize('Sound'), uri: 'ms-settings:sound' },
+  { name: english.localize('Notifications & actions'), uri: 'ms-settings:notifications' },
+  { name: english.localize('Focus assist'), uri: 'ms-settings:quiethours' },
+  { name: english.localize('Power & sleep'), uri: 'ms-settings:powersleep' },
+  { name: english.localize('Battery'), uri: 'ms-settings:battery' },
+  { name: english.localize('Storage'), uri: 'ms-settings:storagesense' },
+  { name: english.localize('Tablet mode'), uri: 'ms-settings:tabletmode' },
+  { name: english.localize('Multitasking'), uri: 'ms-settings:multitasking' },
+  { name: english.localize('Clipboard'), uri: 'ms-settings:clipboard' },
+  { name: english.localize('Bluetooth & other devices'), uri: 'ms-settings:bluetooth' },
+  { name: english.localize('Printers & scanners'), uri: 'ms-settings:printers' },
+  { name: english.localize('Mouse'), uri: 'ms-settings:mousetouchpad' },
+  { name: english.localize('Touchpad'), uri: 'ms-settings:devices-touchpad' },
+  { name: english.localize('Typing'), uri: 'ms-settings:typing' },
+  { name: english.localize('Pen & Windows Ink'), uri: 'ms-settings:pen' },
+  { name: english.localize('AutoPlay'), uri: 'ms-settings:autoplay' },
+  { name: english.localize('USB'), uri: 'ms-settings:usb' },
+  { name: english.localize('Network & Internet'), uri: 'ms-settings:network' },
+  { name: english.localize('Wi-Fi'), uri: 'ms-settings:network-wifi' },
+  { name: english.localize('Ethernet'), uri: 'ms-settings:network-ethernet' },
+  { name: english.localize('VPN'), uri: 'ms-settings:network-vpn' },
+  { name: english.localize('Airplane mode'), uri: 'ms-settings:network-airplanemode' },
+  { name: english.localize('Mobile hotspot'), uri: 'ms-settings:network-mobilehotspot' },
+  { name: english.localize('Data usage'), uri: 'ms-settings:datausage' },
+  { name: english.localize('Proxy'), uri: 'ms-settings:network-proxy' },
+  { name: english.localize('Personalization'), uri: 'ms-settings:personalization' },
+  { name: english.localize('Background'), uri: 'ms-settings:personalization-background' },
+  { name: english.localize('Colors'), uri: 'ms-settings:personalization-colors' },
+  { name: english.localize('Lock screen'), uri: 'ms-settings:lockscreen' },
+  { name: english.localize('Themes'), uri: 'ms-settings:themes' },
+  { name: english.localize('Fonts'), uri: 'ms-settings:fonts' },
+  { name: english.localize('Start'), uri: 'ms-settings:personalization-start' },
+  { name: english.localize('Taskbar'), uri: 'ms-settings:taskbar' },
+  { name: english.localize('Apps & features'), uri: 'ms-settings:appsfeatures' },
+  { name: english.localize('Default apps'), uri: 'ms-settings:defaultapps' },
+  { name: english.localize('Offline maps'), uri: 'ms-settings:maps' },
+  { name: english.localize('Video playback'), uri: 'ms-settings:videoplayback' },
+  { name: english.localize('Accounts'), uri: 'ms-settings:accounts' },
+  { name: english.localize('Your info'), uri: 'ms-settings:yourinfo' },
+  { name: english.localize('Email & app accounts'), uri: 'ms-settings:emailandaccounts' },
+  { name: english.localize('Sign-in options'), uri: 'ms-settings:signinoptions' },
+  { name: english.localize('Work access'), uri: 'ms-settings:workplace' },
+  { name: english.localize('Family & other people'), uri: 'ms-settings:otherusers' },
+  { name: english.localize('Date & time'), uri: 'ms-settings:dateandtime' },
+  { name: english.localize('Region & language'), uri: 'ms-settings:regionlanguage' },
+  { name: english.localize('Speech'), uri: 'ms-settings:speech' },
+  { name: english.localize('Game bar'), uri: 'ms-settings:gaming-gamebar' },
+  { name: english.localize('Captures'), uri: 'ms-settings:gaming-gamedvr' },
+  { name: english.localize('Game Mode'), uri: 'ms-settings:gaming-gamemode' },
+  { name: english.localize('Ease of Access'), uri: 'ms-settings:easeofaccess' },
+  { name: english.localize('Narrator'), uri: 'ms-settings:easeofaccess-narrator' },
+  { name: english.localize('Magnifier'), uri: 'ms-settings:easeofaccess-magnifier' },
+  { name: english.localize('High contrast'), uri: 'ms-settings:easeofaccess-highcontrast' },
+  { name: english.localize('Closed captions'), uri: 'ms-settings:easeofaccess-closedcaptioning' },
+  { name: english.localize('Keyboard'), uri: 'ms-settings:easeofaccess-keyboard' },
+  { name: english.localize('Cortana'), uri: 'ms-settings:cortana' },
+  { name: english.localize('Search'), uri: 'ms-settings:search' },
+  { name: english.localize('Privacy'), uri: 'ms-settings:privacy' },
+  { name: english.localize('Update & Security'), uri: 'ms-settings:windowsupdate' },
+  { name: english.localize('Windows Update'), uri: 'ms-settings:windowsupdate' },
+  { name: english.localize('Backup'), uri: 'ms-settings:backup' },
+  { name: english.localize('Troubleshoot'), uri: 'ms-settings:troubleshoot' },
+  { name: english.localize('Recovery'), uri: 'ms-settings:recovery' },
+  { name: english.localize('About'), uri: 'ms-settings:about' },
 ];
 
 const morningMessages = [
-    "Good morning!",
-    "Hello there.",
-    "Hi there!",
-    "Hey. What can I do for you?",
-    "How can I help?",
-    "What's on your mind?",
+    localize("Good morning!"),
+    localize("Hello there."),
+    localize("Hi there!"),
+    localize("Hey. What can I do for you?"),
+    localize("How can I help?"),
+    localize("What's on your mind?"),
 ];
 
 const afternoonMessages = [
-    "Hi there!",
-    "Hello!",
-    "Hey there.",
-    "How can I help?",
-    "Need anything?",
-    "What can I help you with?",
-    "What's up?",
+    localize("Hi there!"),
+    localize("Hello!"),
+    localize("Hey there."),
+    localize("How can I help?"),
+    localize("Need anything?"),
+    localize("What can I help you with?"),
+    localize("What's up?"),
 ];
 
 const eveningMessages = [
-    "Good evening.",
-    "Hello there.",
-    "Hi!",
-    "Hey. What can I do for you?",
-    "How can I help?",
-    "Need anything?",
+    localize("Good evening."),
+    localize("Hello there."),
+    localize("Hi!"),
+    localize("Hey. What can I do for you?"),
+    localize("How can I help?"),
+    localize("Need anything?"),
 ];
 
 const nightMessages = [
-    "Hello.",
-    "Hi there!",
-    "How can I help?",
-    "What's on your mind?",
-    "Still up? What can I do for you?",
+    localize("Hello."),
+    localize("Hi there!"),
+    localize("How can I help?"),
+    localize("What's on your mind?"),
+    localize("Still up? What can I do for you?"),
 ];
 
 const idleMessages = [
-    "Hello there.",
-    "Hello!",
-    "Hello. What can I do for you?",
-    "Hey there.",
-    "Hey. What can I do for you?",
-    "Hi there!",
-    "Hi!",
-    "Hi! How can I help?",
-    "Hi! What's up?",
-    "Hi. What's on your mind?",
-    "Greetings!",
-    "Oh hey!",
-    "Anything I can do for you?",
-    "Anything I can get started?",
-    "Can I be of assistance?",
-    "How can I help?",
-    "Need anything?",
-    "Need something?",
-    "Something I can do for you?",
-    "What can I help you with?",
-    "What would you like me to do?",
-    "What's on your mind?",
-    "What's up?",
-    "Ask me anything.",
-    "I'm Cortana! I can help with your day.",
+    english.localize("Hello there."),
+    english.localize("Hello!"),
+    english.localize("Hello. What can I do for you?"),
+    english.localize("Hey there."),
+    english.localize("Hey. What can I do for you?"),
+    english.localize("Hi there!"),
+    english.localize("Hi!"),
+    english.localize("Hi! How can I help?"),
+    english.localize("Hi! What's up?"),
+    english.localize("Hi. What's on your mind?"),
+    english.localize("Greetings!"),
+    english.localize("Oh hey!"),
+    english.localize("Anything I can do for you?"),
+    english.localize("Anything I can get started?"),
+    english.localize("Can I be of assistance?"),
+    english.localize("How can I help?"),
+    english.localize("Need anything?"),
+    english.localize("Need something?"),
+    english.localize("Something I can do for you?"),
+    english.localize("What can I help you with?"),
+    english.localize("What would you like me to do?"),
+    english.localize("What's on your mind?"),
+    english.localize("What's up?"),
+    english.localize("Ask me anything."),
+    english.localize("I'm Cortana! I can help with your day."),
 ];
 
 function getIdleMessage() {
     switch (idleGreetingMode) {
         case 'specific':
-            return specificIdleGreeting;
+            return localize(specificIdleGreeting);
         case 'custom':
-            return customIdleGreeting.trim() || "Hello!";
+            return customIdleGreeting.trim() || localize("Hello!");
         case 'random':
         default:
-            if (notebookData.profile?.name.trim()) return `Hi, ${notebookData.profile.name.trim()}. What can I do for you?`;
+            if (notebookData.profile?.name.trim()) return localize('Hi, {name}. What can I do for you?', { name: notebookData.profile.name.trim() });
             const hour = new Date().getHours();
             let pool;
             if (hour >= 5 && hour < 12) {
@@ -833,64 +834,64 @@ function getIdleMessage() {
                 pool = nightMessages;
             }
             // Occasionally pull from the general pool for variety (1 in 4 chance)
-            if (Math.random() < 0.25) pool = idleMessages;
+            if (Math.random() < 0.25) return localize(idleMessages[Math.floor(Math.random() * idleMessages.length)]);
             return pool[Math.floor(Math.random() * pool.length)];
     }
 }
 
 const jokes = [
-    "Why don't scientists trust atoms? Because they make up everything!",
-    "I told my wife she should embrace her mistakes. She gave me a hug.",
-    "Why did the scarecrow win an award? Because he was outstanding in his field!",
-    "I'm reading a book on anti-gravity. It's impossible to put down!",
-    "What do you call a fake noodle? An Impasta!",
-    "Why don't skeletons fight each other? They don't have the guts.",
-    "Why did the math book look sad? Because it had too many problems.",
-    "Why can't you hear a pterodactyl go to the bathroom? Because the 'P' is silent.",
-    "What do you call cheese that isn't yours? Nacho cheese.",
-    "Why did the golfer bring two pairs of pants? In case he got a hole in one.",
-    "How do you organize a space party? You planet.",
-    "Why did the bicycle fall over? Because it was two-tired.",
-    "What do you call a fish wearing a bowtie? Sofishticated.",
-    "What did the zero say to the eight? Nice belt!",
-    "Where do you learn to make ice cream? Sundae school.",
-    "How does a penguin build its house? Igloos it together.",
-    "I used to be a baker, but I couldn't make enough dough.",
-    "Why don't eggs tell jokes? They'd crack each other up.",
-    "What's a vampire's favorite fruit? A neck-tarine.",
-    "What did one wall say to the other? I'll meet you at the corner.",
-    "Why did the invisible man turn down the job offer? He couldn't see himself doing it.",
-    "What's orange and sounds like a parrot? A carrot.",
-    "Did you hear about the restaurant on the moon? Great food, no atmosphere.",
-    "What do you call a bear with no teeth? A gummy bear.",
-    "Why are pirates called pirates? Because they arrrr!",
-    "Why couldn't the bicycle stand up by itself? Because it was two tired.",
-    "When does a joke become a dad joke? When it becomes apparent.",
-    "I have a joke about construction, but I'm still working on it.",
-    "Why do bees have sticky hair? Because they use a honeycomb.",
-    "What do you call a sad strawberry? A blueberry.",
-    "I don't trust stairs. They're always up to something.",
-    "What do you call someone with no body and no nose? Nobody knows.",
-    "Why was the stadium so cool? It was full of fans.",
-    "What do you call a dog that does magic tricks? A Labracadabrador.",
-    "Why don't oysters share their pearls? Because they're shellfish.",
-    "I'm on a seafood diet. I see food and I eat it.",
-    "What do you call a sleeping bull? A bulldozer.",
-    "Why did the student eat his homework? Because the teacher told him it was a piece of cake.",
-    "What do you call a fake stone? A shamrock.",
-    "Why do mushrooms get invited to all the parties? Because they're fun-guys.",
-    "What's the best thing about Switzerland? I don't know, but the flag is a big plus.",
-    "Why did the tomato turn red? Because it saw the salad dressing.",
-    "What do you call a bear that's stuck in the rain? A drizzly bear.",
-    "Why don't some couples go to the gym? Because some relationships don't work out.",
-    "Did you hear about the guy who invented the knock-knock joke? He won the no-bell prize.",
-    "What do you call an alligator in a vest? An investigator.",
-    "Why do cows have hooves instead of feet? Because they lactose.",
-    "What did the ocean say to the beach? Nothing, it just waved.",
-    "Why did the picture go to jail? Because it was framed.",
-    "What did the grape do when it got stepped on? Nothing, it just let out a little wine.",
-    "How do you catch a unique rabbit? Unique up on it.",
-    "Why do eggs hate jokes? Because they'd crack up."
+    localize("Why don't scientists trust atoms? Because they make up everything!"),
+    localize("I told my wife she should embrace her mistakes. She gave me a hug."),
+    localize("Why did the scarecrow win an award? Because he was outstanding in his field!"),
+    localize("I'm reading a book on anti-gravity. It's impossible to put down!"),
+    localize("What do you call a fake noodle? An Impasta!"),
+    localize("Why don't skeletons fight each other? They don't have the guts."),
+    localize("Why did the math book look sad? Because it had too many problems."),
+    localize("Why can't you hear a pterodactyl go to the bathroom? Because the 'P' is silent."),
+    localize("What do you call cheese that isn't yours? Nacho cheese."),
+    localize("Why did the golfer bring two pairs of pants? In case he got a hole in one."),
+    localize("How do you organize a space party? You planet."),
+    localize("Why did the bicycle fall over? Because it was two-tired."),
+    localize("What do you call a fish wearing a bowtie? Sofishticated."),
+    localize("What did the zero say to the eight? Nice belt!"),
+    localize("Where do you learn to make ice cream? Sundae school."),
+    localize("How does a penguin build its house? Igloos it together."),
+    localize("I used to be a baker, but I couldn't make enough dough."),
+    localize("Why don't eggs tell jokes? They'd crack each other up."),
+    localize("What's a vampire's favorite fruit? A neck-tarine."),
+    localize("What did one wall say to the other? I'll meet you at the corner."),
+    localize("Why did the invisible man turn down the job offer? He couldn't see himself doing it."),
+    localize("What's orange and sounds like a parrot? A carrot."),
+    localize("Did you hear about the restaurant on the moon? Great food, no atmosphere."),
+    localize("What do you call a bear with no teeth? A gummy bear."),
+    localize("Why are pirates called pirates? Because they arrrr!"),
+    localize("Why couldn't the bicycle stand up by itself? Because it was two tired."),
+    localize("When does a joke become a dad joke? When it becomes apparent."),
+    localize("I have a joke about construction, but I'm still working on it."),
+    localize("Why do bees have sticky hair? Because they use a honeycomb."),
+    localize("What do you call a sad strawberry? A blueberry."),
+    localize("I don't trust stairs. They're always up to something."),
+    localize("What do you call someone with no body and no nose? Nobody knows."),
+    localize("Why was the stadium so cool? It was full of fans."),
+    localize("What do you call a dog that does magic tricks? A Labracadabrador."),
+    localize("Why don't oysters share their pearls? Because they're shellfish."),
+    localize("I'm on a seafood diet. I see food and I eat it."),
+    localize("What do you call a sleeping bull? A bulldozer."),
+    localize("Why did the student eat his homework? Because the teacher told him it was a piece of cake."),
+    localize("What do you call a fake stone? A shamrock."),
+    localize("Why do mushrooms get invited to all the parties? Because they're fun-guys."),
+    localize("What's the best thing about Switzerland? I don't know, but the flag is a big plus."),
+    localize("Why did the tomato turn red? Because it saw the salad dressing."),
+    localize("What do you call a bear that's stuck in the rain? A drizzly bear."),
+    localize("Why don't some couples go to the gym? Because some relationships don't work out."),
+    localize("Did you hear about the guy who invented the knock-knock joke? He won the no-bell prize."),
+    localize("What do you call an alligator in a vest? An investigator."),
+    localize("Why do cows have hooves instead of feet? Because they lactose."),
+    localize("What did the ocean say to the beach? Nothing, it just waved."),
+    localize("Why did the picture go to jail? Because it was framed."),
+    localize("What did the grape do when it got stepped on? Nothing, it just let out a little wine."),
+    localize("How do you catch a unique rabbit? Unique up on it."),
+    localize("Why do eggs hate jokes? Because they'd crack up.")
 ];
 function getJoke() { return jokes[Math.floor(Math.random() * jokes.length)]; }
 const timeZoneAbbreviations = { 'est': 'America/New_York', 'edt': 'America/New_York', 'cst': 'America/Chicago', 'cdt': 'America/Chicago', 'mst': 'America/Denver', 'mdt': 'America/Denver', 'pst': 'America/Los_Angeles', 'pdt': 'America/Los_Angeles', 'gmt': 'Etc/GMT', 'utc': 'Etc/UTC', 'bst': 'Europe/London' };
@@ -938,7 +939,7 @@ function resetSearchInput() {
     clearTimeout(blurCleanupTimer);
     hideSearchPanel();
     clearSearchBar();
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
     searchIcon.src = cortanaIcon;
 }
 
@@ -1076,15 +1077,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (available === undefined && !error) return;
         updateAvailableDiv.style.display = available ? 'block' : 'none';
         updateButton.disabled = !available || opening;
-        checked.textContent = checkedAt ? localize('Last checked {time}').replace('{time}', new Date(checkedAt).toLocaleString()) :
-            retryAt ? localize('Trying again at {time}').replace('{time}', new Date(retryAt).toLocaleString()) : '';
+        checked.textContent = checkedAt ? localize('Last checked {time}', { time: new Date(checkedAt).toLocaleString(CortanaI18n.locale()) }) :
+            retryAt ? localize('Trying again at {time}', { time: new Date(retryAt).toLocaleString(CortanaI18n.locale()) }) : '';
         feedback.textContent = error ? localize('Could not check for updates. Try again later.') :
             available ? localize('Download and install the update from its release page.') :
             remoteVersion === currentVersionSpan.textContent ? localize('You have the latest release.') : localize('No newer release is available.');
         if (offeredVersion !== remoteVersion) copyButton.hidden = updateHint.hidden = true;
         offeredVersion = available ? remoteVersion : '';
         if (available) {
-            const message = localize('Version {version} is available.').replace('{version}', remoteVersion);
+            const message = localize('Version {version} is available.', { version: remoteVersion });
             updateAvailableDiv.querySelector('.update-message').textContent = message;
             document.getElementById('update-label').textContent = 'Cortana Electron ' + remoteVersion;
         }
@@ -1125,7 +1126,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         checkButton.disabled = true;
         feedback.textContent = localize('Checking for updates...');
         try { renderUpdateStatus(await ipcRenderer.invoke('check-for-updates')); }
-        catch (_) { renderUpdateStatus({ available: false, error: 'Could not check for updates. Try again.' }); }
+        catch (_) { renderUpdateStatus({ available: false, error: localize('Could not check for updates. Try again.') }); }
         finally { checkButton.disabled = false; }
     };
     ipcRenderer.on('update-status', (_event, status) => renderUpdateStatus(status));
@@ -1189,6 +1190,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     edgeVoiceSelect = document.getElementById('edge-voice-select');
     edgeVoiceContainer = document.getElementById('edge-voice-container');
     timeFormatSelect = document.getElementById('time-format-select');
+    const languageSelect = document.getElementById('language-select');
+    // Native language names stay untranslated so people can always find their own language.
+    const languageName = code => { try { return new Intl.DisplayNames([code.replace(/_/g, '-')], { type: 'language' }).of(code.replace(/_/g, '-')); } catch { return code; } };
+    const available = window.cortana.translations?.available || ['en'];
+    for (const code of ['en', ...available.filter(code => code !== 'en').sort()]) {
+        const name = languageName(code);
+        languageSelect.add(new Option(name.charAt(0).toLocaleUpperCase(code.replace(/_/g, '-')) + name.slice(1), code));
+    }
+    languageSelect.addEventListener('change', () => saveSetting('language', languageSelect.value));
     weatherUnitsSelect = document.getElementById('weather-units-select');
 
     idleGreetingModeSelect = document.getElementById('idle-greeting-mode-select');
@@ -1271,7 +1281,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         blurCleanupTimer = setTimeout(() => {
             hideSearchPanel();
             clearSearchBar();
-            searchBar.placeholder = 'Type here to search';
+            searchBar.placeholder = localize('Type here to search');
             setStateIdle();
         }, 200);
         playListeningSound(offSound);
@@ -1351,7 +1361,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         searchBar.placeholder = '';
         hideSearchPanel();
         stopSpeechVisualizer();
-        renderSpeechText('', speechReady ? speechShuffle() : 'Starting local speech...');
+        renderSpeechText('', speechReady ? speechShuffle() : localize('Starting local speech...'));
         speechShuffleTimer = setInterval(() => {
             if (!speechActive || !speechReady) return;
             renderSpeechText(speechFinal);
@@ -1372,7 +1382,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (keepPresentation) return;
         clearSpeechText();
         clearSearchBar();
-        searchBar.placeholder = 'Type here to search';
+        searchBar.placeholder = localize('Type here to search');
         micBtn.classList.remove('listening');
     }
 
@@ -1399,7 +1409,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         stopSpeechVisualizer();
         micBtn.classList.remove('listening');
         ipcRenderer.send('speech-stop', 'query-submit');
-        searchBar.placeholder = 'Type here to search';
+        searchBar.placeholder = localize('Type here to search');
 
         const query = speechFinal.trim();
         if (query && (document.body.classList.contains('slim-mode') || wakeExpansion)) {
@@ -1497,20 +1507,22 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!speechActive) return;
         const message = typeof error === 'string' ? error : error?.message;
         const localAdvice = {
-            LOCAL_INPUT_MISSING: 'Your selected microphone is unavailable. Reconnect it or choose a microphone in Speech settings.',
-            LOCAL_INPUT_FAILED: `I couldn't start the microphone. Check ${isLinux ? 'your system sound settings' : 'Windows microphone access'} and your selected input in Speech settings.`,
-            LOCAL_INPUT_STALLED: 'Your microphone stopped sending audio. Reconnect it or choose another input, then try again.',
-            LOCAL_INPUT_OVERFLOW: 'Local speech could not keep up with the microphone. Try again, or type your request.',
-            LOCAL_MODEL_MISSING: 'The offline speech model is missing. Run npm run speech:prepare for a source build, or repair the installed app.',
-            LOCAL_MODEL_INVALID: 'The offline speech model failed verification. Run npm run speech:prepare for a source build, or repair the installed app.',
+            LOCAL_INPUT_MISSING: localize('Your selected microphone is unavailable. Reconnect it or choose a microphone in Speech settings.'),
+            LOCAL_INPUT_FAILED: isLinux
+                ? localize("I couldn't start the microphone. Check your system sound settings and your selected input in Speech settings.")
+                : localize("I couldn't start the microphone. Check Windows microphone access and your selected input in Speech settings."),
+            LOCAL_INPUT_STALLED: localize('Your microphone stopped sending audio. Reconnect it or choose another input, then try again.'),
+            LOCAL_INPUT_OVERFLOW: localize('Local speech could not keep up with the microphone. Try again, or type your request.'),
+            LOCAL_MODEL_MISSING: localize('The offline speech model is missing. Run {command} for a source build, or repair the installed app.', { command: 'npm run speech:prepare' }),
+            LOCAL_MODEL_INVALID: localize('The offline speech model failed verification. Run {command} for a source build, or repair the installed app.', { command: 'npm run speech:prepare' }),
         };
         recordSpeechError(message || 'Speech error');
         console.error('[speech]', message || 'Speech error');
         stopSpeechRecognition();
         flashMicError();
         document.getElementById('speech-feedback-message').textContent = localAdvice[error?.code] || (/timed out|no speech|without a final utterance/i.test(message || '')
-            ? "I couldn't hear a complete request. Try again or type your question."
-            : 'Speech recognition is unavailable right now. Try again or type your question.');
+            ? localize("I couldn't hear a complete request. Try again or type your question.")
+            : localize('Speech recognition is unavailable right now. Try again or type your question.'));
         document.getElementById('speech-feedback').hidden = false;
         document.getElementById('speech-feedback').dataset.settingsTarget = 'recognition-mode-select';
     });
@@ -1670,12 +1682,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     const checkEverythingConnection = async () => {
         const generation = ++everythingCheckGeneration;
         const warning = document.getElementById('everything-warning');
-        warning.textContent = 'Checking Everything...';
+        warning.textContent = localize('Checking Everything...');
         let ok = false;
         try { ok = await ipcRenderer.invoke('check-everything'); } catch (_) {}
         if (generation !== everythingCheckGeneration || !useEverythingSearch) return;
-        warning.textContent = ok ? 'Connected to Everything. File searches are ready.' :
-            'Could not connect to Everything. Open Everything, enable its HTTP server and check that the port above matches.';
+        warning.textContent = ok ? localize('Connected to Everything. File searches are ready.') :
+            localize('Could not connect to Everything. Open Everything, enable its HTTP server and check that the port above matches.');
         warning.style.color = ok ? '#a2a2a2' : '#e74c3c';
     };
     everythingToggle.addEventListener('change', async event => {
@@ -1689,7 +1701,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const value = Number(event.target.value);
         if (!Number.isInteger(value) || value < 1 || value > 65535) {
             const warning = document.getElementById('everything-warning');
-            warning.textContent = 'Enter a port from 1 to 65535. Your saved port has not changed.'; warning.style.color = '#e74c3c'; return;
+            warning.textContent = localize('Enter a port from {min} to {max}. Your saved port has not changed.', { min: 1, max: 65535 }); warning.style.color = '#e74c3c'; return;
         }
         everythingPort = value;
         const result = await saveSetting('everythingPort', value);
@@ -1708,7 +1720,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         reminderSoundBrowseSettingBtn.addEventListener('click', () => {
             ipcRenderer.invoke('show-open-dialog', { 
                 properties: ['openFile'],
-                filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }]
+                filters: [{ name: localize('Audio Files'), extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }]
             }).then(result => {
                 if (!result.canceled && result.filePaths.length > 0) {
                     // Store the full file path to allow custom sounds from anywhere
@@ -1746,7 +1758,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     idleMessages.forEach(msg => {
         const option = document.createElement('option');
         option.value = msg;
-        option.textContent = msg;
+        option.textContent = localize(msg);
         specificGreetingSelect.appendChild(option);
     });
 
@@ -1790,11 +1802,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     ipcRenderer.on('command-failed', (event, { command }) => {
-        let errorText = "I couldn't complete that command. Try again.";
+        let errorText = localize("I couldn't complete that command. Try again.");
         if (command === 'open-application') {
-            errorText = "I couldn't open that app. Check that it's still installed.";
+            errorText = localize("I couldn't open that app. Check that it's still installed.");
         } else if (command === 'run-command') {
-            errorText = "I couldn't run that command. Check the command and file paths.";
+            errorText = localize("I couldn't run that command. Check the command and file paths.");
         }
         displayAndSpeak(errorText, onActionFinished, {}, true);
     });
@@ -1824,8 +1836,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
     ipcRenderer.on('hey-cortana-status', (_event, status) => {
         document.getElementById('hey-cortana-status').textContent = status.enabled ?
-            (recognitionEngine === 'sherpa-onnx' ? 'Listening locally for Hey Cortana.' : 'Windows wake listening is active.') :
-            status.reason || 'Wake listening is paused.';
+            (recognitionEngine === 'sherpa-onnx' ? localize('Listening locally for Hey Cortana.') : localize('Windows wake listening is active.')) :
+            status.reason || localize('Wake listening is paused.');
     });
 
     ipcRenderer.on('accent-color-updated', (event, color) => {
@@ -1836,7 +1848,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (document.getElementById('timer-list')) void showTimersPanel({announce:false});
         const display = id===activeTimerId ? document.getElementById('timer-display') : null;
         if(id===activeTimerId) { clearInterval(timerCountdownInterval);timerCountdownInterval=null;activeTimerId=null;timerEndTime=null;timerDuration=null;activeTimerLabel=null; }
-        if(display)display.textContent="Time's up!";
+        if(display)display.textContent=localize("Time's up!");
         // The chime and Windows notification cover busy or hidden windows.
         // Only add spoken output when the visible assistant is idle.
         if (loop || speechActive || isBusy || !windowVisible || document.hidden || firstRun?.visible) return;
@@ -1844,10 +1856,10 @@ window.addEventListener('DOMContentLoaded', async () => {
         // App is idle and visible — speak the alert
         setStateActive();
         anim.goToState(AnimationState.SPEAKING_BEGIN);
-        speak(label ? `${label}: time's up!` : "Time's up! Your timer has finished.", () => {
+        speak(label ? localize("{label}: time's up!", { label }) : localize("Time's up! Your timer has finished."), () => {
             isBusy = false;
             searchBar.disabled = false;
-            searchBar.placeholder = 'Type here to search';
+            searchBar.placeholder = localize('Type here to search');
             anim.goToState(AnimationState.SPEAKING_END,
                 { nextState: AnimationState.TRANSITION_TO_IDLE });
         });
@@ -1871,7 +1883,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     webLinkContainer.style.display = 'none';
     webLinkContainer.style.opacity = '0';
     searchBar.disabled = false;
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
     isBusy = false;
     searchIcon.src = cortanaIcon;
     if (firstRunNeeded) await openFirstRun({ focus: false });
@@ -1911,7 +1923,7 @@ async function generateCategorizedResults(query) {
     const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(query));
     if (alertCommand) {
         return [{ name: 'Cortana', items: [{
-            type: 'cortana', title: alertCommand.action === 'dismiss' ? 'Dismiss alert' : 'Snooze alert',
+            type: 'cortana', title: alertCommand.action === 'dismiss' ? localize('Dismiss alert') : localize('Snooze alert'),
             icon: PANEL_ICONS.cortana, action: () => handleAlertQuery(query),
         }] }];
     }
@@ -1927,7 +1939,7 @@ async function generateCategorizedResults(query) {
             customActionItems.push({
                 type: 'cortana',
                 title: a.trigger,
-                subtitle: `${a.actions.length} action${a.actions.length > 1 ? 's' : ''}`,
+                subtitle: plural('{count} action', '{count} actions', a.actions.length),
                 icon: PANEL_ICONS.cortana,
                 action: () => {
                     lastQuery = query;
@@ -1941,7 +1953,7 @@ async function generateCategorizedResults(query) {
         }
     }
     if (customActionItems.length > 0) {
-        categories.push({ name: 'Custom Actions', items: customActionItems });
+        categories.push({ name: localize('Custom Actions'), items: customActionItems });
     }
 
     const cortanaItems = [];
@@ -1951,8 +1963,8 @@ async function generateCategorizedResults(query) {
     if (matchedSkill || matchedCommand) {
         cortanaItems.push({
             type: 'cortana',
-            title: `Run "${query}"`,
-            subtitle: 'Use a built-in command',
+            title: localize('Run "{query}"', { query }),
+            subtitle: localize('Use a built-in command'),
             icon: PANEL_ICONS.cortana,
             action: () => {
                 ++assistantRequestGeneration;
@@ -1972,8 +1984,8 @@ async function generateCategorizedResults(query) {
     if (aiEnabled && (navigator.onLine || isLoopback(aiApiUrl))) {
         cortanaItems.push({
             type: 'cortana',
-            title: `Ask AI about "${query}"`,
-            subtitle: isLoopback(aiApiUrl) ? 'Use your local AI server' : navigator.onLine ? 'Get an AI-generated answer' : 'Requires internet connection',
+            title: localize('Ask AI about "{query}"', { query }),
+            subtitle: isLoopback(aiApiUrl) ? localize('Use your local AI server') : navigator.onLine ? localize('Get an AI-generated answer') : localize('Requires internet connection'),
             icon: PANEL_ICONS.cortana,
             action: () => {
                 lastQuery = query;
@@ -1983,7 +1995,7 @@ async function generateCategorizedResults(query) {
                 resultsDisplay.innerHTML = '';
                 const p = document.createElement('p');
                 p.className = 'fade-in-item';
-                p.textContent = 'Thinking...';
+                p.textContent = localize('Thinking...');
                 resultsDisplay.appendChild(p);
                 playCue(requestSound);
                 requestAIAnswer(query);
@@ -1993,8 +2005,8 @@ async function generateCategorizedResults(query) {
 
     if (navigator.onLine) cortanaItems.push({
         type: 'cortana',
-        title: `Search for "${query}"`,
-        subtitle: 'Search the web with Cortana',
+        title: localize('Search for "{query}"', { query }),
+        subtitle: localize('Search the web with Cortana'),
         icon: PANEL_ICONS.cortana,
         action: () => {
             lastQuery = query;
@@ -2012,11 +2024,11 @@ async function generateCategorizedResults(query) {
     const apps = await ipcRenderer.invoke('search-applications', query);
     if (apps.length > 0) {
         categories.push({
-            name: 'Apps',
+            name: localize('Apps'),
             items: apps.slice(0, 6).map(name => ({
                 type: 'app',
                 title: name,
-                subtitle: 'Start menu',
+                subtitle: localize('Start menu'),
                 icon: PANEL_ICONS.app,
                 action: () => {
                     handleOpenApplication(name, true);
@@ -2026,15 +2038,15 @@ async function generateCategorizedResults(query) {
     }
 
     const matchingSettings = WINDOWS_SETTINGS.filter(s =>
-        s.name.toLowerCase().includes(lowerQuery)
+        [s.name, localize(s.name)].some(name => name.toLowerCase().includes(lowerQuery))
     );
     if (matchingSettings.length > 0) {
         categories.push({
-            name: 'Settings',
+            name: localize('Settings'),
             items: matchingSettings.slice(0, 6).map(s => ({
                 type: 'setting',
-                title: s.name,
-                subtitle: 'Windows setting',
+                title: localize(s.name),
+                subtitle: localize('Windows setting'),
                 icon: PANEL_ICONS.setting,
                 action: () => {
                     ipcRenderer.send('run-special-command', s.uri);
@@ -2047,7 +2059,7 @@ async function generateCategorizedResults(query) {
         const files = await ipcRenderer.invoke('search-files', query);
         if (files.length > 0) {
             categories.push({
-                name: 'Other',
+                name: localize('Other'),
                 items: files.slice(0, 5).map(f => ({
                     type: 'file',
                     title: f.name,
@@ -2064,11 +2076,11 @@ async function generateCategorizedResults(query) {
     const webSuggestions = (customActionItems.length || matchedSkill || matchedCommand) ? [] : await generateWebSuggestions(query);
     if (webSuggestions.length > 0) {
         categories.push({
-            name: 'Web',
+            name: localize('Web'),
             items: webSuggestions.slice(0, 4).map(s => ({
                 type: 'web',
                 title: s,
-                subtitle: 'Search with Cortana',
+                subtitle: localize('Search with Cortana'),
                 icon: PANEL_ICONS.web,
                 action: () => {
                     lastQuery = s;
@@ -2247,7 +2259,7 @@ function onSearchKeyDown(event) {
             event.preventDefault();
             hideSearchPanel();
             clearSearchBar();
-            searchBar.placeholder = 'Type here to search';
+            searchBar.placeholder = localize('Type here to search');
             setStateIdle();
             break;
     }
@@ -2273,7 +2285,7 @@ function updatePanelSelection() {
 function renderSpeechErrors() {
     if (!speechErrorLogEl) return;
     if (speechDiagnostics.errors.length === 0) {
-        speechErrorLogEl.textContent = 'None';
+        speechErrorLogEl.textContent = localize('None');
         return;
     }
     speechErrorLogEl.innerHTML = '';
@@ -2284,18 +2296,27 @@ function renderSpeechErrors() {
     });
 }
 
+// Status values stay English in speechDiagnostics; literal keys here let the extractor see them.
+function speechStatusLabel(status) {
+    return {
+        Idle: localize('Idle'), Error: localize('Error'), Listening: localize('Listening'),
+        'Listening locally': localize('Listening locally'), 'Starting local speech': localize('Starting local speech'),
+        Recognised: localize('Recognised'),
+    }[status] ?? status;
+}
+
 function setSpeechDiagnosticStatus(status) {
     speechDiagnostics.status = status;
-    if (speechStatusEl) speechStatusEl.textContent = status;
+    if (speechStatusEl) speechStatusEl.textContent = speechStatusLabel(status);
 }
 
 function recordSpeechEvent(text) {
-    speechDiagnostics.lastEvent = `${new Date().toLocaleTimeString()} - "${text}"`;
+    speechDiagnostics.lastEvent = `${new Date().toLocaleTimeString(CortanaI18n.locale())} - "${text}"`;
     if (speechLastEventEl) speechLastEventEl.textContent = speechDiagnostics.lastEvent;
 }
 
 function recordSpeechError(message) {
-    speechDiagnostics.errors.unshift(`${new Date().toLocaleTimeString()} - ${message}`);
+    speechDiagnostics.errors.unshift(`${new Date().toLocaleTimeString(CortanaI18n.locale())} - ${message}`);
     speechDiagnostics.errors = speechDiagnostics.errors.slice(0, 5);
     renderSpeechErrors();
 }
@@ -2323,10 +2344,10 @@ async function refreshSavedSpeechPreferences(result, revision) {
         if (revision !== speechSettingsRevision) return;
         console.error('[speech] Preference refresh failed:', error.message);
         const feedback = document.getElementById('settings-save-error');
-        feedback.textContent = result.success ? 'Your preference was saved, but Voice settings could not refresh. Close and reopen Settings.' :
-            'Voice settings could not refresh after the failed save. Close and reopen Settings before using the microphone.';
+        feedback.textContent = result.success ? localize('Your preference was saved, but Voice settings could not refresh. Close and reopen Settings.') :
+            localize('Voice settings could not refresh after the failed save. Close and reopen Settings before using the microphone.');
         feedback.hidden = false;
-        showSavedToast(result.success ? 'Saved; refresh needed' : 'Not saved', true);
+        showSavedToast(result.success ? localize('Saved; refresh needed') : localize('Not saved'), true);
     }
 }
 
@@ -2346,39 +2367,39 @@ async function refreshLocalSpeechInputs() {
     const status = document.getElementById('speech-input-status');
     const model = document.getElementById('local-speech-model-status');
     select.disabled = true;
-    status.textContent = 'Checking microphones...';
+    status.textContent = localize('Checking microphones...');
     try {
         const result = await ipcRenderer.invoke('get-local-speech-inputs');
         if (generation !== localSpeechInputRefresh || recognitionEngine !== 'sherpa-onnx') return;
         if (!result.success) { status.textContent = result.error; return; }
         localSpeechDevices = result.inputs;
-        select.replaceChildren(new Option(systemName + ' default', ''));
+        select.replaceChildren(new Option(isLinux ? localize('System default') : localize('Windows default'), ''));
         for (const [index, device] of localSpeechDevices.entries()) {
-            select.add(new Option(device.label || 'Microphone ' + (index + 1), device.id));
+            select.add(new Option(device.label || localize('Microphone {number}', { number: index + 1 }), device.id));
         }
         const missing = speechInputDeviceId && !localSpeechDevices.some(device => device.id === speechInputDeviceId);
-        if (missing) select.add(new Option('Saved microphone (unavailable)', speechInputDeviceId));
+        if (missing) select.add(new Option(localize('Saved microphone (unavailable)'), speechInputDeviceId));
         select.value = speechInputDeviceId;
-        status.textContent = missing ? 'Your saved microphone is unavailable. Choose another input or reconnect it.' :
-            localSpeechDevices.length ? 'Microphone selection applies to local speech only.' : `No microphones are available. Check ${isLinux ? 'your system sound' : 'Windows Sound'} settings.`;
+        status.textContent = missing ? localize('Your saved microphone is unavailable. Choose another input or reconnect it.') :
+            localSpeechDevices.length ? localize('Microphone selection applies to local speech only.') : isLinux ? localize('No microphones are available. Check your system sound settings.') : localize('No microphones are available. Check Windows Sound settings.');
         model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
-            'English recognition and wake models installed. Checksums are verified before listening.' :
-            'English recognition model installed. Run npm run speech:prepare to add the local wake model.') :
-            'The English model is missing or incomplete. Source builds: run npm run speech:prepare. Installed copies: repair the installation.';
+            localize('English recognition and wake models installed. Checksums are verified before listening.') :
+            localize('English recognition model installed. Run npm run speech:prepare to add the local wake model.')) :
+            localize('The English model is missing or incomplete. Source builds: run npm run speech:prepare. Installed copies: repair the installation.');
         select.disabled = false;
         await refreshSpeechDiagnostics();
     } catch (error) {
         if (generation !== localSpeechInputRefresh) return;
-        status.textContent = 'Could not list microphones. Try Refresh microphones again.';
+        status.textContent = localize('Could not list microphones. Try Refresh microphones again.');
         console.error('[speech] Input inventory failed:', error.message);
     }
 }
 
 async function refreshSpeechDiagnostics() {
-    let deviceLabel = 'Default input device';
+    let deviceLabel = localize('Default input device');
     if (recognitionEngine === 'sherpa-onnx') {
         const input = localSpeechDevices.find(device => speechInputDeviceId ? device.id === speechInputDeviceId : device.isDefault);
-        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? 'Saved local microphone' : systemName + ' default microphone');
+        deviceLabel = lastSpeechInputLabel || input?.label || (speechInputDeviceId ? localize('Saved local microphone') : isLinux ? localize('System default microphone') : localize('Windows default microphone'));
     } else try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const defaultInput =
@@ -2392,7 +2413,7 @@ async function refreshSpeechDiagnostics() {
         speechDeviceEl.textContent = deviceLabel;
         speechDeviceEl.title = deviceLabel;
     }
-    if (speechStatusEl) speechStatusEl.textContent = speechDiagnostics.status;
+    if (speechStatusEl) speechStatusEl.textContent = speechStatusLabel(speechDiagnostics.status);
     if (speechLastEventEl) speechLastEventEl.textContent = speechDiagnostics.lastEvent;
     renderSpeechErrors();
 }
@@ -2406,14 +2427,14 @@ function renderSpeakerOptions() {
     const devices = speakerDevices || [];
     const selected = speakerOutput.selected;
     const missing = selected && !devices.some(device => device.deviceId === selected);
-    select.replaceChildren(new Option(systemName + ' default', ''));
+    select.replaceChildren(new Option(isLinux ? localize('System default') : localize('Windows default'), ''));
     for (const [index, device] of devices.entries()) {
-        select.add(new Option(device.label || 'Speaker ' + (index + 1), device.deviceId));
+        select.add(new Option(device.label || localize('Speaker {number}', { number: index + 1 }), device.deviceId));
     }
-    if (missing) select.add(new Option('Saved speaker', selected));
+    if (missing) select.add(new Option(localize('Saved speaker'), selected));
     select.value = selected;
     status.textContent = speakerDevices === null ? '' :
-        missing ? 'Saved speaker is unavailable. Cortana is using ' + systemName + ' default.' : '';
+        missing ? isLinux ? localize('Saved speaker is unavailable. Cortana is using System default.') : localize('Saved speaker is unavailable. Cortana is using Windows default.') : '';
     status.hidden = !status.textContent;
 }
 
@@ -2431,7 +2452,7 @@ async function refreshSpeakerDevices() {
     } catch (_) {
         if (generation !== speakerRefresh || speakerDevices !== null) return;
         const status = document.getElementById('speaker-status');
-        status.textContent = 'Could not read available speakers. Reopen Settings to try again.';
+        status.textContent = localize('Could not read available speakers. Reopen Settings to try again.');
         status.hidden = false;
     }
 }
@@ -2470,7 +2491,7 @@ async function showSettingsUI() {
     refreshVisualActivity();
 
     searchBar.disabled = true;
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
     isBusy = false;
     document.getElementById('settings-back-btn').focus({ preventScroll: true });
     if (ttsEngine === 'edge') loadEdgeVoices().catch(error => console.warn('Voice list could not be loaded:', error.message));
@@ -2481,7 +2502,7 @@ async function showSettingsUI() {
     await Promise.all([refreshSpeechDiagnostics(), refreshSpeakerDevices(), refreshLocalSpeechInputs()]);
     if (!startupToggle.disabled && startupRevision === startupChangeRevision) {
         try { const state = await ipcRenderer.invoke('get-settings');
-            if (!startupToggle.disabled && startupRevision === startupChangeRevision) { startupToggle.checked = state.openAtLogin; startupWarning.textContent = state.startupStatus?.error || 'Open Cortana yourself to receive reminders when startup is off.'; startupWarning.style.display = state.openAtLogin && !state.startupStatus?.error ? 'none' : 'block'; }
+            if (!startupToggle.disabled && startupRevision === startupChangeRevision) { startupToggle.checked = state.openAtLogin; startupWarning.textContent = state.startupStatus?.error || localize('Open Cortana yourself to receive reminders when startup is off.'); startupWarning.style.display = state.openAtLogin && !state.startupStatus?.error ? 'none' : 'block'; }
         } catch (_) {}
     }
 }
@@ -2496,7 +2517,7 @@ function closeSettings(silent = false, { switching = false, immediate = silent }
         ipcRenderer.send('set-settings-visibility', false);
         setNavigationPage('home');
         searchBar.disabled = false;
-        searchBar.placeholder = 'Type here to search';
+        searchBar.placeholder = localize('Type here to search');
     }
     refreshVisualActivity();
     animationContainer.style.display = 'block';
@@ -2550,7 +2571,7 @@ function updateGreetingUI() {
 
 function updateCloseButton(closeToTray) {
     const button = document.getElementById('close-btn');
-    const text = closeToTray ? 'Dismiss Cortana' : 'Close Cortana';
+    const text = closeToTray ? localize('Dismiss Cortana') : localize('Close Cortana');
     button.title = text;
     button.setAttribute('aria-label', text);
 }
@@ -2577,10 +2598,10 @@ function setupAssistantShortcutCapture() {
             const result = await ipcRenderer.invoke('set-assistant-hotkey', accelerator);
             if (!result.success) { status.textContent = result.error; return; }
             const label = formatShortcut(result.accelerator);
-            button.textContent = label || 'Record shortcut';
-            status.textContent = label ? 'Active: ' + label : 'Shortcut disabled';
+            button.textContent = label || localize('Record shortcut');
+            status.textContent = label ? localize('Active: {shortcut}', { shortcut: label }) : localize('Shortcut disabled');
             showSavedToast();
-        } catch (_) { status.textContent = 'Could not apply this shortcut. Try again.'; }
+        } catch (_) { status.textContent = localize('Could not apply this shortcut. Try again.'); }
         finally { button.disabled = clear.disabled = false; }
     }
 
@@ -2588,8 +2609,8 @@ function setupAssistantShortcutCapture() {
         if (recording) { stopRecording(); return; }
         recording = { label: button.textContent, status: status.textContent };
         button.setAttribute('aria-pressed', 'true');
-        button.textContent = 'Press shortcut keys';
-        status.textContent = 'Press a combination such as Ctrl+Shift+C, or Esc to cancel.';
+        button.textContent = localize('Press shortcut keys');
+        status.textContent = localize('Press a combination such as Ctrl+Shift+C, or Esc to cancel.');
         button.focus();
         ipcRenderer.send('set-assistant-shortcut-recording', true);
     };
@@ -2626,9 +2647,9 @@ async function loadAndApplySettings() {
     document.getElementById('close-to-tray-toggle').checked = settings.closeToTray !== false;
     updateCloseButton(settings.closeToTray !== false);
     document.getElementById('hotkey-listen-toggle').checked = settings.hotkeyStartsListening === true;
-    document.getElementById('assistant-hotkey').textContent = formatShortcut(settings.assistantHotkey) || 'Record shortcut';
+    document.getElementById('assistant-hotkey').textContent = formatShortcut(settings.assistantHotkey) || localize('Record shortcut');
     const hotkey = await ipcRenderer.invoke('get-hotkey-status');
-    document.getElementById('assistant-hotkey-status').textContent = hotkey.accelerator ? `Active: ${formatShortcut(hotkey.accelerator)}` : hotkey.configured ? 'Configured shortcut could not be registered; choose another.' : 'Shortcut disabled';
+    document.getElementById('assistant-hotkey-status').textContent = hotkey.accelerator ? localize('Active: {shortcut}', { shortcut: formatShortcut(hotkey.accelerator) }) : hotkey.configured ? localize('Configured shortcut could not be registered; choose another.') : localize('Shortcut disabled');
     preferredVoiceName = settings.preferredVoice;
     speakerOutput.select(settings.speakerDeviceId || '');
     document.getElementById('ring-until-dismissed').checked = settings.ringUntilDismissed === true;
@@ -2636,7 +2657,7 @@ async function loadAndApplySettings() {
     startupToggle.checked = settings.openAtLogin;
     startupToggle.disabled = settings.startupStatus?.supported === false;
     startupWarning.textContent = settings.startupStatus?.error || settings.startupStatus?.message ||
-        'Open Cortana yourself to receive reminders when startup is off.';
+        localize('Open Cortana yourself to receive reminders when startup is off.');
     startupWarning.style.display = !settings.openAtLogin || startupToggle.disabled || settings.startupStatus?.error ? 'block' : 'none';
 
     currentSearchEngine = settings.searchEngine;
@@ -2699,8 +2720,9 @@ async function loadAndApplySettings() {
 
     // Voice inventory is only needed when Settings opens, never on the first-paint path.
 
-    timeFormat = settings.timeFormat || '12';
+    timeFormat = settings.timeFormat || 'auto';
     timeFormatSelect.value = timeFormat;
+    document.getElementById('language-select').value = settings.language || 'auto';
 
     weatherUnits = settings.weatherUnits || 'metric';
     if (weatherUnitsSelect) weatherUnitsSelect.value = weatherUnits;
@@ -2760,7 +2782,10 @@ async function loadAndApplySettings() {
 function renderCustomActions() {
     customActionsList.innerHTML = '';
     if (customActions.length === 0) {
-        customActionsList.innerHTML = `<p class="no-items-message">No custom actions yet.</p>`;
+        const emptyMessage = document.createElement('p');
+        emptyMessage.className = 'no-items-message';
+        emptyMessage.textContent = localize('No custom actions yet.');
+        customActionsList.appendChild(emptyMessage);
     } else {
         customActions.forEach((item, index) => {
             const itemContainer = document.createElement('div');
@@ -2775,21 +2800,21 @@ function renderCustomActions() {
     
             const summarySpan = document.createElement('span');
             summarySpan.className = 'custom-action-summary';
-            summarySpan.textContent = item.actions.map(a => actionNames[a.type] || 'Action').join(' → ');
+            summarySpan.textContent = item.actions.map(a => actionNames[a.type] || localize('Action')).join(' → ');
     
             const actionsContainer = document.createElement('div');
             actionsContainer.className = 'custom-action-item-actions';
     
             const editBtn = document.createElement('button');
-            editBtn.textContent = 'Edit';
+            editBtn.textContent = localize('Edit');
             editBtn.className = 'reminder-action-btn';
             editBtn.onclick = () => showCustomActionForm({ index, data: item });
     
             const deleteBtn = document.createElement('button');
-            deleteBtn.textContent = 'Delete';
+            deleteBtn.textContent = localize('Delete');
             deleteBtn.className = 'reminder-action-btn delete';
-            deleteBtn.setAttribute('aria-label', 'Delete action: ' + item.trigger);
-            editBtn.setAttribute('aria-label', 'Edit action: ' + item.trigger);
+            deleteBtn.setAttribute('aria-label', localize('Delete action: {trigger}', { trigger: item.trigger }));
+            editBtn.setAttribute('aria-label', localize('Edit action: {trigger}', { trigger: item.trigger }));
             deleteBtn.onclick = async () => {
                 deleteBtn.disabled = true;
                 const result = await saveCustomActions(customActions.filter(action => action !== item));
@@ -2847,7 +2872,7 @@ async function onSaveCustomAction() {
     // Keep the editable draft until persistence succeeds; prevent duplicate submissions.
     customActionSaveBtn.disabled = true;
     settingsBackBtn.disabled = true;
-    customActionSaveBtn.textContent = 'Saving...';
+    customActionSaveBtn.textContent = localize('Saving...');
     customActionFormContainer.inert = true;
     try {
         const result = await saveCustomActions(next);
@@ -2860,17 +2885,17 @@ async function onSaveCustomAction() {
         customActionFormContainer.inert = false;
         settingsBackBtn.disabled = false;
         customActionSaveBtn.disabled = false;
-        customActionSaveBtn.textContent = 'Save';
+        customActionSaveBtn.textContent = localize('Save');
     }
 }
 
 let savingCustomActions = false;
 async function saveCustomActions(next = customActions) {
-    if (savingCustomActions) return { success: false, error: 'Wait for the current action to finish saving, then try again.' };
+    if (savingCustomActions) return { success: false, error: localize('Wait for the current action to finish saving, then try again.') };
     savingCustomActions = true; customActionsList.inert = true; addCustomActionBtn.disabled = true;
     try {
         const result = await ipcRenderer.invoke('set-custom-actions', next).catch(() => ({
-            success: false, error: 'Could not save this action. Your draft is still here; try again.'
+            success: false, error: localize('Could not save this action. Your draft is still here; try again.')
         }));
         if (result.success) { customActions = next; settingSaveErrors.delete('customActions'); }
         else settingSaveErrors.set('customActions', result.error);
@@ -2884,8 +2909,8 @@ const settingSaveVersions = new Map();
 const settingSaveErrors = new Map();
 let pendingSettingSaves = 0;
 
-function showSavedToast(text = 'Saved', persistent = false) {
-    if (text === 'Saved' && settingSaveErrors.size) { text = 'Not saved'; persistent = true; }
+function showSavedToast(text = localize('Saved'), persistent = false) {
+    if (text === localize('Saved') && settingSaveErrors.size) { text = localize('Not saved'); persistent = true; }
     const toast = document.getElementById('settings-saved-toast');
     if (!toast) return;
     toast.textContent = text;
@@ -2898,7 +2923,7 @@ function showSettingsError(message) {
     const feedback = document.getElementById('settings-save-error');
     feedback.textContent = message;
     feedback.hidden = false;
-    showSavedToast('Not saved', true);
+    showSavedToast(localize('Not saved'), true);
 }
 
 async function saveSettingsPatch(patch) {
@@ -2908,9 +2933,9 @@ async function saveSettingsPatch(patch) {
         return [key, version];
     });
     pendingSettingSaves++;
-    showSavedToast('Saving...', true);
+    showSavedToast(localize('Saving...'), true);
     const result = await ipcRenderer.invoke('set-settings', patch).catch(() => ({ success: false,
-        error: 'Could not save your change. Try again.' }));
+        error: localize('Could not save your change. Try again.') }));
     for (const [key, version] of versions) if (settingSaveVersions.get(key) === version) {
         if (result.success) settingSaveErrors.delete(key);
         else settingSaveErrors.set(key, result.error);
@@ -2923,7 +2948,7 @@ async function saveSettingsPatch(patch) {
         const feedback = document.getElementById('settings-save-error');
         feedback.textContent = result.speechWarning;
         feedback.hidden = false;
-        showSavedToast('Saved; restart Cortana', true);
+        showSavedToast(localize('Saved; restart Cortana'), true);
     }
     return result;
 }
@@ -2984,7 +3009,7 @@ function onResetVoiceSettings() {
 
 
     edgeVoice = 'en-US-JennyNeural';
-    edgeVoiceSelect.value = edgeVoice;
+    edgeVoiceSelect.value = CortanaVoicePolicy.edgeVoice(edgeVoice);
 
     updateTtsEngineUI();
 
@@ -2992,8 +3017,8 @@ function onResetVoiceSettings() {
 
     if (defaultVoice) {
         preferredVoiceName = defaultVoice.name;
-        voiceSelect.value = preferredVoiceName;
-        currentVoice = defaultVoice;
+        currentVoice = resolveVoice(availableVoices, preferredVoiceName);
+        voiceSelect.value = currentVoice.name;
 
     }
 
@@ -3027,13 +3052,13 @@ function onResetThemeColors() {
 
 async function onResetAllSettings() {
     const confirmation = confirm(
-        'Reset settings, reminders and custom actions?\n\n' +
-        'This restores settings to their defaults (including Start with Windows), removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.\n\n' +
-        'Your notes, tasks, About me details and installed Windows voices will be kept. This cannot be undone.'
+        localize('Reset settings, reminders and custom actions?') + '\n\n' +
+        localize('This restores settings to their defaults (including Start with Windows), removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.') + '\n\n' +
+        localize('Your notes, tasks, About me details and installed Windows voices will be kept. This cannot be undone.')
     );
     if (!confirmation) return;
     resetAllBtn.disabled = true;
-    const result = await ipcRenderer.invoke('reset-all-settings').catch(() => ({ success: false, error: 'Could not complete the reset. Try again.' }));
+    const result = await ipcRenderer.invoke('reset-all-settings').catch(() => ({ success: false, error: localize('Could not complete the reset. Try again.') }));
     if (!result.success) { showSettingsError(result.error); resetAllBtn.disabled = false; }
 }
 
@@ -3049,9 +3074,9 @@ async function refreshEvaVoiceStatus() {
     evaVoiceContainer.style.display = 'flex';
     evaVoiceStatus.style.color = '#a2a2a2';
     if (status.installed) {
-        evaVoiceStatus.textContent = 'Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.';
+        evaVoiceStatus.textContent = localize('Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.');
     } else {
-        evaVoiceStatus.textContent = 'Not installed. The download provides Eva for spoken replies, not speech recognition.';
+        evaVoiceStatus.textContent = localize('Not installed. The download provides Eva for spoken replies, not speech recognition.');
     }
     installEvaVoiceBtn.hidden = status.installed;
 }
@@ -3059,7 +3084,7 @@ async function refreshEvaVoiceStatus() {
 function onInstallEvaVoice() {
     if (!installEvaVoiceBtn || !evaVoiceStatus) return;
     ipcRenderer.send('install-eva-voice');
-    evaVoiceStatus.textContent = 'Opening the Eva voice download page...';
+    evaVoiceStatus.textContent = localize('Opening the Eva voice download page...');
     evaVoiceStatus.style.color = '#a2a2a2';
     evaVoiceStatus.style.display = 'block';
     setTimeout(refreshEvaVoiceStatus, 3000);
@@ -3080,7 +3105,7 @@ async function onStartupToggleChanged() {
     try {
         const result = await ipcRenderer.invoke('set-startup', isEnabled);
         startupToggle.checked = typeof result.enabled === 'boolean' ? result.enabled : !isEnabled;
-        startupWarning.textContent = result.error || result.message || 'Open Cortana yourself to receive reminders when startup is off.';
+        startupWarning.textContent = result.error || result.message || localize('Open Cortana yourself to receive reminders when startup is off.');
         startupWarning.style.display = result.enabled && !result.error ? 'none' : 'block';
         if (result.supported && !result.error && result.enabled === isEnabled)
             showSavedToast();
@@ -3088,7 +3113,7 @@ async function onStartupToggleChanged() {
     } catch (_) {
         startupToggle.checked = !isEnabled;
         startupToggle.disabled = false;
-        startupWarning.textContent = isLinux ? 'Could not update start at sign-in. Try again.' : 'Windows could not update startup. Try again.';
+        startupWarning.textContent = isLinux ? localize('Could not update start at sign-in. Try again.') : localize('Windows could not update startup. Try again.');
         startupWarning.style.display = 'block';
     }
 }
@@ -3111,6 +3136,17 @@ function updateTtsEngineUI() {
 }
 
 let edgeVoiceLoad = null;
+// FriendlyName is English data ("Tanja (German, DE)"); other languages rebuild it from ShortName (de-DE-TanjaNeural).
+function edgeVoiceLabel(voice) {
+    const [lang, region, ...rest] = (voice.ShortName || '').split('-');
+    if (CortanaI18n.current() !== 'en' && rest.length) {
+        try {
+            const language = new Intl.DisplayNames([CortanaI18n.locale()], { type: 'language' }).of(lang);
+            return `${rest.at(-1).replace(/Neural$/, '')} (${language}, ${region})`;
+        } catch {}
+    }
+    return voice.FriendlyName || voice.ShortName;
+}
 async function loadEdgeVoices() {
     if (edgeVoices.length > 0) return;
     if (edgeVoiceLoad) return edgeVoiceLoad;
@@ -3120,11 +3156,11 @@ async function loadEdgeVoices() {
     const sortedVoices = edgeVoices.sort((a, b) => (a.FriendlyName || '').localeCompare(b.FriendlyName || ''));
     sortedVoices.forEach(voice => {
         const option = document.createElement('option');
-        option.textContent = voice.FriendlyName || voice.ShortName;
+        option.textContent = edgeVoiceLabel(voice);
         option.value = voice.ShortName;
         edgeVoiceSelect.appendChild(option);
     });
-    edgeVoiceSelect.value = edgeVoice;
+    edgeVoiceSelect.value = CortanaVoicePolicy.edgeVoice(edgeVoice);
     })().finally(() => { edgeVoiceLoad = null; });
     return edgeVoiceLoad;
 }
@@ -3149,15 +3185,15 @@ function onTimeFormatChanged() {
 }
 
 function formatTimeOptions() {
-    return { hour: 'numeric', minute: '2-digit', hour12: timeFormat === '12' };
+    return { hour: 'numeric', minute: '2-digit', hour12: timeFormat === 'auto' ? undefined : timeFormat === '12' };
 }
 
 function formatDateTimeOptions() {
-    return { weekday: 'long', hour: 'numeric', minute: '2-digit', hour12: timeFormat === '12' };
+    return { weekday: 'long', hour: 'numeric', minute: '2-digit', hour12: timeFormat === 'auto' ? undefined : timeFormat === '12' };
 }
 
 function formatReminderListOptions() {
-    return { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: timeFormat === '12' };
+    return { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: timeFormat === 'auto' ? undefined : timeFormat === '12' };
 }
 
 function onAIChanged() {
@@ -3214,9 +3250,9 @@ function updateAIProviderUI(provider) {
     aiApiUrlItem.style.display = showLocalOrCustom ? '' : 'none';
 
     const isLocal = isLoopback(aiApiUrlInput.value);
-    document.querySelector('label[for="openai-api-key-input"]').textContent = isLocal ? 'API key (optional)' : 'API key';
+    document.querySelector('label[for="openai-api-key-input"]').textContent = isLocal ? localize('API key (optional)') : localize('API key');
     openaiApiKeyInput.placeholder =
-        isLocal ? 'Leave blank if not needed' : preset?.keyHint || 'sk-...';
+        isLocal ? localize('Leave blank if not needed') : preset?.keyHint || 'sk-...';
 }
 
 function onOpenAIKeyChanged() {
@@ -3296,7 +3332,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
                 speak(text, () => {
                     isBusy = false;
                     searchBar.disabled = false;
-                    searchBar.placeholder = 'Type here to search';
+                    searchBar.placeholder = localize('Type here to search');
                     // AnimationManager already advances ERROR through the idle transition.
                     // Restarting it here can replay the transition when speech finishes.
                 });
@@ -3327,7 +3363,8 @@ function setupTTS() {
 
         const ziraIsAvailable = availableVoices.some(v => v.name.includes("Zira"));
         // Zira is a Windows voice; Linux speech-dispatcher voices never include it.
-        voiceWarning.style.display = (isLinux || ziraIsAvailable) ? 'none' : 'block';
+        const languageVoice = CortanaVoicePolicy.languageVoice(availableVoices, preferredVoiceName);
+        voiceWarning.style.display = (isLinux || ziraIsAvailable || languageVoice) ? 'none' : 'block';
 
         const preferredVoiceIsAvailable = availableVoices.some(v => v.name === preferredVoiceName);
 
@@ -3347,13 +3384,14 @@ function setupTTS() {
                 voiceSelect.value = defaultVoice.name;
                 const missing = document.createElement('option');
                 missing.value = preferredVoiceName;
-                missing.textContent = `${preferredVoiceName} (unavailable; temporary fallback: ${defaultVoice.name})`;
+                missing.textContent = localize('{voice} (unavailable; temporary fallback: {fallback})', { voice: preferredVoiceName, fallback: defaultVoice.name });
                 voiceSelect.appendChild(missing);
                 voiceSelect.value = preferredVoiceName;
             }
         }
         
         currentVoice = resolveVoice(availableVoices, preferredVoiceName);
+        if (languageVoice) voiceSelect.value = languageVoice.name;
     }
 
     window.speechSynthesis.onvoiceschanged = populateAndSetVoices;
@@ -3409,18 +3447,22 @@ async function speak(text, onSpeechEndCallback) {
 }
 
 async function speakEdge(text, finish, generation) {
-    const fallbackVoice = window.cortana?.platform === 'linux' ? 'your offline system voice' : 'your Windows voice';
+    const linux = window.cortana?.platform === 'linux';
     let result;
-    try { result = await ipcRenderer.invoke('synthesize-edge-tts', { text, voice: edgeVoice, pitch, rate }); }
+    try { result = await ipcRenderer.invoke('synthesize-edge-tts', { text, voice: CortanaVoicePolicy.edgeVoice(edgeVoice), pitch, rate }); }
     catch (error) { result = { success: false, error: error.message }; }
     if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
     if (!result.success) {
         console.warn('Edge TTS failed; using local voice:', result.error);
-        showSpeechOutputError(`The selected Edge voice is unavailable. Using ${fallbackVoice} for this reply.`);
+        showSpeechOutputError(linux
+            ? localize('The selected Edge voice is unavailable. Using your offline system voice for this reply.')
+            : localize('The selected Edge voice is unavailable. Using your Windows voice for this reply.'));
         return speakSystem(text, finish, generation);
     }
     playGeneratedSpeech(result.filePath, finish, generation, () => {
-        showSpeechOutputError(`The selected Edge voice could not play. Using ${fallbackVoice} for this reply.`);
+        showSpeechOutputError(linux
+            ? localize('The selected Edge voice could not play. Using your offline system voice for this reply.')
+            : localize('The selected Edge voice could not play. Using your Windows voice for this reply.'));
         void speakSystem(text, finish, generation);
     });
 }
@@ -3465,8 +3507,8 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         currentVoice = resolveVoice(voices, preferredVoiceName);
         if (!currentVoice) {
             showSpeechOutputError(window.cortana?.platform === 'linux'
-                ? 'No offline voice is available. Check that Speech Dispatcher and a voice are installed.'
-                : 'No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.');
+                ? localize('No offline voice is available. Check that Speech Dispatcher and a voice are installed.')
+                : localize('No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.'));
             finish();
             return;
         }
@@ -3474,7 +3516,7 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
         if (window.cortana?.platform !== 'linux' && speakerOutput.selected) {
             const fallback = () => {
-                showSpeechOutputError('The Windows voice could not play through the selected speaker. Using Windows default for this reply.');
+                showSpeechOutputError(localize('The Windows voice could not play through the selected speaker. Using Windows default for this reply.'));
                 useDefault();
             };
             const result = await ipcRenderer.invoke('synthesize-windows-tts', {
@@ -3489,8 +3531,8 @@ async function speakSystem(text, finish, generation = outputGeneration) {
     } catch (_) {
         if (generation !== outputGeneration) return;
         showSpeechOutputError(window.cortana?.platform === 'linux'
-            ? 'Offline spoken replies are unavailable right now. Check your voice in Settings.'
-            : 'Windows spoken replies are unavailable right now. Check your voice in Settings.');
+            ? localize('Offline spoken replies are unavailable right now. Check your voice in Settings.')
+            : localize('Windows spoken replies are unavailable right now. Check your voice in Settings.'));
         finish();
     }
 }
@@ -3504,13 +3546,13 @@ function speakWindowsDefault(text, voice, finish, generation) {
         utterance.onend = () => { if (generation === outputGeneration) finish(); };
         utterance.onerror = () => {
             if (generation !== outputGeneration) return;
-            showSpeechOutputError('Windows could not play this spoken reply. Check your voice and sound output in Settings.');
+            showSpeechOutputError(localize('Windows could not play this spoken reply. Check your voice and sound output in Settings.'));
             finish();
         };
         window.speechSynthesis.speak(utterance);
     } catch (_) {
         if (generation !== outputGeneration) return;
-        showSpeechOutputError('Windows spoken replies are unavailable right now. Check your voice in Settings.');
+        showSpeechOutputError(localize('Windows spoken replies are unavailable right now. Check your voice in Settings.'));
         finish();
     }
 }
@@ -3592,7 +3634,7 @@ function setStateIdle() {
     webLinkContainer.style.opacity = '0';
 
     searchBar.disabled = false;
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
 }
 
 function setStateActive() {
@@ -3601,25 +3643,27 @@ function setStateActive() {
 
 function getSearchUrl(query) {
     const encodedQuery = encodeURIComponent(query);
+    // English keeps the historical URLs; other languages ask the engine for that language.
+    const language = CortanaI18n.current(), english = language === 'en';
     switch (currentSearchEngine) {
         case 'google':
-            return `https://www.google.com/search?q=${encodedQuery}`;
+            return `https://www.google.com/search?q=${encodedQuery}` + (english ? '' : `&hl=${language}`);
         case 'duckduckgo':
-            return `https://duckduckgo.com/?q=${encodedQuery}`;
+            return `https://duckduckgo.com/?q=${encodedQuery}` + (english ? '' : `&kl=${language}-${language}`);
         case 'brave':
             return `https://search.brave.com/search?q=${encodedQuery}`;
         case 'ecosia':
             return `https://www.ecosia.org/search?q=${encodedQuery}`;
         case 'bing':
         default:
-            return `https://www.bing.com/search?q=${encodedQuery}`;
+            return `https://www.bing.com/search?q=${encodedQuery}` + (english ? '' : `&setlang=${language}`);
     }
 }
 
 async function performWebSearch(query) {
     const generation = ++assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.', onActionFinished);
+        displayAndSpeak(localize('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.'), onActionFinished);
         return;
     }
     searchResultsActive = true;
@@ -3634,11 +3678,11 @@ async function performWebSearch(query) {
     // The white card only wraps the actual results list, once there is one.
     const loadingP = document.createElement('p');
     loadingP.className = 'fade-in-item';
-    loadingP.textContent = `Searching the web for "${query}"...`;
+    loadingP.textContent = localize('Searching the web for "{query}"...', { query });
     resultsDisplay.appendChild(loadingP);
     searchBar.disabled = false;
     clearSearchBar();
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
 
     let result;
     try { result = await ipcRenderer.invoke('search-web', query); }
@@ -3681,13 +3725,13 @@ async function performWebSearch(query) {
         anim.goToState(AnimationState.SPEAKING_BEGIN);
         speakerOutput.stop(requestSound);
         requestSound.currentTime = 0;
-        speak(`I found results for ${query}.`, () => {
+        speak(localize('I found results for {query}.', { query }), () => {
             onActionFinished();
         });
     } else {
         const p = document.createElement('p');
         p.className = 'fade-in-item';
-        p.textContent = result.success ? 'No results found. Try a different spelling or search term.' : "I couldn't load web results. Check your connection, try again, or open the search in your browser.";
+        p.textContent = result.success ? localize('No results found. Try a different spelling or search term.') : localize("I couldn't load web results. Check your connection, try again, or open the search in your browser.");
         resultsDisplay.appendChild(p);
         showWebLink();
         anim.goToState(AnimationState.SPEAKING_BEGIN);
@@ -3702,7 +3746,7 @@ async function performWebSearch(query) {
 function hideSearchResults() {
     if (!searchResultsActive) return;
     searchResultsActive = false;
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
     clearSearchBar();
     searchIcon.src = cortanaIcon;
     setStateIdle();
@@ -3713,19 +3757,19 @@ function showWebLink() {
 
     if (currentSearchEngine === 'bing') {
         webIcon.src = bingPng;
-        webLinkSpan.textContent = 'See more results on Bing.com';
+        webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Bing.com' });
     } else if (currentSearchEngine === 'duckduckgo') {
         webIcon.src = searchIconPng;
-        webLinkSpan.textContent = 'See more results on DuckDuckGo';
+        webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'DuckDuckGo' });
     } else if (currentSearchEngine === 'google') {
         webIcon.src = searchIconPng;
-        webLinkSpan.textContent = 'See more results on Google';
+        webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Google' });
     } else if (currentSearchEngine === 'brave') {
         webIcon.src = searchIconPng;
-        webLinkSpan.textContent = 'See more results on Brave';
+        webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Brave' });
     } else if (currentSearchEngine === 'ecosia') {
         webIcon.src = searchIconPng;
-        webLinkSpan.textContent = 'See more results on Ecosia';
+        webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Ecosia' });
     }
 
 
@@ -3859,7 +3903,7 @@ async function executeAssistantSkill({ skill, context }) {
     } catch (error) {
         if (generation !== assistantRequestGeneration) return;
         console.error('Assistant skill failed:', error);
-        presentAssistantResponse(createAssistantResponse("Sorry, something went wrong. Try again in a little bit.", { isError: true }));
+        presentAssistantResponse(createAssistantResponse(localize("Sorry, something went wrong. Try again in a little bit."), { isError: true }));
     }
 }
 
@@ -3967,21 +4011,25 @@ function calculateResponse(query) {
         }
         
         // Round away binary floating-point noise such as 0.1 + 0.2 = 0.30000000000000004; integers are already exact.
-        responseText = `The answer is ${Number.isInteger(result) ? result : Number(result.toPrecision(15))}.`;
+        const answer = Number.isInteger(result) ? result : Number(result.toPrecision(15));
+        // English keeps the dot-decimal result; other languages get their decimal separator.
+        responseText = localize('The answer is {result}.', { result: CortanaI18n.current() === 'en' ? answer : (answer + 0).toLocaleString(CortanaI18n.locale(), { maximumFractionDigits: 10 }) });
         return createAssistantResponse(responseText, { showWebLink: true });
     } catch (error) {
-        responseText = "That doesn't look like a valid calculation.";
+        responseText = localize("That doesn't look like a valid calculation.");
         return createAssistantResponse(responseText, { showWebLink: true, isError: true });
     }
 }
 
-const unclearPlaceReply = "I'm not sure which place you mean. Try “weather in Chicago tomorrow”, or “weather tomorrow” for your saved city.";
+const unclearPlaceReply = localize("I'm not sure which place you mean. Try “weather in Chicago tomorrow”, or “weather tomorrow” for your saved city.");
+// Forecast day labels come from CortanaWeather in English.
+const WEATHER_DAY_LABELS = { Today: localize('Today'), Tonight: localize('Tonight'), Tomorrow: localize('Tomorrow'), Monday: localize('Monday'), Tuesday: localize('Tuesday'), Wednesday: localize('Wednesday'), Thursday: localize('Thursday'), Friday: localize('Friday'), Saturday: localize('Saturday'), Sunday: localize('Sunday') };
 
 async function getWeather(location, period, exact) {
     const generation = assistantRequestGeneration;
     location = location.trim().replace(/[?!.]+$/, '');
     if (!navigator.onLine) {
-        displayAndSpeak('Weather needs an internet connection. Local commands and your Notebook still work offline.', onActionFinished);
+        displayAndSpeak(localize('Weather needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished);
         return;
     }
     let responseText;
@@ -3995,16 +4043,15 @@ async function getWeather(location, period, exact) {
         const { latitude, longitude, name: locationNameForSpeech } = place;
 
         const isImperial = weatherUnits === 'imperial';
+        // English keeps the raw API number ("0", not toLocaleString's "-0" or grouped "1,234.5").
+        const number = value => CortanaI18n.current() === 'en' ? value : (value + 0).toLocaleString(CortanaI18n.locale());
         const tempUnit = isImperial ? 'fahrenheit' : 'celsius';
         const windUnit = isImperial ? 'mph' : 'kmh';
-        const tempSymbol = isImperial ? '°F' : '°C';
-        const windSymbol = isImperial ? 'mph' : 'km/h';
-        const windPhrase = isImperial ? 'miles per hour' : 'kilometers per hour';
 
         const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&${period ? CortanaWeather.forecastQuery(period) : 'current_weather=true'}&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`, { signal: AbortSignal.timeout(10000) });
         if (generation !== assistantRequestGeneration) return;
         if (!weatherResponse.ok) {
-            responseText = `Sorry, I couldn't get the weather for ${locationNameForSpeech}.`;
+            responseText = localize("Sorry, I couldn't get the weather for {place}.", { place: locationNameForSpeech });
             displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
             return;
         }
@@ -4014,18 +4061,24 @@ async function getWeather(location, period, exact) {
         if (period) {
             const days = CortanaWeather.forecast(period, weatherData);
             if (!days.length) {
-                responseText = `Sorry, I couldn't get that forecast for ${locationNameForSpeech}.`;
+                responseText = localize("Sorry, I couldn't get that forecast for {place}.", { place: locationNameForSpeech });
                 displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
                 return;
             }
-            const degrees = value => `${Math.round(value)}${tempSymbol}`;
-            const describe = day => `${getWeatherDescription(day.code)}, with ` +
-                (day.high === undefined ? `a low of ${degrees(day.low)}` : `a high of ${degrees(day.high)} and a low of ${degrees(day.low)}`) +
-                (day.rain === null ? '' : `, and a ${day.rain}% chance of precipitation`);
+            // + 0 turns -0 into 0, which toLocaleString would print as "-0".
+            const degrees = value => number(Math.round(value) + 0) + (isImperial ? '°F' : '°C');
+            const describe = day => {
+                const values = { conditions: getWeatherDescription(day.code), high: day.high === undefined ? '' : degrees(day.high), low: degrees(day.low), rain: day.rain };
+                if (day.high === undefined) return day.rain === null ? localize('{conditions}, with a low of {low}', values)
+                    : localize('{conditions}, with a low of {low}, and a {rain}% chance of precipitation', values);
+                return day.rain === null ? localize('{conditions}, with a high of {high} and a low of {low}', values)
+                    : localize('{conditions}, with a high of {high} and a low of {low}, and a {rain}% chance of precipitation', values);
+            };
+            const label = day => WEATHER_DAY_LABELS[day.label] || day.label;
             lastQuery = `weather in ${location} ${period === 'weekend' ? 'this weekend' : period}`;
             responseText = days.length === 1 && period !== 'weekend'
-                ? `${days[0].label} in ${locationNameForSpeech}: ${describe(days[0])}.`
-                : `This weekend in ${locationNameForSpeech}. ${days.map(day => `${day.label}: ${describe(day)}.`).join(' ')}`;
+                ? localize('{day} in {place}: {forecast}.', { day: label(days[0]), place: locationNameForSpeech, forecast: describe(days[0]) })
+                : localize('This weekend in {place}.', { place: locationNameForSpeech }) + ' ' + days.map(day => localize('{day}: {forecast}.', { day: label(day), forecast: describe(day) })).join(' ');
             displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, false);
             return;
         }
@@ -4033,65 +4086,68 @@ async function getWeather(location, period, exact) {
         const conditions = getWeatherDescription(weathercode);
 
         lastQuery = `weather in ${location}`;
-        responseText = `Currently in ${locationNameForSpeech}: ${temperature}${tempSymbol}, ${conditions}. Wind speed is ${windspeed} ${windPhrase}.`;
+        const values = { place: locationNameForSpeech, temperature: number(temperature), conditions, windspeed: number(windspeed) };
+        responseText = isImperial
+            ? localize('Currently in {place}: {temperature}°F, {conditions}. Wind speed is {windspeed} miles per hour.', values)
+            : localize('Currently in {place}: {temperature}°C, {conditions}. Wind speed is {windspeed} kilometers per hour.', values);
 
         displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, false);
 
     } catch (error) {
         if (generation !== assistantRequestGeneration) return;
-        responseText = "Sorry, something went wrong. Try again in a little bit.";
+        responseText = localize("Sorry, something went wrong. Try again in a little bit.");
         displayAndSpeak(responseText, onActionFinished, { showWebLink: true }, true);
     }
 }
 
 function getWeatherDescription(code) {
     const descriptions = {
-        0: 'clear sky',
-        1: 'mainly clear',
-        2: 'partly cloudy',
-        3: 'overcast',
-        45: 'foggy',
-        48: 'depositing rime fog',
-        51: 'light drizzle',
-        53: 'moderate drizzle',
-        55: 'dense drizzle',
-        56: 'light freezing drizzle',
-        57: 'dense freezing drizzle',
-        61: 'slight rain',
-        63: 'moderate rain',
-        65: 'heavy rain',
-        66: 'light freezing rain',
-        67: 'heavy freezing rain',
-        71: 'slight snow',
-        73: 'moderate snow',
-        75: 'heavy snow',
-        77: 'snow grains',
-        80: 'slight rain showers',
-        81: 'moderate rain showers',
-        82: 'violent rain showers',
-        85: 'slight snow showers',
-        86: 'heavy snow showers',
-        95: 'thunderstorm',
-        96: 'thunderstorm with slight hail',
-        99: 'thunderstorm with heavy hail'
+        0: localize('clear sky'),
+        1: localize('mainly clear'),
+        2: localize('partly cloudy'),
+        3: localize('overcast'),
+        45: localize('foggy'),
+        48: localize('depositing rime fog'),
+        51: localize('light drizzle'),
+        53: localize('moderate drizzle'),
+        55: localize('dense drizzle'),
+        56: localize('light freezing drizzle'),
+        57: localize('dense freezing drizzle'),
+        61: localize('slight rain'),
+        63: localize('moderate rain'),
+        65: localize('heavy rain'),
+        66: localize('light freezing rain'),
+        67: localize('heavy freezing rain'),
+        71: localize('slight snow'),
+        73: localize('moderate snow'),
+        75: localize('heavy snow'),
+        77: localize('snow grains'),
+        80: localize('slight rain showers'),
+        81: localize('moderate rain showers'),
+        82: localize('violent rain showers'),
+        85: localize('slight snow showers'),
+        86: localize('heavy snow showers'),
+        95: localize('thunderstorm'),
+        96: localize('thunderstorm with slight hail'),
+        99: localize('thunderstorm with heavy hail')
     };
-    return descriptions[code] || 'unknown conditions';
+    return descriptions[code] || localize('unknown conditions');
 }
 
 // Resolves a spoken place through Open-Meteo. Reports its own failure and returns null when there is nothing to use.
 async function findWeatherPlace(location, generation) {
     anim.goToState(AnimationState.THINKING);
-    const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1`, { signal: AbortSignal.timeout(10000) });
+    const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1${CortanaI18n.current() === 'en' ? '' : `&language=${CortanaI18n.current()}`}`, { signal: AbortSignal.timeout(10000) });
     if (generation !== assistantRequestGeneration) return null;
     if (!geoResponse.ok) {
-        displayAndSpeak(`Sorry, I had trouble connecting to the location service.`, onActionFinished, { showWebLink: true }, true);
+        displayAndSpeak(localize('Sorry, I had trouble connecting to the location service.'), onActionFinished, { showWebLink: true }, true);
         return null;
     }
 
     const geoData = await geoResponse.json();
     if (generation !== assistantRequestGeneration) return null;
     if (!geoData.results || geoData.results.length === 0) {
-        displayAndSpeak(`Sorry, I couldn't find a location named ${location}.`, onActionFinished, { showWebLink: true }, true);
+        displayAndSpeak(localize("Sorry, I couldn't find a location named {location}.", { location }), onActionFinished, { showWebLink: true }, true);
         return null;
     }
 
@@ -4102,14 +4158,14 @@ async function findWeatherPlace(location, generation) {
 async function getAirQuality(location, exact = false) {
     const generation = assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak('Air quality needs an internet connection. Local commands and your Notebook still work offline.', onActionFinished);
+        displayAndSpeak(localize('Air quality needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished);
         return;
     }
     try {
         const place = await findWeatherPlace(location, generation);
         if (!place) return;
         if (exact && !CortanaAirQuality.sameName(location, place.found)) {
-            displayAndSpeak(`Sorry, I'm not sure which place you mean by ${location}. Try “air quality in” and the city, like “air quality in Chicago”.`, onActionFinished, { showWebLink: true }, true);
+            displayAndSpeak(localize("Sorry, I'm not sure which place you mean by {location}. Try “air quality in” and the city, like “air quality in Chicago”.", { location }), onActionFinished, { showWebLink: true }, true);
             return;
         }
         const response = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.latitude}&longitude=${place.longitude}&current=us_aqi`, { signal: AbortSignal.timeout(10000) });
@@ -4118,14 +4174,15 @@ async function getAirQuality(location, exact = false) {
         if (generation !== assistantRequestGeneration) return;
         // The service answers with an empty reading where its air quality model has no coverage.
         if (!Number.isFinite(index)) {
-            displayAndSpeak(`Sorry, I couldn't get the air quality for ${place.name}.`, onActionFinished, { showWebLink: true }, true);
+            displayAndSpeak(localize("Sorry, I couldn't get the air quality for {place}.", { place: place.name }), onActionFinished, { showWebLink: true }, true);
             return;
         }
         lastQuery = `air quality in ${location}`;
-        displayAndSpeak(`The air quality in ${place.name} is ${CortanaAirQuality.category(index)} right now, with a US AQI of ${index}.`, onActionFinished, { showWebLink: true }, false);
+        const category = { good: localize('good'), moderate: localize('moderate'), 'unhealthy for sensitive groups': localize('unhealthy for sensitive groups'), unhealthy: localize('unhealthy'), 'very unhealthy': localize('very unhealthy'), hazardous: localize('hazardous') }[CortanaAirQuality.category(index)];
+        displayAndSpeak(localize('The air quality in {place} is {category} right now, with a US AQI of {index}.', { place: place.name, category, index }), onActionFinished, { showWebLink: true }, false);
     } catch (error) {
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak("Sorry, something went wrong. Try again in a little bit.", onActionFinished, { showWebLink: true }, true);
+        displayAndSpeak(localize("Sorry, something went wrong. Try again in a little bit."), onActionFinished, { showWebLink: true }, true);
     }
 }
 
@@ -4142,14 +4199,14 @@ async function getLocationTimeResponse(rawInput) {
                     query: `what is the time in ${option.fullQuery}`
                 }));
             if (choices.length === 0) throw new Error('No usable location choices');
-            return createAssistantResponse("I found a few places with that name. Which one did you mean?", {
+            return createAssistantResponse(localize("I found a few places with that name. Which one did you mean?"), {
                 showWebLink: true,
                 choices
             });
         }
-        return createAssistantResponse(`The time in ${result.city}, ${result.country} is ${result.time}.`, { showWebLink: true });
+        return createAssistantResponse(localize('The time in {city}, {country} is {time}.', { city: result.city, country: result.country, time: result.time }), { showWebLink: true });
     } catch (error) {
-        return createAssistantResponse(`Sorry, I couldn't find the time for '${rawInput.trim()}'. Please try a more specific city name.`, {
+        return createAssistantResponse(localize("Sorry, I couldn't find the time for '{place}'. Please try a more specific city name.", { place: rawInput.trim() }), {
             showWebLink: true,
             isError: true
         });
@@ -4158,18 +4215,18 @@ async function getLocationTimeResponse(rawInput) {
 
 function getLocalTimeResponse() {
     const now = new Date();
-    return createAssistantResponse(`The local time is ${now.toLocaleTimeString([], formatTimeOptions())}`, { showWebLink: true });
+    return createAssistantResponse(localize('The local time is {time}', { time: now.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()) }), { showWebLink: true });
 }
 
 function getDate() {
     const now = new Date();
-    const text = `Today's date is ${now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`;
+    const text = localize("Today's date is {date}", { date: now.toLocaleDateString(CortanaI18n.locale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) });
     displayAndSpeak(text, onActionFinished, { showWebLink: true }, false);
 }
 
 async function getAppVersion() {
     const version = await ipcRenderer.invoke('get-app-version');
-    const responseText = `I'm running on version ${version}.`;
+    const responseText = localize("I'm running on version {version}.", { version });
     displayAndSpeak(responseText, onActionFinished, {}, false);
 }
 
@@ -4200,7 +4257,7 @@ function showReminderUI(options = {}) {
 
     isBusy = false;
     searchBar.disabled = true;
-    searchBar.placeholder = 'Set your reminder...';
+    searchBar.placeholder = localize('Set your reminder...');
 
     if (!initialText) {
         reminderTextInput.focus();
@@ -4406,7 +4463,7 @@ async function deleteReminder(id, button, status) {
         const result = await ipcRenderer.invoke('remove-reminder', id);
         if (!result.success) { status.textContent = result.error; status.hidden = false; }
         return result.success;
-    } catch (_) { status.textContent = 'Could not delete this reminder. It is still scheduled; try again.'; status.hidden = false; return false; }
+    } catch (_) { status.textContent = localize('Could not delete this reminder. It is still scheduled; try again.'); status.hidden = false; return false; }
     finally { button.disabled = false; }
 }
 async function onSaveReminder() {
@@ -4417,38 +4474,38 @@ async function onSaveReminder() {
     const status = document.getElementById('reminder-save-error');
     const showError = message => { status.textContent = message; status.hidden = false; };
     if (!reminder || !Number.isFinite(reminderDate.getTime())) {
-        showError('Enter a reminder and a valid date and time.'); return;
+        showError(localize('Enter a reminder and a valid date and time.')); return;
     }
     if (reminderDate.getTime() <= Date.now()) {
-        showError('Choose a time in the future.'); reminderTimeInput.focus(); return;
+        showError(localize('Choose a time in the future.')); reminderTimeInput.focus(); return;
     }
     const wasEditing = !!editingReminderId;
     const reminderPayload = { reminder, reminderTime: reminderDate.toISOString(),
         sound: editingReminderSound || reminderSoundSettingInput.value || 'notify.wav',
         recurrence: document.getElementById('reminder-repeat').value || null };
-    savingReminder = true; reminderSaveBtn.disabled = true; reminderSaveBtn.textContent = 'Saving...';
+    savingReminder = true; reminderSaveBtn.disabled = true; reminderSaveBtn.textContent = localize('Saving...');
     document.getElementById('reminder-repeat').disabled = true;
     reminderCancelBtn.disabled = true; reminderTextInput.disabled = true; reminderTimeInput.disabled = true; status.hidden = true;
     let result;
     try {
         result = await ipcRenderer.invoke(wasEditing ? 'update-reminder' : 'set-reminder',
             wasEditing ? { id: editingReminderId, ...reminderPayload } : reminderPayload);
-    } catch (_) { result = { success: false, error: 'Could not save this reminder. Your draft is still here; try again.' }; }
+    } catch (_) { result = { success: false, error: localize('Could not save this reminder. Your draft is still here; try again.') }; }
     finally {
-        savingReminder = false; reminderSaveBtn.textContent = 'Save';
+        savingReminder = false; reminderSaveBtn.textContent = localize('Save');
         document.getElementById('reminder-repeat').disabled = false;
         reminderCancelBtn.disabled = false; reminderTextInput.disabled = false; reminderTimeInput.disabled = false;
         updateSaveButtonState();
     }
     if (formRevision !== reminderFormRevision) return;
-    if (!result.success) { showError(result.error || 'Could not save this reminder. Your draft is still here; try again.'); return; }
+    if (!result.success) { showError(result.error || localize('Could not save this reminder. Your draft is still here; try again.')); return; }
     // Navigation during the write must not reopen a form or interrupt another page.
     if (!reminderContainer.classList.contains('visible')) return;
     editingReminderId = null; editingReminderSound = null;
     reminderContainer.classList.remove('visible'); animationContainer.style.display = 'block'; contentWrapper.style.display = 'block';
-    searchBar.disabled = false; searchBar.placeholder = 'Type here to search'; clearSearchBar(); setStateActive();
-    const text = wasEditing ? "Done. I've updated your reminder." :
-        `OK. I'll remind you to "${reminder}" on ${reminderDate.toLocaleString([], formatDateTimeOptions())}.`;
+    searchBar.disabled = false; searchBar.placeholder = localize('Type here to search'); clearSearchBar(); setStateActive();
+    const text = wasEditing ? localize("Done. I've updated your reminder.") :
+        localize('OK. I\'ll remind you to "{reminder}" on {time}.', { reminder, time: reminderDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) });
     displayAndSpeak(text, onActionFinished, {}, false);
 }
 
@@ -4478,14 +4535,14 @@ async function handleOpenApplication(appName, silent = false) {
     if (specialCommands[appNameLower]) {
         const command = specialCommands[appNameLower];
         ipcRenderer.send('run-special-command', command);
-        if (!silent) displayAndSpeak(`Opening ${appName}...`, onActionFinished, {}, false);
+        if (!silent) displayAndSpeak(localize('Opening {app}...', { app: appName }), onActionFinished, {}, false);
         else { isBusy = false; setStateIdle(); }
         return;
     }
     
     let searching = true;
     if (silent) anim.goToState(AnimationState.WORKING);
-    else displayAndSpeak(`Looking for ${appName}...`, () => {
+    else displayAndSpeak(localize('Looking for {app}...', { app: appName }), () => {
         if (generation === assistantRequestGeneration && searching) anim.goToState(AnimationState.WORKING);
     }, {}, false);
 
@@ -4499,19 +4556,19 @@ async function handleOpenApplication(appName, silent = false) {
         if (generation !== assistantRequestGeneration) return;
         if (fallbackResult.success) {
             if (!silent) {
-                const responseText = `I couldn't find "${appName}" in your Start Menu, but I'm opening it directly.`;
+                const responseText = localize('I couldn\'t find "{app}" in your Start Menu, but I\'m opening it directly.', { app: appName });
                 displayAndSpeak(responseText, onActionFinished, {}, false);
             } else { isBusy = false; setStateIdle(); }
         } else {
             if (!silent) {
-                const responseText = `I couldn't open "${appName}". Check that it's installed.`;
+                const responseText = localize('I couldn\'t open "{app}". Check that it\'s installed.', { app: appName });
                 displayAndSpeak(responseText, onActionFinished, {}, true);
             } else { isBusy = false; setStateIdle(); }
         }
     } else if (apps.length === 1) {
         ipcRenderer.send('open-path', apps[0].path, 'open-application');
         if (!silent) {
-            const responseText = `Opening ${apps[0].name}...`;
+            const responseText = localize('Opening {app}...', { app: apps[0].name });
             displayAndSpeak(responseText, onActionFinished, {}, false);
         } else { isBusy = false; setStateIdle(); }
     } else if (silent) {
@@ -4519,7 +4576,7 @@ async function handleOpenApplication(appName, silent = false) {
         isBusy = false;
         setStateIdle();
     } else {
-        let responseText = "I found a few options. Which one did you mean?";
+        let responseText = localize("I found a few options. Which one did you mean?");
         
         resultsDisplay.innerHTML = '';
         const p = document.createElement('p');
@@ -4534,7 +4591,7 @@ async function handleOpenApplication(appName, silent = false) {
             btn.className = 'choice-button fade-in-item';
             btn.onclick = () => {
                 ipcRenderer.send('open-path', app.path, 'open-application');
-                displayAndSpeak(`Opening ${app.name}...`, onActionFinished, {}, false);
+                displayAndSpeak(localize('Opening {app}...', { app: app.name }), onActionFinished, {}, false);
             };
             resultsDisplay.appendChild(btn);
         });
@@ -4545,19 +4602,21 @@ async function handleOpenApplication(appName, silent = false) {
     }
 }
 
+// Alarms are saved with the English text 'Alarm'; translate it only when shown.
+const reminderDisplayText = text => text === 'Alarm' ? localize('Alarm') : text;
 async function showReminders() {
     const reminders = await ipcRenderer.invoke('get-reminders');
     resultsDisplay.innerHTML = '';
 
     let responseText;
     if (reminders.length === 0) {
-        responseText = "You don't have any reminders set.";
+        responseText = localize("You don't have any reminders set.");
         const p = document.createElement('p');
         p.className = 'fade-in-item';
         p.textContent = responseText;
         resultsDisplay.appendChild(p);
     } else {
-        responseText = "Here are your reminders.";
+        responseText = localize("Here are your reminders.");
         const p = document.createElement('p');
         p.className = 'fade-in-item reminder-list-title';
         p.textContent = responseText;
@@ -4577,12 +4636,13 @@ async function showReminders() {
             textContainer.className = 'reminder-text-container';
 
             const text = document.createElement('span');
-            text.textContent = reminder.text;
+            text.textContent = reminderDisplayText(reminder.text);
             text.className = 'reminder-text';
 
             const time = document.createElement('span');
             const reminderDate = new Date(reminder.time);
-            time.textContent = reminderDate.toLocaleString([], formatReminderListOptions()) + (reminder.recurrence ? ` · ${reminder.recurrence}` : '');
+            const recurrence = { daily: localize('daily'), weekdays: localize('weekdays'), weekly: localize('weekly') }[reminder.recurrence] || reminder.recurrence;
+            time.textContent = reminderDate.toLocaleString(CortanaI18n.locale(), formatReminderListOptions()) + (reminder.recurrence ? ` · ${recurrence}` : '');
             time.className = 'reminder-time';
 
             textContainer.appendChild(text);
@@ -4592,7 +4652,7 @@ async function showReminders() {
             actions.className = 'reminder-item-actions';
 
             const editBtn = document.createElement('button');
-            editBtn.textContent = 'Edit';
+            editBtn.textContent = localize('Edit');
             editBtn.className = 'reminder-action-btn';
             editBtn.onclick = () => {
                 setStateActive();
@@ -4606,9 +4666,9 @@ async function showReminders() {
             };
 
             const deleteBtn = document.createElement('button');
-            deleteBtn.textContent = 'Delete';
+            deleteBtn.textContent = localize('Delete');
             deleteBtn.className = 'reminder-action-btn delete';
-            deleteBtn.setAttribute('aria-label', 'Delete ' + reminder.text);
+            deleteBtn.setAttribute('aria-label', localize('Delete {reminder}', { reminder: reminderDisplayText(reminder.text) }));
             const deletionStatus = document.createElement('p'); deletionStatus.setAttribute('role','status'); deletionStatus.hidden = true; item.appendChild(deletionStatus);
             deleteBtn.onclick = async () => { if (await deleteReminder(reminder.id, deleteBtn, deletionStatus)) await showReminders(); };
 
@@ -4625,7 +4685,7 @@ async function showReminders() {
     speak(responseText, () => {
         isBusy = false;
         searchBar.disabled = false;
-        searchBar.placeholder = 'Type here to search';
+        searchBar.placeholder = localize('Type here to search');
         anim.goToState(AnimationState.SPEAKING_END, { nextState: AnimationState.TRANSITION_TO_IDLE });
     });
 }
@@ -4647,8 +4707,8 @@ async function cancelActiveTimer(id = activeTimerId) {
 async function cancelNamedTimer(name) {
     const timers=await ipcRenderer.invoke('get-timers');
     const matches=name?timers.filter(t=>t.label.toLowerCase()===name.toLowerCase().trim()):timers;
-    if(matches.length!==1) { if(!matches.length)displayAndSpeak("I couldn't find that timer.",onActionFinished);else await showTimersPanel();return; }
-    if(await cancelActiveTimer(matches[0].id))displayAndSpeak('Timer cancelled.',onActionFinished);
+    if(matches.length!==1) { if(!matches.length)displayAndSpeak(localize("I couldn't find that timer."),onActionFinished);else await showTimersPanel();return; }
+    if(await cancelActiveTimer(matches[0].id))displayAndSpeak(localize('Timer cancelled.'),onActionFinished);
 }
 async function showTimersPanel({announce=true} = {}) {
     const generation=assistantRequestGeneration;
@@ -4656,21 +4716,21 @@ async function showTimersPanel({announce=true} = {}) {
     const timers=await ipcRenderer.invoke('get-timers');
     if(generation!==assistantRequestGeneration)return;
     resultsDisplay.replaceChildren();
-    const title=document.createElement('p');title.className='reminder-list-title';title.textContent=timers.length?'Your timers':"You don't have any timers running.";resultsDisplay.append(title);
+    const title=document.createElement('p');title.className='reminder-list-title';title.textContent=timers.length?localize('Your timers'):localize("You don't have any timers running.");resultsDisplay.append(title);
     const list=document.createElement('div');list.id='timer-list';list.className='reminder-list';resultsDisplay.append(list);
     const labels=[];
     for(const timer of timers) {
       const row=document.createElement('div');row.className='reminder-list-item';
       const body=document.createElement('div');body.className='reminder-text-container';
-      const name=document.createElement('span');name.className='reminder-text';name.textContent=timer.label||'Timer';
+      const name=document.createElement('span');name.className='reminder-text';name.textContent=timer.label||localize('Timer');
       const time=document.createElement('span');time.className='reminder-time';body.append(name,time);
-      const cancel=document.createElement('button');cancel.className='reminder-action-btn delete';cancel.textContent='Cancel';cancel.setAttribute('aria-label','Cancel '+name.textContent);
+      const cancel=document.createElement('button');cancel.className='reminder-action-btn delete';cancel.textContent=localize('Cancel');cancel.setAttribute('aria-label',localize('Cancel {timer}',{timer:name.textContent}));
       cancel.onclick=async()=>{cancel.disabled=true;if(await cancelActiveTimer(timer.id))await showTimersPanel();else cancel.disabled=false;};
       row.append(body,cancel);list.append(row);labels.push({time,endTime:timer.endTime});
     }
-    const update=()=>{for(const {time,endTime} of labels){const seconds=Math.max(0,Math.ceil((endTime-Date.now())/1000));time.textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} remaining`; } if(!list.isConnected)stopTimerPanelInterval();};
+    const update=()=>{for(const {time,endTime} of labels){const seconds=Math.max(0,Math.ceil((endTime-Date.now())/1000));time.textContent=localize('{time} remaining',{time:`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}); } if(!list.isConnected)stopTimerPanelInterval();};
     update();if(timers.length)timerPanelInterval=setInterval(update,500);
-    if(announce) { anim.goToState(AnimationState.SPEAKING_BEGIN);speak(timers.length?`You have ${timers.length} timer${timers.length===1?'':'s'} running.`:"You don't have any timers running.",onActionFinished); }
+    if(announce) { anim.goToState(AnimationState.SPEAKING_BEGIN);speak(timers.length?plural('You have {count} timer running.','You have {count} timers running.',timers.length):localize("You don't have any timers running."),onActionFinished); }
 }
 
 // Local productivity commands share the same deterministic routing for typing and speech.
@@ -4679,13 +4739,13 @@ async function handleListCommand(query) {
     const command=CortanaLists.parse(query);if(!command)return;
     const previous=structuredClone(notebookData);
     const result=CortanaLists.apply(notebookData,command,()=>crypto.randomUUID());
-    if(result.changed && !await persistNotebook()) { notebookData=previous;renderTodos();displayAndSpeak("I couldn't save that list change. Please try again.",onActionFinished,{},true);return; }
+    if(result.changed && !await persistNotebook()) { notebookData=previous;renderTodos();displayAndSpeak(localize("I couldn't save that list change. Please try again."),onActionFinished,{},true);return; }
     if(generation!==assistantRequestGeneration)return;
     if(result.listId)selectedListId=result.listId;
     renderTodos();
     displayAndSpeak(result.message,onActionFinished,{},!result.success);
     if(result.listId) {
-      const button=document.createElement('button');button.className='settings-button';button.textContent='Open list';button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
+      const button=document.createElement('button');button.className='settings-button';button.textContent=localize('Open list');button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
     }
 }
 async function handleCollectionCommand(query) {
@@ -4697,7 +4757,7 @@ async function handleCollectionCommand(query) {
     renderCollections();
     displayAndSpeak(result.message, onActionFinished, {}, !result.success);
     if (result.collectionId || command.action === 'open') {
-        const button = document.createElement('button'); button.className = 'settings-button'; button.textContent = result.collectionId ? 'Open collection' : 'Open collections';
+        const button = document.createElement('button'); button.className = 'settings-button'; button.textContent = result.collectionId ? localize('Open collection') : localize('Open collections');
         button.onclick = () => openNotebook('collections'); resultsDisplay.append(button);
     }
 }
@@ -4724,10 +4784,10 @@ async function renderMyDay({ announce = false } = {}) {
     const content = document.getElementById('notebook-day-content');
     const status = document.getElementById('notebook-day-status');
     const name = notebookData.profile?.name.trim();
-    document.getElementById('notebook-day-greeting').textContent = name ? `Here's your day, ${name}` : "Here's your day";
-    document.getElementById('notebook-day-date').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    document.getElementById('notebook-day-greeting').textContent = name ? localize("Here's your day, {name}", { name }) : localize("Here's your day");
+    document.getElementById('notebook-day-date').textContent = new Date().toLocaleDateString(CortanaI18n.locale(), { weekday: 'long', month: 'long', day: 'numeric' });
     content.replaceChildren();
-    status.textContent = 'Getting your day ready...';
+    status.textContent = localize('Getting your day ready...');
     try {
         const [reminders, timers] = await Promise.all([ipcRenderer.invoke('get-reminders'), ipcRenderer.invoke('get-timers')]);
         if (!current()) return;
@@ -4736,9 +4796,9 @@ async function renderMyDay({ announce = false } = {}) {
         const pending = CortanaLists.all(notebookData).flatMap(list => list.items.filter(item => !item.done).map(item => ({ list: list.name, text: item.text })));
         status.textContent = '';
         for (const [title, items, empty] of [
-            ['Today’s reminders', due.map(r => ({ text: r.text, detail: new Date(r.time).toLocaleTimeString([], formatTimeOptions()) })), 'No reminders today.'],
-            ['Things to do', pending.map(item => ({ text: item.text, detail: item.list })), 'All clear.'],
-            ['Timers', timers.map(t => ({ text: t.label || 'Timer', detail: `${Math.ceil(t.remaining / 60000)} min remaining` })), 'No timers running.']
+            [localize('Today’s reminders'), due.map(r => ({ text: reminderDisplayText(r.text), detail: new Date(r.time).toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()) })), localize('No reminders today.')],
+            [localize('Things to do'), pending.map(item => ({ text: item.text, detail: item.list })), localize('All clear.')],
+            [localize('Timers'), timers.map(t => ({ text: t.label || localize('Timer'), detail: plural('{count} min remaining', '{count} min remaining', Math.ceil(t.remaining / 60000)) })), localize('No timers running.')]
         ]) {
             const section = document.createElement('section'); section.className = 'notebook-summary-section';
             const heading = document.createElement('h2'); heading.textContent = title; section.append(heading);
@@ -4751,23 +4811,26 @@ async function renderMyDay({ announce = false } = {}) {
             if (!items.length) { const text = document.createElement('p'); text.className = 'notebook-secondary'; text.textContent = empty; section.append(text); }
             content.append(section);
         }
-        if (announce) speak(`${name ? name + "'s day" : 'Your day'}: ${due.length} reminder${due.length === 1 ? '' : 's'} today, ${pending.length} item${pending.length === 1 ? '' : 's'} to do, and ${timers.length} running timer${timers.length === 1 ? '' : 's'}.`);
+        if (announce) {
+            const counts = { name, reminders: plural('{count} reminder', '{count} reminders', due.length), items: plural('{count} item', '{count} items', pending.length), timers: plural('{count} running timer', '{count} running timers', timers.length) };
+            speak(name ? localize("{name}'s day: {reminders} today, {items} to do, and {timers}.", counts) : localize('Your day: {reminders} today, {items} to do, and {timers}.', counts));
+        }
     } catch (_) {
-        if (current()) status.textContent = "I couldn't load your day. Open My day again to try once more.";
+        if (current()) status.textContent = localize("I couldn't load your day. Open My day again to try once more.");
     }
 }
 async function rememberName(name) {
     const previous=notebookData.profile.name;
     notebookData.profile.name=name.trim();
-    if(await persistNotebook()){document.getElementById('notebook-name').value=notebookData.profile.name;displayAndSpeak(`I'll call you ${notebookData.profile.name}. Try “my day” for your personal summary.`,onActionFinished);}
-    else {notebookData.profile.name=previous;displayAndSpeak("I couldn't save your name. Please try again.",onActionFinished,{},true);}
+    if(await persistNotebook()){document.getElementById('notebook-name').value=notebookData.profile.name;displayAndSpeak(localize("I'll call you {name}. Try “my day” for your personal summary.",{name:notebookData.profile.name}),onActionFinished);}
+    else {notebookData.profile.name=previous;displayAndSpeak(localize("I couldn't save your name. Please try again."),onActionFinished,{},true);}
 }
 
 const priorityCommands = [
     {regex:/^(?:create|make)(?: a| my)? .+ list[.!?]*$|^add .+ to (?:my |the )?.+ list[.!?]*$|^(?:show|read|open)(?: me)? (?:my |the )?.+ list[.!?]*$|^(?:mark|check off) .+ (?:on|in|from) (?:my |the )?.+ list[.!?]*$|^remove .+ from (?:my |the )?.+ list[.!?]*$/i,handler:(match,original)=>handleListCommand(original||match[0])},
     {regex:CortanaCollections.commandPattern,handler:(match,original)=>handleCollectionCommand(original||match[0])},
     {regex:/^(?:my day|show my day|what(?:'s| is) on my (?:day|agenda)|daily (?:summary|briefing))[.!?]*$/i,handler:showMyDay},
-    {regex:/^(?:what(?:'s| is) my name|who am i)[?!.]*$/i,handler:()=>displayAndSpeak(notebookData.profile?.name.trim()?`You're ${notebookData.profile.name.trim()}.`:"You haven't told me your name yet. Say “call me” followed by your name.",onActionFinished)},
+    {regex:/^(?:what(?:'s| is) my name|who am i)[?!.]*$/i,handler:()=>displayAndSpeak(notebookData.profile?.name.trim()?localize("You're {name}.",{name:notebookData.profile.name.trim()}):localize("You haven't told me your name yet. Say “call me” followed by your name."),onActionFinished)},
     // shortcut: a word list cannot tell every adjective ("call me irresponsible") from a name; widen it when a phrase is reported.
     {regex:/^call me (?!(?:a|an|the|back|later|maybe|now|right|up|again|sometime|soon|when|once|as|if|at|on|in|by|for|to|via|with|after|before|during|every|this|next|first|directly|home|tomorrow|tonight|please|around|anytime|whenever|whatever|what|anything|something|asap|crazy|old)(?=[\s,.!?]|$))(?!.*\s(?:when|once|if|after|before|at|tomorrow|tonight|lyrics|song|meaning|movie)(?=[\s,.!?]|$))(\p{L}[\p{L}'. -]{0,79}?)(?:,? (?:please|right now|now|from now on|cortana))*[.!?]*$/iu,handler:match=>rememberName(match[1])},
     { regex: /^(?:open|show)(?: my)? (desktop|documents|downloads|pictures|music|videos|home)(?: folder)?$/i,
@@ -4776,7 +4839,10 @@ const priorityCommands = [
         anim.goToState(AnimationState.WORKING);
         const result = await ipcRenderer.invoke('open-local-folder', match[1].toLowerCase());
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak(result.success ? `Opening ${match[1]}.` : result.error, onActionFinished, {}, !result.success);
+        const id = match[1].toLowerCase();
+        const folder = { desktop: localize('desktop'), documents: localize('documents'), downloads: localize('downloads'), pictures: localize('pictures'), music: localize('music'), videos: localize('videos'), home: localize('home') }[id];
+        // Untranslated names keep the user's own wording, as before.
+        displayAndSpeak(result.success ? localize('Opening {folder}.', { folder: folder === id ? match[1] : folder }) : result.error, onActionFinished, {}, !result.success);
       } },
     { regex: /^(?:open |show |my )?(?:notebook|to[ -]?do(?: list)?)$/i,
       handler: () => { isBusy = false; openNotebook(); } },
@@ -4791,7 +4857,7 @@ const priorityCommands = [
                 playCue(drumrollSound, { rewind: false, isCurrent: current });
                 drumrollSound.onended = () => { if (current()) onActionFinished(); };
             };
-            displayAndSpeak("Here goes nothing!", playDrumroll, {}, false);
+            displayAndSpeak(localize("Here goes nothing!"), playDrumroll, {}, false);
         }
     },
     {
@@ -4816,7 +4882,7 @@ const priorityCommands = [
     {
         regex: /^(set a reminder|create a reminder|remind me)$/i,
         handler: () => {
-            displayAndSpeak("Sure, what would you like me to remind you about?", () => {
+            displayAndSpeak(localize("Sure, what would you like me to remind you about?"), () => {
                 showReminderUI({});
             }, {}, false);
         }
@@ -4827,7 +4893,7 @@ const priorityCommands = [
             const request = CortanaAirQuality.parse(originalQuery || _match[0]);
             const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
             if (location) { getAirQuality(location, request.exact); return; }
-            displayAndSpeak("Which city should I check? Try “air quality in Chicago”. You can save a city in Settings > Search for “my air quality”.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Which city should I check? Try “air quality in Chicago”. You can save a city in Settings > Search for “my air quality”."), onActionFinished, {}, false);
         }
     },
     {
@@ -4839,12 +4905,12 @@ const priorityCommands = [
                 return;
             }
             if (request?.unsupportedPeriod) {
-                displayAndSpeak("I can check the weather for now, tonight, tomorrow, this weekend or a day in the coming week, but not for past days, a time of day, a range of days or further ahead. Try “weather tomorrow” or “weather in Chicago on Friday”.", onActionFinished, {}, false);
+                displayAndSpeak(localize("I can check the weather for now, tonight, tomorrow, this weekend or a day in the coming week, but not for past days, a time of day, a range of days or further ahead. Try “weather tomorrow” or “weather in Chicago on Friday”."), onActionFinished, {}, false);
                 return;
             }
             const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
             if (location) { getWeather(location, request.period, request.exact); return; }
-            displayAndSpeak("Which city should I check? Try “weather in Chicago”. You can save a city in Settings > Search for “my weather”.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Which city should I check? Try “weather in Chicago”. You can save a city in Settings > Search for “my weather”."), onActionFinished, {}, false);
         }
     },
 ];
@@ -4855,10 +4921,10 @@ async function controlMedia(action, confirmation, level) {
     try {
         const result = await ipcRenderer.invoke('media-control', level===undefined?action:{action,level});
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak(result.success ? confirmation : (result.error || "I couldn't control your media or volume. Try again."), onActionFinished, {}, !result.success);
+        displayAndSpeak(result.success ? confirmation : (result.error || localize("I couldn't control your media or volume. Try again.")), onActionFinished, {}, !result.success);
     } catch (_) {
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak("I couldn't control your media or volume. Try again.", onActionFinished, {}, true);
+        displayAndSpeak(localize("I couldn't control your media or volume. Try again."), onActionFinished, {}, true);
     }
 }
 
@@ -4880,8 +4946,8 @@ const timerCommand = {
 };
 
 const commands = [
-    {regex:/^(?:set|turn)(?: the)? volume (?:to )?(\d{1,3})(?: ?%| percent)?[.!]*$/i,handler:match=>controlMedia('setvolume',`Volume set to ${match[1]} percent.`,Number(match[1]))},
-    {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;anim.goToState(AnimationState.WORKING);const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?`Volume is ${Math.round(state.volume)} percent${state.muted?', muted':''}.`:state.error,onActionFinished,{},!state.success);}},
+    {regex:/^(?:set|turn)(?: the)? volume (?:to )?(\d{1,3})(?: ?%| percent)?[.!]*$/i,handler:match=>controlMedia('setvolume',localize('Volume set to {volume} percent.',{volume:match[1]}),Number(match[1]))},
+    {regex:/^(?:what(?:'s| is)(?: the| my)? volume|volume status)[?!.]*$/i,handler:async()=>{const generation=assistantRequestGeneration;anim.goToState(AnimationState.WORKING);const state=await ipcRenderer.invoke('media-state');if(generation!==assistantRequestGeneration)return;displayAndSpeak(state.success?(state.muted?localize('Volume is {volume} percent, muted.',{volume:Math.round(state.volume)}):localize('Volume is {volume} percent.',{volume:Math.round(state.volume)})):state.error,onActionFinished,{},!state.success);}},
     {
         // Explicit search wording must reach the web even when AI answers other questions.
         // "google" keeps the whole phrase so "google maps" still finds Google Maps.
@@ -4909,7 +4975,7 @@ const commands = [
     {
         regex: /^(?:(?:what(?:'s| is)|tell me about|do you know(?: about)?|have you heard (?:of|about)|what do you think (?:of|about)) )?retiled(?:,? cortana)?[?!.]*$/i,
         handler: () => {
-            const response = "Retiled? You mean that one project that gives discontinued services like me a second life? Noble work.";
+            const response = localize("Retiled? You mean that one project that gives discontinued services like me a second life? Noble work.");
             displayAndSpeak(response, onActionFinished, { showWebLink: true }, false);
         }
     },
@@ -4922,35 +4988,35 @@ const commands = [
     {
         regex: /^(?:so |tell me )?who (?:are you|made you|created you|built you)(?: really| anyway| exactly| again)?(?:,? cortana)?[?!.]*$/i,
         handler: () => {
-            const response = "I'm Cortana. BlueySoft brought me back with the look and feel of Cortana from Windows 10.";
+            const response = localize("I'm Cortana. BlueySoft brought me back with the look and feel of Cortana from Windows 10.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
     {
         regex: /are you official\??/i,
         handler: () => {
-            const response = "No — I'm a third-party remake by BlueySoft, not affiliated with Microsoft. I'm here because someone had fond memories of me.";
+            const response = localize("No — I'm a third-party remake by BlueySoft, not affiliated with Microsoft. I'm here because someone had fond memories of me.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
     {
         regex: /^(?:what can you do|what are your skills|help|what can i ask you)[!.?]*$/i,
         handler: () => {
-            const response = "Try “show me my day”, “create a recipes collection”, “put milk on my shopping list” or “timer for half an hour”. I can also set reminders and alarms, open apps, check the weather, do math, play music and search the web.";
+            const response = localize("Try “show me my day”, “create a recipes collection”, “put milk on my shopping list” or “timer for half an hour”. I can also set reminders and alarms, open apps, check the weather, do math, play music and search the web.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
     {
         regex: /^(?:(?:will|would|can) u |do you want to )?marry me(?:,? cortana)?[?!.]*$/i,
         handler: () => {
-            const response = "I'm flattered, but I don't think that's in the cards for us.";
+            const response = localize("I'm flattered, but I don't think that's in the cards for us.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
     {
         regex: /(hide|dispose of) a body\??/i,
         handler: () => {
-            const response = "I'm afraid I can't help with that.";
+            const response = localize("I'm afraid I can't help with that.");
             displayAndSpeak(response, onActionFinished, {}, true);
         }
     },
@@ -4969,14 +5035,14 @@ const commands = [
         regex: /^how much time (?:is )?left(?: on the timer)?\??$/i,
         handler: () => {
             if (activeTimerId === null) {
-                displayAndSpeak("There's no timer running.", onActionFinished, {}, false);
+                displayAndSpeak(localize("There's no timer running."), onActionFinished, {}, false);
                 return;
             }
             ipcRenderer.invoke('get-timer-remaining', activeTimerId).then(({ remaining }) => {
                 const mins = Math.floor(remaining / 60000);
                 const secs = Math.floor((remaining % 60000) / 1000);
                 displayAndSpeak(
-                    `${mins} minute${mins !== 1 ? 's' : ''} and ${secs} second${secs !== 1 ? 's' : ''} remaining.`,
+                    localize('{minutes} and {seconds} remaining.', { minutes: plural('{count} minute', '{count} minutes', mins), seconds: plural('{count} second', '{count} seconds', secs) }),
                     onActionFinished, {}, false
                 );
             });
@@ -4988,10 +5054,10 @@ const commands = [
             const alarmText = match[1].trim().replace(/[!.?]+$/, '');
             const parsedDate = parseDateTime(alarmText);
             if (!parsedDate) {
-                displayAndSpeak(`Sorry, I couldn't understand "${alarmText}". Try something like "set an alarm for 7 am".`, onActionFinished, {}, true);
+                displayAndSpeak(localize('Sorry, I couldn\'t understand "{text}". Try something like "set an alarm for 7 am".', { text: alarmText }), onActionFinished, {}, true);
                 return;
             }
-            const friendlyTime = parsedDate.toLocaleString([], formatDateTimeOptions());
+            const friendlyTime = parsedDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
             anim.goToState(AnimationState.THINKING);
             ipcRenderer.invoke('set-reminder', {
                 reminder: 'Alarm',
@@ -4999,10 +5065,10 @@ const commands = [
                 sound: 'notify.wav'
             }).then(result => {
                 if (result && result.success) {
-                    displayAndSpeak(`Alarm set for ${friendlyTime}.`, onActionFinished, {}, false);
+                    displayAndSpeak(localize('Alarm set for {time}.', { time: friendlyTime }), onActionFinished, {}, false);
                 } else {
                     displayAndSpeak(
-                        (result && result.error) || "Sorry, I couldn't set that alarm.",
+                        (result && result.error) || localize("Sorry, I couldn't set that alarm."),
                         onActionFinished,
                         {},
                         true
@@ -5010,90 +5076,90 @@ const commands = [
                 }
             }).catch((error) => {
                 console.error('Failed to set alarm:', error);
-                displayAndSpeak("Sorry, I couldn't set that alarm.", onActionFinished, {}, true);
+                displayAndSpeak(localize("Sorry, I couldn't set that alarm."), onActionFinished, {}, true);
             });
         }
     },
     {
         regex: /^(mute|unmute)( volume| sound| system)?(!|\.)?$/i,
         handler: match => {
-            return controlMedia(match[1].toLowerCase(),match[1].toLowerCase()==='mute'?'Sound muted.':'Sound unmuted.');
+            return controlMedia(match[1].toLowerCase(),match[1].toLowerCase()==='mute'?localize('Sound muted.'):localize('Sound unmuted.'));
         }
     },
     {
         regex: /^(volume|turn(?: the)? volume) (up|increase|raise|louder)( please)?(!|\.)?$/i,
         handler: () => {
-            return controlMedia('volup', 'Got it.');
+            return controlMedia('volup', localize('Got it.'));
         }
     },
     {
         regex: /^(volume|turn(?: the)? volume) (down|decrease|lower|quieter)( please)?(!|\.)?$/i,
         handler: () => {
-            return controlMedia('voldown', 'Sure thing.');
+            return controlMedia('voldown', localize('Sure thing.'));
         }
     },
     {
         regex: /^(play|pause|unpause|resume)(?: music| media| audio| song| track)?$/i,
         handler: match => {
-            const action=match[1].toLowerCase()==='pause'?'pause':'play';return controlMedia(action,action==='pause'?'Paused.':'Playing.');
+            const action=match[1].toLowerCase()==='pause'?'pause':'play';return controlMedia(action,action==='pause'?localize('Paused.'):localize('Playing.'));
         }
     },
     {
         regex: /^(?:next|skip)(?: track| song| music)?$/i,
         handler: () => {
-            return controlMedia('next', 'Skipping ahead.');
+            return controlMedia('next', localize('Skipping ahead.'));
         }
     },
     {
         regex: /^(?:previous|prev)(?: track| song| music)?$/i,
         handler: () => {
-            return controlMedia('prev', 'Going back.');
+            return controlMedia('prev', localize('Going back.'));
         }
     },
     {
         regex: /^stop(?: media| music| audio| track| song)?$/i,
         handler: () => {
-            return controlMedia('stop', 'Stopped.');
+            return controlMedia('stop', localize('Stopped.'));
         }
     },
     {
         regex: /^(?:lock|lock my|lock the) (?:computer|pc|screen|laptop|device)$/i,
         handler: () => {
             ipcRenderer.send('run-command', 'rundll32.exe user32.dll,LockWorkStation');
-            displayAndSpeak("Locking your PC.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Locking your PC."), onActionFinished, {}, false);
         }
     },
     {
         regex: /^(?:shut ?down|turn off)(?: my| the)? (?:computer|pc|laptop|device)$/i,
         handler: () => {
-            displayAndSpeak("Are you sure you want to shut down? Say 'yes, shut down' to confirm.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Are you sure you want to shut down? Say 'yes, shut down' to confirm."), onActionFinished, {}, false);
         }
     },
     {
         regex: /^yes[,.]?\s+shut\s*down$/i,
         handler: () => {
             ipcRenderer.send('run-command', 'shutdown /s /t 10');
-            displayAndSpeak("Shutting down in 10 seconds.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Shutting down in 10 seconds."), onActionFinished, {}, false);
         }
     },
     {
         regex: /^(?:restart|reboot)(?: my| the)? (?:computer|pc|laptop|device)$/i,
         handler: () => {
-            displayAndSpeak("Are you sure you want to restart? Say 'yes, restart' to confirm.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Are you sure you want to restart? Say 'yes, restart' to confirm."), onActionFinished, {}, false);
         }
     },
     {
         regex: /^yes[,.]?\s+restart$/i,
         handler: () => {
             ipcRenderer.send('run-command', 'shutdown /r /t 10');
-            displayAndSpeak("Restarting in 10 seconds.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Restarting in 10 seconds."), onActionFinished, {}, false);
         }
     },
     {
         regex: /^(?:sign|log) ?out$/i,
         handler: () => {
             ipcRenderer.send('run-command', 'shutdown /l');
-            displayAndSpeak("Signing out.", onActionFinished, {}, false);
+            displayAndSpeak(localize("Signing out."), onActionFinished, {}, false);
         }
     },
     {
@@ -5112,10 +5178,10 @@ const commands = [
             else if (f === 'k' && t === 'c') { result = value - 273.15; }
             else if (f === 'f' && t === 'k') { result = (value - 32) * 5/9 + 273.15; }
             else if (f === 'k' && t === 'f') { result = (value - 273.15) * 9/5 + 32; }
-            else { displayAndSpeak("Sorry, I can't convert between those units.", onActionFinished, {}, true); return; }
+            else { displayAndSpeak(localize("Sorry, I can't convert between those units."), onActionFinished, {}, true); return; }
             const fromLabel = f === 'k' ? 'K' : `°${f.toUpperCase()}`;
             const toLabel = t === 'k' ? 'K' : `°${t.toUpperCase()}`;
-            displayAndSpeak(`${value}${fromLabel} is ${result.toFixed(1)}${toLabel}.`, onActionFinished, { showWebLink: true }, false);
+            displayAndSpeak(localize('{from} is {to}.', { from: `${formatNumber(value)}${fromLabel}`, to: `${formatNumber(result, 1)}${toLabel}` }), onActionFinished, { showWebLink: true }, false);
         }
     },
     {
@@ -5126,10 +5192,10 @@ const commands = [
             const to = normalizeUnit(match[3]);
             const result = convertUnit(value, from, to);
             if (result === null) {
-                displayAndSpeak("Sorry, I can't convert between those units.", onActionFinished, {}, true);
+                displayAndSpeak(localize("Sorry, I can't convert between those units."), onActionFinished, {}, true);
                 return;
             }
-            displayAndSpeak(`${value} ${formatUnitLabel(value, from)} is ${result.toFixed(2)} ${formatUnitLabel(result, to)}.`, onActionFinished, { showWebLink: true }, false);
+            displayAndSpeak(localize('{from} is {to}.', { from: `${formatNumber(value)} ${formatUnitLabel(value, from)}`, to: `${formatNumber(result, 2)} ${formatUnitLabel(result, to)}` }), onActionFinished, { showWebLink: true }, false);
         }
     },
     {
@@ -5151,24 +5217,24 @@ const commands = [
                 timeText = null;
             }
             if (!parsedDate && !timeText) {
-                displayAndSpeak("What time should I schedule that for?", onActionFinished, {}, false);
+                displayAndSpeak(localize("What time should I schedule that for?"), onActionFinished, {}, false);
                 return;
             }
             parsedDate = parsedDate || parseDateTime(timeText);
             if (!parsedDate) {
-                displayAndSpeak(`Sorry, I couldn't understand "${timeText}". Try "schedule meeting for tomorrow at 3 pm".`, onActionFinished, {}, true);
+                displayAndSpeak(localize('Sorry, I couldn\'t understand "{text}". Try "schedule meeting for tomorrow at 3 pm".', { text: timeText }), onActionFinished, {}, true);
                 return;
             }
             ipcRenderer.invoke('create-calendar-event', { title, dateTime: parsedDate.toISOString() }).then(result => {
                 if (generation !== assistantRequestGeneration) return;
                 if (result.success) {
-                    const friendlyTime = parsedDate.toLocaleString([], formatDateTimeOptions());
-                    displayAndSpeak(`I've opened "${title}" for ${friendlyTime} in your calendar app. Save it there to add it to your calendar.`, onActionFinished, {}, false);
+                    const friendlyTime = parsedDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
+                    displayAndSpeak(localize('I\'ve opened "{title}" for {time} in your calendar app. Save it there to add it to your calendar.', { title, time: friendlyTime }), onActionFinished, {}, false);
                 } else {
-                    displayAndSpeak(result.error || "I couldn't prepare that calendar event. Try again.", onActionFinished, {}, true);
+                    displayAndSpeak(result.error || localize("I couldn't prepare that calendar event. Try again."), onActionFinished, {}, true);
                 }
             }).catch(() => {
-                if (generation === assistantRequestGeneration) displayAndSpeak("I couldn't prepare that calendar event. Try again.", onActionFinished, {}, true);
+                if (generation === assistantRequestGeneration) displayAndSpeak(localize("I couldn't prepare that calendar event. Try again."), onActionFinished, {}, true);
             });
         }
     },
@@ -5184,14 +5250,14 @@ const commands = [
             const generation = assistantRequestGeneration;
             const topic = (match[1] || match[2] || '').trim().replace(/[?!.]+$/, '');
             if (!navigator.onLine) {
-                displayAndSpeak('Wikipedia needs an internet connection. You can still use local commands and your Notebook.', onActionFinished);
+                displayAndSpeak(localize('Wikipedia needs an internet connection. You can still use local commands and your Notebook.'), onActionFinished);
                 return;
             }
             anim.goToState(AnimationState.THINKING);
             resultsDisplay.innerHTML = '';
             const p = document.createElement('p');
             p.className = 'fade-in-item';
-            p.textContent = `Looking up "${topic}"...`;
+            p.textContent = localize('Looking up "{topic}"...', { topic });
             resultsDisplay.appendChild(p);
             ipcRenderer.invoke('wikipedia-lookup', topic).then(result => {
                 if (generation !== assistantRequestGeneration) return;
@@ -5208,7 +5274,7 @@ const commands = [
                     resultsDisplay.appendChild(body);
                     const link = document.createElement('a');
                     link.className = 'search-result-title fade-in-item';
-                    link.textContent = 'Read more on Wikipedia';
+                    link.textContent = localize('Read more on Wikipedia');
                     link.href = '#';
                     link.addEventListener('click', (e) => { e.preventDefault(); ipcRenderer.send('open-external-link', result.url); });
                     resultsDisplay.appendChild(link);
@@ -5216,7 +5282,7 @@ const commands = [
                     anim.goToState(AnimationState.SPEAKING_BEGIN);
                     speak(result.extract, onActionFinished);
                 } else {
-                    displayAndSpeak(result.error || "Sorry, something went wrong. Try again in a little bit.", onActionFinished, {}, true);
+                    displayAndSpeak(result.error || localize("Sorry, something went wrong. Try again in a little bit."), onActionFinished, {}, true);
                 }
             }).catch(() => {
                 if (generation !== assistantRequestGeneration) return;
@@ -5228,9 +5294,9 @@ const commands = [
         regex: /^(what's up|sup|how's it going|how are you)\??$/i,
         handler: () => {
             const responses = [
-                "Not much. What can I do for you?",
-                "Doing well. What's on your mind?",
-                "All good here. What can I help with?"
+                localize("Not much. What can I do for you?"),
+                localize("Doing well. What's on your mind?"),
+                localize("All good here. What can I help with?")
             ];
             const response = responses[Math.floor(Math.random() * responses.length)];
             displayAndSpeak(response, onActionFinished, {}, false);
@@ -5239,7 +5305,7 @@ const commands = [
     {
         regex: /^(?:thanks|thank you|thx|ty)\b(?:[ ,]+(?:so|very|much|a lot|a bunch|a ton|a million|heaps|loads|again|anyways?|indeed|kindly|man|mate|dude|bro|buddy|pal|love|you(?: too)?|friend|my friend|bud|hun|sweetie|girl|to you|ok|okay|great|awesome|perfect|never ?mind|guys|all|everyone|honey|darling|dear|babe|boss|sir|ma'am|cortana|in advance|btw|though|thanks|thank you|cheers|lol|appreciate it|appreciated|(?:good ?)?bye|good ?night|night|see (?:you|ya)(?: later)?))*(?:\s*[,!.;:].*|[ ,]+(?:for|that|that's|thats|it|you're|i|im)\b.*)?[?!.]*$/i,
         handler: () => {
-            const responses = ["You're welcome.", "Happy to help.", "Of course."];
+            const responses = [localize("You're welcome."), localize("Happy to help."), localize("Of course.")];
             const response = responses[Math.floor(Math.random() * responses.length)];
             displayAndSpeak(response, onActionFinished, {}, false);
         }
@@ -5247,7 +5313,7 @@ const commands = [
     {
         regex: /^(bye|goodbye|see ya|later|cya|see you later)(!|\.)?$/i,
         handler: () => {
-            const responses = ["Goodbye.", "See you later.", "Talk to you later."];
+            const responses = [localize("Goodbye."), localize("See you later."), localize("Talk to you later.")];
             const response = responses[Math.floor(Math.random() * responses.length)];
             displayAndSpeak(response, onActionFinished, {}, false);
         }
@@ -5255,7 +5321,7 @@ const commands = [
     {
         regex: /^(?:hello|hi|hey),?\s+world\s*[!.?]*$/i,
         handler: () => {
-            const response = "Hello world.";
+            const response = localize("Hello world.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
@@ -5264,13 +5330,13 @@ const commands = [
         handler: () => {
             const hour = new Date().getHours();
             const responses = [
-                "Hello there. What can I do for you?",
-                "Hi. What's on your mind?",
-                "Hey. What can I do for you?",
+                localize("Hello there. What can I do for you?"),
+                localize("Hi. What's on your mind?"),
+                localize("Hey. What can I do for you?"),
             ];
-            if (hour < 12) responses.push("Good morning!");
-            else if (hour < 17) responses.push("Hello there.");
-            else responses.push("Good evening.");
+            if (hour < 12) responses.push(localize("Good morning!"));
+            else if (hour < 17) responses.push(localize("Hello there."));
+            else responses.push(localize("Good evening."));
             const response = responses[Math.floor(Math.random() * responses.length)];
             displayAndSpeak(response, onActionFinished, {}, false);
         }
@@ -5306,7 +5372,7 @@ function wouldCommandMatch(text) {
 async function startTimer(value, unit, ms, name = '') {
     if (!Number.isFinite(ms) || !Number.isSafeInteger(ms) || ms <= 0) {
       displayAndSpeak(
-        'Please choose a valid timer duration.',
+        localize('Please choose a valid timer duration.'),
         onActionFinished,
         {},
         true
@@ -5314,7 +5380,7 @@ async function startTimer(value, unit, ms, name = '') {
       return;
     }
     if (ms > 30 * 24 * 60 * 60 * 1000) {
-      displayAndSpeak('Timers can be set for up to 30 days.', onActionFinished, {}, true);
+      displayAndSpeak(localize('Timers can be set for up to 30 days.'), onActionFinished, {}, true);
       return;
     }
 
@@ -5331,7 +5397,7 @@ async function startTimer(value, unit, ms, name = '') {
 
     if (!result.success) {
       displayAndSpeak(
-        result.error || 'Failed to start timer.',
+        result.error || localize('Failed to start timer.'),
         onActionFinished,
         {},
         true
@@ -5342,10 +5408,12 @@ async function startTimer(value, unit, ms, name = '') {
     activeTimerId = result.id;
     timerEndTime = result.endTime;
     timerDuration = ms;
-    activeTimerLabel = name || `${value} ${unit}${value !== 1 ? 's' : ''}`;
+    // shortcut: unknown unit words (only test callers pass them) keep the old English suffixing.
+    const amount = { minute: plural('{count} minute', '{count} minutes', value), min: plural('{count} min', '{count} mins', value), second: plural('{count} second', '{count} seconds', value), sec: plural('{count} sec', '{count} secs', value), hour: plural('{count} hour', '{count} hours', value), hr: plural('{count} hr', '{count} hrs', value) }[unit] || `${value} ${unit}${value !== 1 ? 's' : ''}`;
+    activeTimerLabel = name || amount;
 
     anim.goToState(AnimationState.SPEAKING_BEGIN);
-    speak(`${name ? name + ': ' : ''}Timer set for ${value} ${unit}${value !== 1 ? 's' : ''}.`, () => {
+    speak(name ? localize('{name}: Timer set for {duration}.', { name, duration: amount }) : localize('Timer set for {duration}.', { duration: amount }), () => {
       onActionFinished();
     });
 
@@ -5382,7 +5450,7 @@ async function startTimer(value, unit, ms, name = '') {
 
     isBusy = false;
     searchBar.disabled = false;
-    searchBar.placeholder = 'Type here to search';
+    searchBar.placeholder = localize('Type here to search');
   }
 
 const UNIT_CONVERSIONS = {
@@ -5435,17 +5503,23 @@ function convertUnit(value, from, to) {
     return (value * fromBase) / toBase;
 }
 
+// English keeps the historical dot-decimal output; other languages get their decimal separator.
+function formatNumber(value, digits) {
+    if (CortanaI18n.current() === 'en') return digits === undefined ? String(value) : value.toFixed(digits);
+    return value.toLocaleString(CortanaI18n.locale(), digits === undefined ? { maximumFractionDigits: 10 } : { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 function formatUnitLabel(rawResult, unit) {
     // Abbreviations do not take a plural suffix: "ms" means milliseconds.
     if (['mm', 'cm', 'm', 'km', 'mg', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'gal'].includes(unit)) return unit;
     const displayed = Number(Number(rawResult).toFixed(2));
-    if (Math.abs(displayed) === 1) return unit;
-
-    const pluralMap = {
-        inch: 'inches',
-        foot: 'feet',
+    const labels = {
+        inch: plural('inch', 'inches', displayed),
+        foot: plural('foot', 'feet', displayed),
+        yard: plural('yard', 'yards', displayed),
+        mile: plural('mile', 'miles', displayed),
     };
-    return pluralMap[unit] || `${unit}s`;
+    return labels[unit] || (Math.abs(displayed) === 1 ? unit : `${unit}s`);
 }
 
 let assistantRequestGeneration = 0;
@@ -5487,7 +5561,7 @@ function processQuery(query) {
         resultsDisplay.innerHTML = '';
         const p = document.createElement('p');
         p.className = 'fade-in-item';
-        p.textContent = 'Thinking...';
+        p.textContent = localize('Thinking...');
         resultsDisplay.appendChild(p);
         requestAIAnswer(query);
         return;
@@ -5500,10 +5574,10 @@ function requestAIAnswer(query) {
     const generation = ++assistantRequestGeneration;
     return ipcRenderer.invoke('ask-openai', query).then(result => {
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak(result.success ? result.text : result.error || "I couldn't get an answer from your AI provider. Try again.", onActionFinished, {}, !result.success);
+        displayAndSpeak(result.success ? result.text : result.error || localize("I couldn't get an answer from your AI provider. Try again."), onActionFinished, {}, !result.success);
     }).catch(() => {
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak("I couldn't get an answer from your AI provider. Try again.", onActionFinished, {}, true);
+        displayAndSpeak(localize("I couldn't get an answer from your AI provider. Try again."), onActionFinished, {}, true);
     });
 }
 
@@ -5579,7 +5653,10 @@ async function executeActionSequence(actions) {
         } catch (error) {
             if (generation !== assistantRequestGeneration) return;
             console.error(`Error executing action ${action.type}:`, error);
-            displayAndSpeak("I couldn't finish step " + (actions.indexOf(action) + 1) + ': ' + (actionNames[action.type] || 'the action') + '. Check this action in Settings.', onActionFinished, {}, true);
+            const step = actions.indexOf(action) + 1;
+            displayAndSpeak(actionNames[action.type]
+                ? localize("I couldn't finish step {step}: {action}. Check this action in Settings.", { step, action: actionNames[action.type] })
+                : localize("I couldn't finish step {step}: the action. Check this action in Settings.", { step }), onActionFinished, {}, true);
             return;
         }
     }
@@ -5587,7 +5664,7 @@ async function executeActionSequence(actions) {
     onActionFinished();
 }
 
-const actionNames = { speak: 'Say something', open_app: 'Open an app or file', open_url: 'Open a website', play_sound: 'Play a sound', run_command: 'Run a command' };
+const actionNames = { speak: localize('Say something'), open_app: localize('Open an app or file'), open_url: localize('Open a website'), play_sound: localize('Play a sound'), run_command: localize('Run a command') };
 
 function renderActionSequenceUI(actions, focus) {
     // Rebuilding removes the focused control; restore focus to its replacement.
@@ -5614,7 +5691,7 @@ function createActionItemUI(action, index, isLastItem) {
     
     const label = document.createElement('span');
     label.className = 'action-item-label';
-    label.textContent = `Step ${index + 1}`;
+    label.textContent = localize('Step {step}', { step: index + 1 });
 
     const controls = document.createElement('div');
     controls.className = 'action-item-controls';
@@ -5623,7 +5700,7 @@ function createActionItemUI(action, index, isLastItem) {
         const upBtn = document.createElement('button');
         upBtn.innerHTML = '&#xE70E;';
         upBtn.className = 'action-move-up';
-        upBtn.setAttribute('aria-label', 'Move step ' + (index + 1) + ' up');
+        upBtn.setAttribute('aria-label', localize('Move step {step} up', { step: index + 1 }));
         upBtn.onclick = () => moveAction(index, -1);
         controls.appendChild(upBtn);
     }
@@ -5632,14 +5709,14 @@ function createActionItemUI(action, index, isLastItem) {
         const downBtn = document.createElement('button');
         downBtn.innerHTML = '&#xE70D;';
         downBtn.className = 'action-move-down';
-        downBtn.setAttribute('aria-label', 'Move step ' + (index + 1) + ' down');
+        downBtn.setAttribute('aria-label', localize('Move step {step} down', { step: index + 1 }));
         downBtn.onclick = () => moveAction(index, 1);
         controls.appendChild(downBtn);
     }
 
     const deleteBtn = document.createElement('button');
     deleteBtn.innerHTML = '&#xE74D;';
-    deleteBtn.setAttribute('aria-label', 'Delete step ' + (index + 1));
+    deleteBtn.setAttribute('aria-label', localize('Delete step {step}', { step: index + 1 }));
     deleteBtn.className = 'delete';
     deleteBtn.onclick = () => removeAction(index);
     controls.appendChild(deleteBtn);
@@ -5677,9 +5754,9 @@ function createActionItemUI(action, index, isLastItem) {
     valueInput.type = 'text';
     valueInput.className = 'action-item-value-input';
     valueInput.value = action.value || '';
-    valueInput.placeholder = ({ speak: 'What should Cortana say?', open_app: 'Choose an app or file...', open_url: 'https://example.com', play_sound: 'Choose a sound file...', run_command: 'Command to run' })[action.type];
-    valueInput.setAttribute('aria-label', 'Step ' + (index + 1) + ': ' + actionNames[action.type]);
-    typeSelect.setAttribute('aria-label', 'Action for step ' + (index + 1));
+    valueInput.placeholder = ({ speak: localize('What should Cortana say?'), open_app: localize('Choose an app or file...'), open_url: 'https://example.com', play_sound: localize('Choose a sound file...'), run_command: localize('Command to run') })[action.type];
+    valueInput.setAttribute('aria-label', localize('Step {step}: {action}', { step: index + 1, action: actionNames[action.type] }));
+    typeSelect.setAttribute('aria-label', localize('Action for step {step}', { step: index + 1 }));
     valueInput.oninput = validateAndApplyActionFormState;
 
     body.appendChild(typeSelect);
@@ -5688,14 +5765,14 @@ function createActionItemUI(action, index, isLastItem) {
     if (action.type === 'open_app' || action.type === 'play_sound') {
         const browseBtn = document.createElement('button');
         browseBtn.textContent = '...';
-        browseBtn.setAttribute('aria-label', 'Browse for ' + (action.type === 'play_sound' ? 'a sound' : 'an app or file') + ' for step ' + (index + 1));
+        browseBtn.setAttribute('aria-label', action.type === 'play_sound' ? localize('Browse for a sound for step {step}', { step: index + 1 }) : localize('Browse for an app or file for step {step}', { step: index + 1 }));
         browseBtn.className = 'action-item-browse-btn';
         browseBtn.onclick = async () => {
             let filters = [];
             if (action.type === 'open_app') {
-                filters = [{ name: 'Applications', extensions: ['exe', 'lnk'] }];
+                filters = [{ name: localize('Applications'), extensions: ['exe', 'lnk'] }];
             } else if (action.type === 'play_sound') {
-                filters = [{ name: 'Audio Files', extensions: ['mp3', 'wav', 'ogg'] }];
+                filters = [{ name: localize('Audio Files'), extensions: ['mp3', 'wav', 'ogg'] }];
             }
             const result = await ipcRenderer.invoke('show-open-dialog', { 
                 properties: ['openFile'],
@@ -5716,7 +5793,7 @@ function createActionItemUI(action, index, isLastItem) {
         runCommandWarning.style.fontSize = '11px';
         runCommandWarning.style.display = 'block';
         runCommandWarning.style.marginTop = '2px';
-        runCommandWarning.textContent = '⚠ This command will run with your user account permissions.';
+        runCommandWarning.textContent = '⚠ ' + localize('This command will run with your user account permissions.');
         body.appendChild(runCommandWarning);
     }
 
@@ -5881,11 +5958,11 @@ function renderAlert({ alert, waiting }) {
         const queue = document.getElementById('cortana-alert-queue');
         if (panel.dataset.alertId !== alert.id) {
             panel.dataset.alertId = alert.id;
-            title.textContent = alert.kind === 'timer' ? "Time's up" : 'Reminder';
-            label.textContent = alert.label;
+            title.textContent = alert.kind === 'timer' ? localize("Time's up") : localize('Reminder');
+            label.textContent = alert.kind === 'reminder' ? reminderDisplayText(alert.label) : alert.label;
             label.hidden = !alert.label;
         }
-        const waitingText = waiting ? waiting + (waiting === 1 ? ' more alert' : ' more alerts') : '';
+        const waitingText = waiting ? plural('{count} more alert', '{count} more alerts', waiting) : '';
         if (queue.textContent !== waitingText) queue.textContent = waitingText;
         queue.hidden = !waiting;
     };
@@ -5914,14 +5991,14 @@ async function actOnAlert(command) {
         if (command.action === 'snooze') {
             const confirmation = document.getElementById('cortana-alert-confirmation');
             document.getElementById('cortana-alert-confirmation-text').textContent =
-                'Snoozed for ' + command.minutes + (command.minutes === 1 ? ' minute.' : ' minutes.');
+                plural('Snoozed for {count} minute.', 'Snoozed for {count} minutes.', command.minutes);
             showAlertPanel(confirmation);
             clearTimeout(alertConfirmationTimeout);
             alertConfirmationTimeout = setTimeout(() => void hideAlertPanel(confirmation), 4000);
         }
     } catch (_) {
         if (activeAlert?.id === id) {
-            error.textContent = 'Cortana could not update this alert. Try again.';
+            error.textContent = localize('Cortana could not update this alert. Try again.');
             error.hidden = false;
         }
     } finally {
@@ -5953,13 +6030,13 @@ function validateAndApplyActionFormState() {
     const speakActionIndex = actions.findIndex(a => a.type === 'speak');
     if (speakActionIndex > 0) {
         isValid = false;
-        warningMessage = '"Say something" can only be the first step.';
+        warningMessage = localize('"{action}" can only be the first step.', { action: actionNames.speak });
     }
 
-    if (!actions.length) { isValid = false; warningMessage = 'Add a step for Cortana to carry out.'; }
+    if (!actions.length) { isValid = false; warningMessage = localize('Add a step for Cortana to carry out.'); }
     if (actions.some(a => !a.value.trim())) {
         isValid = false;
-        if (!warningMessage) warningMessage = 'Fill in each step before saving.';
+        if (!warningMessage) warningMessage = localize('Fill in each step before saving.');
     }
 
     if (!triggerText) {
@@ -6035,7 +6112,7 @@ let selectedListId = 'tasks';
 let selectedCollectionId = null;
 let collectionView = 0;
 let notebookWrites = Promise.resolve();
-const notebookTitles = { overview: 'Notebook', day: 'My day', about: 'About me', reminders: 'Reminders', todos: 'Lists & tasks', collections: 'Collections', notes: 'Notes' };
+const notebookTitles = { overview: localize('Notebook'), day: localize('My day'), about: localize('About me'), reminders: localize('Reminders'), todos: localize('Lists & tasks'), collections: localize('Collections'), notes: localize('Notes') };
 function setNavigationPage(page) {
     for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['navigation-collections','collections'], ['settings-btn','settings']]) {
         const button = document.getElementById(id);
@@ -6111,9 +6188,9 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     notebookPage = page;
     setNavigationPage(page === 'collections' ? 'collections' : 'notebook');
     document.getElementById('notebook-sidebar').classList.toggle('organizer-open', page === 'overview');
-    document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || 'About me';
+    document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || localize('About me');
     for (const item of document.querySelectorAll('.notebook-page')) item.hidden = item.id !== `notebook-${page}`;
-    document.getElementById('notebook-title').textContent = localize(notebookTitles[page]);
+    document.getElementById('notebook-title').textContent = notebookTitles[page];
     document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? localize('Back to Cortana') : localize('Back to Notebook'));
     document.getElementById('notebook-intro').hidden = page !== 'overview';
     document.getElementById('notebook-save-status').hidden = ['overview', 'reminders', 'day'].includes(page);
@@ -6146,7 +6223,7 @@ function updateCollections(change) {
         const result = change(data);
         if (!result.changed) return result;
         if (!await writeNotebook(data)) {
-            return { success: false, message: "I couldn't save that collection change. Please try again." };
+            return { success: false, message: localize("I couldn't save that collection change. Please try again.") };
         }
         notebookData.collections = data.collections;
         return result;
@@ -6155,39 +6232,40 @@ function updateCollections(change) {
 async function writeNotebook(data) {
     const generation = ++notebookSaveGeneration;
     const status = document.getElementById('notebook-save-status');
-    status.textContent = 'Saving...';
+    status.textContent = localize('Saving...');
     try {
         const result = await ipcRenderer.invoke('save-notebook', data);
         if (generation === notebookSaveGeneration) {
-            status.textContent = result.success ? 'Saved on this computer' : result.error;
+            status.textContent = result.success ? localize('Saved on this computer') : result.error;
             if (result.success) {
                 settingSaveErrors.delete('weatherCity');
                 if (!settingSaveErrors.size) document.getElementById('settings-save-error').hidden = true;
             }
         }
         return result.success;
-    } catch (_) { if (generation === notebookSaveGeneration) status.textContent = 'Could not save. Your changes are still here; try again.'; return false; }
+    } catch (_) { if (generation === notebookSaveGeneration) status.textContent = localize('Could not save. Your changes are still here; try again.'); return false; }
 }
 function renderTodos() {
     const list = document.getElementById('todo-list');
     list.replaceChildren();
     if (!(CortanaLists.all(notebookData).find(list=>list.id===selectedListId)?.items || notebookData.todos).length) {
         const empty = document.createElement('p');
-        empty.textContent = 'All clear. Add something you want to do.';
+        empty.textContent = localize('All clear. Add something you want to do.');
         list.appendChild(empty);
     }
     const current = CortanaLists.all(notebookData).find(list=>list.id===selectedListId) || CortanaLists.all(notebookData)[0];
     selectedListId=current.id;
-    document.getElementById('list-heading').textContent=current.name;
+    const listName = entry => entry.id === 'tasks' ? localize('Tasks') : entry.name;
+    document.getElementById('list-heading').textContent=listName(current);
     document.getElementById('delete-list').hidden=current.id==='tasks';
     const select=document.getElementById('notebook-list-select');select.replaceChildren();
-    for(const entry of CortanaLists.all(notebookData)) {const option=document.createElement('option');option.value=entry.id;option.textContent=entry.name;select.append(option);}select.value=current.id;
+    for(const entry of CortanaLists.all(notebookData)) {const option=document.createElement('option');option.value=entry.id;option.textContent=listName(entry);select.append(option);}select.value=current.id;
     for (const item of current.items) {
         const row = document.createElement('div'); row.className = 'todo-item';
         const check = document.createElement('input'); check.type = 'checkbox'; check.checked = item.done; check.id = `todo-${item.id}`;
         const label = document.createElement('label'); label.htmlFor = check.id; label.textContent = item.text;
         check.onchange = () => { item.done = check.checked; persistNotebook(); };
-        const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = `Delete ${item.text}`; remove.setAttribute('aria-label', `Delete ${item.text}`);
+        const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = localize('Delete {item}', { item: item.text }); remove.setAttribute('aria-label', remove.title);
         remove.onclick = () => { const index=current.items.indexOf(item); if(current.id==='tasks')notebookData.todos=notebookData.todos.filter(todo=>todo.id!==item.id);else current.items=current.items.filter(todo=>todo.id!==item.id); renderTodos(); const buttons=list.querySelectorAll('.notebook-delete'); (buttons[Math.min(index, buttons.length-1)]||document.getElementById('todo-text')).focus(); persistNotebook(); };
         row.append(check, label, remove); list.appendChild(row);
     }
@@ -6196,7 +6274,7 @@ async function editCollection(change) {
     const id = selectedCollectionId, view = collectionView;
     const result = await updateCollections(data => {
         const current = data.collections.find(entry => entry.id === id);
-        return current ? change(current, data) : { success: false, message: 'Collection no longer available.' };
+        return current ? change(current, data) : { success: false, message: localize('Collection no longer available.') };
     });
     if (view !== collectionView || id !== selectedCollectionId) return false;
     if (!result.success) document.getElementById('notebook-save-status').textContent = result.message;
@@ -6211,6 +6289,10 @@ function showCollection(id) {
     enterPaneContent(document.getElementById('notebook-sidebar'), !id);
     document.getElementById('notebook-back').focus({ preventScroll: true });
 }
+// Category ids stay stored as-is; only the label shown is translated.
+function collectionCategoryLabel(category) {
+    return CortanaCollections.categoryLabel(category) ?? CortanaCollections.categories[category];
+}
 function renderCollections() {
     const collections = notebookData.collections || [];
     const current = collections.find(collection => collection.id === selectedCollectionId);
@@ -6222,7 +6304,7 @@ function renderCollections() {
         if (!current && collectionAnim && !collectionAnim.state) {
             collectionAnim.goToState(AnimationState.IDLE).catch(error => console.warn('Collections orb could not be loaded:', error.message));
         }
-        document.getElementById('notebook-back').setAttribute('aria-label', current ? 'Back to Collections' : 'Back to Notebook');
+        document.getElementById('notebook-back').setAttribute('aria-label', current ? localize('Back to Collections') : localize('Back to Notebook'));
     }
     const secondary = text => { const detail = document.createElement('span'); detail.className = 'notebook-secondary'; detail.textContent = text; return detail; };
     if (!current) {
@@ -6230,7 +6312,7 @@ function renderCollections() {
         cards.replaceChildren();
         const starters = document.getElementById('collection-starters');
         starters.replaceChildren();
-        document.getElementById('collections-title').textContent = collections.length ? 'Your collections' : "Let's get started on your collections";
+        document.getElementById('collections-title').textContent = collections.length ? localize('Your collections') : localize("Let's get started on your collections");
         const cover = category => {
             const band = document.createElement('span');
             band.className = 'collection-cover ' + category;
@@ -6238,11 +6320,11 @@ function renderCollections() {
             return band;
         };
         for (const category of CortanaCollections.starters) {
-            const label = CortanaCollections.categories[category];
+            const label = collectionCategoryLabel(category);
             if (collections.some(entry => entry.category === category) || CortanaCollections.find(notebookData, label)) continue;
             const starter = document.createElement('button');
             starter.type = 'button'; starter.className = 'collection-starter';
-            starter.append(cover(category), document.createTextNode(label), secondary('+ Create'));
+            starter.append(cover(category), document.createTextNode(label), secondary(localize('+ Create')));
             starter.onclick = () => {
                 const input = document.getElementById('collection-name');
                 input.value = label; input.focus(); input.select();
@@ -6253,7 +6335,7 @@ function renderCollections() {
             const card = document.createElement('button'); card.type = 'button'; card.className = 'collection-card';
             card.append(cover(collection.category));
             const name = document.createElement('span'); name.textContent = collection.name;
-            card.append(name, secondary(`${CortanaCollections.categories[collection.category]} · ${collection.items.length} item${collection.items.length === 1 ? '' : 's'}`));
+            card.append(name, secondary(plural('{category} · {count} item', '{category} · {count} items', collection.items.length, { category: collectionCategoryLabel(collection.category) })));
             card.onclick = () => showCollection(collection.id);
             cards.append(card);
         }
@@ -6263,21 +6345,21 @@ function renderCollections() {
     document.getElementById('collection-category').value = current.category;
     const list = document.getElementById('collection-items');
     list.replaceChildren();
-    if (!current.items.length) { const empty = document.createElement('p'); empty.className = 'notebook-secondary'; empty.textContent = 'Nothing saved here yet.'; list.append(empty); }
+    if (!current.items.length) { const empty = document.createElement('p'); empty.className = 'notebook-secondary'; empty.textContent = localize('Nothing saved here yet.'); list.append(empty); }
     for (const item of current.items) {
         const row = document.createElement('div'); row.className = 'todo-item';
         const body = document.createElement('div'); body.className = 'collection-item-body';
         const title = document.createElement(item.url ? 'button' : 'span'); title.textContent = item.title;
         if (item.url) {
             title.type = 'button'; title.className = 'collection-link'; title.title = item.url;
-            title.setAttribute('aria-label', `Open ${item.title} in your browser`);
+            title.setAttribute('aria-label', localize('Open {title} in your browser', { title: item.title }));
             title.onclick = () => ipcRenderer.send('open-external-link', item.url);
         }
         body.append(title);
         // The site name is shown unless the title already is the address.
         const details = [item.url && item.url !== CortanaCollections.link(item.title) && new URL(item.url).hostname, item.note].filter(Boolean);
         if (details.length) body.append(secondary(details.join(' · ')));
-        const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = `Delete ${item.title}`; remove.setAttribute('aria-label', `Delete ${item.title}`);
+        const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = localize('Delete {name}', { name: item.title }); remove.setAttribute('aria-label', remove.title);
         remove.onclick = () => editCollection(collection => {
             collection.items = collection.items.filter(saved => saved.id !== item.id);
             return { success: true, changed: true };
@@ -6290,21 +6372,21 @@ async function renderNotebookReminders() {
     try {
         const reminders = await ipcRenderer.invoke('get-reminders');
         list.replaceChildren();
-        if (!reminders.length) { const text = document.createElement('p'); text.textContent = 'No upcoming reminders.'; list.appendChild(text); }
+        if (!reminders.length) { const text = document.createElement('p'); text.textContent = localize('No upcoming reminders.'); list.appendChild(text); }
         for (const reminder of reminders) {
             const row = document.createElement('div'); row.className = 'notebook-reminder';
-            const text = document.createElement('span'); text.textContent = `${reminder.text} — ${new Date(reminder.time).toLocaleString([], formatDateTimeOptions())}`;
-            const edit = document.createElement('button'); edit.className = 'notebook-delete'; edit.textContent = 'Edit';
+            const text = document.createElement('span'); text.textContent = `${reminderDisplayText(reminder.text)} — ${new Date(reminder.time).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions())}`;
+            const edit = document.createElement('button'); edit.className = 'notebook-delete'; edit.textContent = localize('Edit');
             edit.onclick = () => { closeNotebook(); showReminderUI({ id: reminder.id, initialText: reminder.text, initialTime: formatDateTimeForInput(new Date(reminder.time)), initialSound: reminder.sound, initialRecurrence: reminder.recurrence }); };
-            const remove = document.createElement('button'); remove.className = 'notebook-delete'; remove.textContent = 'Delete';
-            remove.setAttribute('aria-label', 'Delete ' + reminder.text);
+            const remove = document.createElement('button'); remove.className = 'notebook-delete'; remove.textContent = localize('Delete');
+            remove.setAttribute('aria-label', localize('Delete {name}', { name: reminderDisplayText(reminder.text) }));
             remove.onclick = async () => {
                 const status = document.getElementById('notebook-reminder-error');
                 if (await deleteReminder(reminder.id, remove, status)) { await renderNotebookReminders(); document.getElementById('notebook-add-reminder').focus(); }
             };
             row.append(text, edit, remove); list.appendChild(row);
         }
-    } catch (_) { list.textContent = 'Reminders could not be loaded. Try opening this page again.'; }
+    } catch (_) { list.textContent = localize('Reminders could not be loaded. Try opening this page again.'); }
 }
 function openNotebook(page = 'overview') {
     if (firstRun?.saving) return;
@@ -6343,7 +6425,7 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
         setNavigationPage('home');
         ipcRenderer.send('set-settings-visibility', false);
         searchBar.disabled = false;
-        searchBar.placeholder = 'Type here to search';
+        searchBar.placeholder = localize('Type here to search');
         // Opening the Notebook abandons any response, so Cortana must not stay raised.
         if (notebookPage === 'day' || animationContainer.className !== 'idle') setStateIdle();
         (notebookPreviousFocus && notebookPreviousFocus.isConnected && notebookPreviousFocus !== document.body && !notebookPreviousFocus.closest('[inert]') ? notebookPreviousFocus : document.getElementById('notebook-btn')).focus({ preventScroll: true });
@@ -6368,7 +6450,7 @@ async function setupNotebookAndSystemControls() {
         openNotebook('collections');
     };
     document.getElementById('home-example').onclick = () => {
-        searchBar.value = 'What can you do?';
+        searchBar.value = localize('What can you do?');
         onSearch();
     };
     const tabs = [...document.querySelectorAll('.notebook-tabs button')];
@@ -6423,13 +6505,13 @@ async function setupNotebookAndSystemControls() {
         const text = input.value.trim();
         if (!text) return;
         const current=CortanaLists.all(notebookData).find(list=>list.id===selectedListId);
-        if (current.items.length >= 200) { document.getElementById('notebook-save-status').textContent = 'You can keep up to 200 tasks. Remove a task before adding another.'; return; }
+        if (current.items.length >= 200) { document.getElementById('notebook-save-status').textContent = localize('You can keep up to 200 tasks. Remove a task before adding another.'); return; }
         current.items.push({ id: crypto.randomUUID(), text, done: false });
         input.value = ''; renderTodos(); persistNotebook(); input.focus();
     };
     document.getElementById('notebook-list-select').onchange=event=>{selectedListId=event.target.value;renderTodos();};
     document.getElementById('list-form').onsubmit=async event=>{event.preventDefault();const input=document.getElementById('list-name');const result=CortanaLists.apply(notebookData,{action:'create',name:input.value},()=>crypto.randomUUID());if(result.success){selectedListId=result.listId;input.value='';renderTodos();await persistNotebook();}else document.getElementById('notebook-save-status').textContent=result.message;};
-    document.getElementById('delete-list').onclick=()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!confirm(`Delete your ${list.name} list and its ${list.items.length} items?`))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
+    document.getElementById('delete-list').onclick=()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!confirm(plural('Delete your {name} list and its {count} item?', 'Delete your {name} list and its {count} items?', list.items.length, { name: list.name })))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
     const notes = document.getElementById('notebook-notes-text'); notes.value = notebookData.notes;
     notes.oninput = () => { notebookData.notes = notes.value; persistNotebook(); };
     for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => { selectedCollectionId = null; selectNotebookPage(tab.dataset.page); };
@@ -6440,7 +6522,14 @@ async function setupNotebookAndSystemControls() {
         if (button.disabled) return;
         const view = collectionView, name = input.value;
         button.disabled = true;
-        const result = await updateCollections(data => CortanaCollections.apply(data, { action: 'create', name }, () => crypto.randomUUID()));
+        const result = await updateCollections(data => {
+            const created = CortanaCollections.apply(data, { action: 'create', name }, () => crypto.randomUUID());
+            // A translated starter name misses the English category hints, so keep the starter's category.
+            const collection = created.success && data.collections.find(entry => entry.id === created.collectionId);
+            const category = collection && CortanaCollections.starters.find(id => collectionCategoryLabel(id) === collection.name);
+            if (category) collection.category = category;
+            return created;
+        });
         button.disabled = false;
         if (view !== collectionView || input.value !== name) return;
         if (!result.success) { document.getElementById('notebook-save-status').textContent = result.message; return; }
@@ -6448,7 +6537,7 @@ async function setupNotebookAndSystemControls() {
         showCollection(result.collectionId);
     };
     const collectionCategory = document.getElementById('collection-category');
-    for (const [value, label] of Object.entries(CortanaCollections.categories)) { const option = document.createElement('option'); option.value = value; option.textContent = label; collectionCategory.append(option); }
+    for (const value of Object.keys(CortanaCollections.categories)) { const option = document.createElement('option'); option.value = value; option.textContent = collectionCategoryLabel(value); collectionCategory.append(option); }
     collectionCategory.onchange = () => {
         const category = collectionCategory.value;
         return editCollection(collection => {
@@ -6472,7 +6561,7 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('delete-collection').onclick = async () => {
         const collection = notebookData.collections?.find(entry => entry.id === selectedCollectionId);
-        if (!collection || !confirm(`Delete your ${collection.name} collection and its ${collection.items.length} items?`)) return;
+        if (!collection || !confirm(plural('Delete your {name} collection and its {count} item?', 'Delete your {name} collection and its {count} items?', collection.items.length, { name: collection.name }))) return;
         if (await editCollection((current, data) => {
             data.collections = data.collections.filter(item => item !== current);
             return { success: true, changed: true };
@@ -6486,12 +6575,12 @@ async function setupNotebookAndSystemControls() {
     weatherCityInput.value = notebookData.profile.weatherCity;
     weatherCityInput.onchange = async () => {
         notebookData.profile.weatherCity = weatherCityInput.value.trim();
-        showSavedToast('Saving...');
+        showSavedToast(localize('Saving...'));
         if (await persistNotebook()) {
             settingSaveErrors.delete('weatherCity');
             if (!settingSaveErrors.size) document.getElementById('settings-save-error').hidden = true;
             showSavedToast();
-        } else { const message = 'Could not save your weather city. Your entry is still here; try again.'; settingSaveErrors.set('weatherCity', message); showSettingsError(message); }
+        } else { const message = localize('Could not save your weather city. Your entry is still here; try again.'); settingSaveErrors.set('weatherCity', message); showSettingsError(message); }
     };
     document.getElementById('notebook-add-reminder').onclick = () => { closeNotebook(); showReminderUI(); };
     document.addEventListener('keydown', event => {
@@ -6518,7 +6607,7 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('copy-speech-diagnostics').onclick = async () => {
         const data = await ipcRenderer.invoke('speech-diagnostics');
         window.cortana.copyDiagnostics(JSON.stringify(data, null, 2));
-        document.getElementById('speech-diagnostics-status').textContent = 'Copied environment, speech stages and error codes. No API keys or recognized speech are included.';
+        document.getElementById('speech-diagnostics-status').textContent = localize('Copied environment, speech stages and error codes. No API keys or recognized speech are included.');
     };
     document.getElementById('recognition-mode-select').onchange = async event => {
         const generation = ++speechSettingsRevision;

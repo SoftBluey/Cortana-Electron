@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
+const { localize, plural } = require('../lib/i18n');
 const fs = require('node:fs');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
 const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
@@ -9,7 +10,7 @@ function fixture() {
   const calls = [];
   const save = name => (...args) => calls.push([name, ...args]);
   const context = vm.createContext({
-    CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
+    localize, plural, CortanaI18n: require('../lib/i18n'), CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
     CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), showMyDay: () => calls.push(['day']),
     startTimer: save('timer'), cancelNamedTimer: save('cancel'), showTimersPanel: save('timers'),
     handleCollectionCommand: save('collection'), handleListCommand: save('list'), showReminderUI: save('remind'),

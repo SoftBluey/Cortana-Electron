@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SpeechController, bounded, errorDetails } = require('../lib/speech-controller');
+const { SpeechController, bounded, errorDetails, displayMessage } = require('../lib/speech-controller');
+const i18n = require('../lib/i18n');
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
@@ -415,4 +416,21 @@ test('wake listening re-arms by itself after a cancel or manual start whose rele
   assert.equal(f.controller.active?.kind, 'wake');
   assert.equal(captures, 3);
   await f.controller.shutdown();
+
+});
+
+test('wake failure text is translated for display but keeps stage prefixes and unknown errors', () => {
+  const missing = 'model-loading: The offline speech model is missing tokens.txt.';
+  assert.equal(displayMessage(missing), missing);
+  i18n.use({ 'The offline speech model is missing {file}.': 'Dem Sprachmodell fehlt {file}.',
+    'Local speech was cancelled.': 'Lokale Spracherkennung abgebrochen.',
+    'Wake session ended: {status}': 'Wake-Sitzung beendet: {status}',
+    'The microphone could not continue ({code}). Check the microphone connection and the selected input device.': 'Mikrofon gestoppt ({code}).' }, 'de');
+  try {
+    assert.equal(displayMessage(missing), 'model-loading: Dem Sprachmodell fehlt tokens.txt.');
+    assert.equal(displayMessage('Local speech was cancelled.'), 'Lokale Spracherkennung abgebrochen.');
+    assert.equal(displayMessage('Wake session ended: TimeoutExceeded'), 'Wake-Sitzung beendet: TimeoutExceeded');
+    assert.equal(displayMessage('Speech compilation: Failed (3)'), 'Speech compilation: Failed (3)');
+    assert.equal(displayMessage('The microphone could not continue (EIO). Check the microphone connection and the selected input device.'), 'Mikrofon gestoppt (EIO).');
+  } finally { i18n.use(null); }
 });

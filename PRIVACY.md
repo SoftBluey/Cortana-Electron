@@ -12,10 +12,10 @@ Cortana keeps your Notebook and settings on your PC. Some features send informat
 
 | Feature | What the app sends |
 | --- | --- |
-| Optional AI | When enabled, the app sends the query, configured system instructions and model name to the selected endpoint. If you supplied an API key, it goes in the authorization header. AI is off by default. You can turn it off again or select a local server such as Ollama or LM Studio. |
-| Search | Google can receive unfinished text for search suggestions, independently of the browser search engine. Embedded results send your query to DuckDuckGo. Browser searches send it to the engine you selected. |
-| Weather and air quality | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and, for weather, your unit choices. Time lookups for cities use local data. |
-| Wikipedia and file search | Wikipedia receives the article query and the title used for the extract lookup. The optional Everything integration sends file search queries to the Everything service on localhost. |
+| Optional AI | When enabled, the app sends the query, configured system instructions and model name to the selected endpoint. When the app language is not English, the instructions also ask for replies in that language. If you supplied an API key, it goes in the authorization header. AI is off by default. You can turn it off again or select a local server such as Ollama or LM Studio. |
+| Search | Google can receive unfinished text for search suggestions, independently of the browser search engine. Embedded results send your query to DuckDuckGo. Browser searches send it to the engine you selected. When the app language is not English, Google suggestions, DuckDuckGo results and Bing, Google and DuckDuckGo browser searches also receive the language code. |
+| Weather and air quality | Open-Meteo receives the city you ask about or the city saved in your profile, followed by the resolved coordinates and, for weather, your unit choices. When the app language is not English, the city lookup also sends the language code. Time lookups for cities use local data. |
+| Wikipedia and file search | Wikipedia in the app language receives the article query and the title used for the extract lookup. The optional Everything integration sends file search queries to the Everything service on localhost. |
 | Updates and external links | The app checks GitHub for the latest stable release shortly after launch, every six hours while running, after a missed check on resume and when you check manually. Failed checks retry with increasing delays. Dismissing an update stores the version locally. You can open the release page in your browser or copy its URL to the clipboard. Opening external links also connects your browser to those sites. |
 
 Each online service handles the information it receives under its own terms and privacy policy.

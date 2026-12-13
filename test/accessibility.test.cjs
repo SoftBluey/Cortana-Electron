@@ -5,6 +5,8 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8').replace(/\r\n/g, '\n');
 const css = fs.readFileSync(require.resolve('../style.css'), 'utf8');
 const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+const { localize } = require('../lib/i18n');
+const CortanaVoicePolicy = require('../lib/voice-policy');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 
 // Declarations of the first rule whose selector list contains `selector`.
@@ -168,7 +170,7 @@ test('the open Notebook keeps the covered results pane out of the Tab order', ()
   const sidebar = element('notebook-sidebar'), elements = { 'notebook-sidebar': sidebar };
   const animationContainer = element('animation-container'), reminderContainer = element('reminder-container');
   const context = vm.createContext({
-    animationContainer, reminderContainer, searchBar: element('search-bar'), firstRun: null, _stopSpeechFromOutside: null,
+    localize, animationContainer, reminderContainer, searchBar: element('search-bar'), firstRun: null, _stopSpeechFromOutside: null,
     assistantRequestGeneration: 0, blurCleanupTimer: 0, firstRunNeeded: false, collectionView: 0,
     notebookPage: 'overview', notebookPreviousFocus: null, document: { activeElement: null, getElementById: id => (elements[id] ??= element(id)) },
     ipcRenderer: { send() {} }, cancelSpeechOutput() {}, resetSearchInput() {}, closeSettings() {}, setNavigationPage() {},
@@ -198,7 +200,7 @@ test('Linux Settings hides guidance for Windows-only Everything search and the Z
   const run = (isLinux, names) => {
     const voiceWarning = element('voice-warning');
     vm.runInNewContext(tts + ';setupTTS()', {
-      isLinux, voiceWarning, voiceSelect: element(), preferredVoiceName: 'Microsoft Zira', availableVoices: [], currentVoice: null,
+      isLinux, voiceWarning, CortanaVoicePolicy, localize, voiceSelect: element(), preferredVoiceName: 'Microsoft Zira', availableVoices: [], currentVoice: null,
       window: { speechSynthesis: { getVoices: () => names.map(name => ({ name, lang: 'en-US' })) } },
       document: { createElement: () => element() }, saveSetting() {}, findDefaultVoice: voices => voices[0], resolveVoice: voices => voices[0],
     });

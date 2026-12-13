@@ -29,20 +29,33 @@ commands so they keep their original process and exit status.
 ## Translations
 
 Interface text is translated through `locales/*.json`. `locales/en.json` is the
-English source: each key is the exact text shown in `index.html` (or passed to
-`localize('...')` in `renderer.js`), and its value is the same text. After
-changing interface text, run `node scripts/extract-strings.cjs` to regenerate it;
-`npm test` fails while it is out of date. Other files, such as `de.json` or
-`pt_BR.json`, hold translated values for the same keys. Cortana picks the file
-matching the system language and falls back to English for any missing or empty
-string.
+English source: each key is the exact English text, and its value is the same
+text. Keys come from `index.html` and from literal `localize('...')` and
+`plural('...', '...', count)` calls in `renderer.js`, `main.js`, `preload.js`
+and `lib/`. After changing user-facing text, run
+`node scripts/extract-strings.cjs` to regenerate it; `npm test` fails while it
+is out of date.
 
-Only English ships so far. Translation currently covers the interface markup
-and text passed through `localize()`. Spoken replies, command phrases and voice
-recognition are still English. To contribute without a website, submit a pull
-request with a UTF-8 JSON object such as `locales/de.json`. Keep the English keys
-and placeholders such as `{version}` and `{time}` intact. Translate the values
-as plain text. A partial file is fine.
+- Use whole sentences with named placeholders, such as
+  `localize('Added {item} to your {list} list.', { item, list })`. Never join
+  translated fragments, because word order differs between languages.
+- Use `plural('{count} minute', '{count} minutes', count)` for counts. Plural
+  keys get `#one`, `#few`, `#many` and `#other` variants so languages such as
+  Polish can use all their forms.
+- Format dates and numbers with `CortanaI18n.locale()`.
+- The first argument must be a string literal so the extractor can find it.
+  Keep stored values, IDs, logs and user content untranslated.
+
+Cortana uses the Language setting, or the system language when it is set to
+Automatic, and falls back to English for any missing or empty string. Changing
+the language restarts Cortana.
+
+Only English ships so far. Translation covers the interface and everything
+passed through `localize()` and `plural()`; voice commands are still recognised
+only in English. To contribute without a website, submit a pull request with a
+UTF-8 JSON object such as `locales/de.json`. Keep the English keys and
+placeholders such as `{version}` and `{time}` intact. Translate the values as
+plain text. A partial file is fine.
 
 ### Running a translation website
 

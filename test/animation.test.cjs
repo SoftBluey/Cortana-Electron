@@ -115,7 +115,7 @@ test('offline weather gives useful feedback without starting a network request',
   const weather = source.slice(source.indexOf('async function getWeather('), source.indexOf('function getWeatherDescription('));
   let requests = 0, message = '';
   await vm.runInNewContext(weather + ';getWeather("Chicago");', {
-    assistantRequestGeneration: 0,
+    assistantRequestGeneration: 0, localize: require('../lib/i18n').localize,
     navigator: { onLine: false }, fetch: () => { requests++; }, onActionFinished() {},
     displayAndSpeak: value => { message = value; },
   });
@@ -177,7 +177,7 @@ test('an interrupted Miantuan exit cannot start a stale reply or leak into Corta
 test('weather and air quality start thinking before the location lookup resolves', async () => {
   const lookup = source.slice(source.indexOf('async function findWeatherPlace('), source.indexOf('async function getAirQuality('));
   const events = [];
-  const context = { assistantRequestGeneration: 1, AbortSignal, AnimationState: { THINKING: 'thinking' },
+  const context = { assistantRequestGeneration: 1, AbortSignal, AnimationState: { THINKING: 'thinking' }, CortanaI18n: require('../lib/i18n'),
     anim: { goToState: state => events.push(state) },
     fetch: async () => { events.push('fetch'); context.assistantRequestGeneration++; return {}; } };
   await vm.runInNewContext(lookup + ';findWeatherPlace("London", 1)', context);

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const vm = require('node:vm');
 const { fetchLatestRelease } = require('../lib/updater');
+const CortanaI18n = require('../lib/i18n');
 
 const source = fs.readFileSync(require.resolve('../main.js'), 'utf8').replace(/\r\n/g, '\n');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -20,7 +21,9 @@ const bodies = {
 };
 
 async function fixture({ lookupDelay = 0 } = {}) {
+  const requested = [];
   const server = http.createServer((req, res) => {
+    let posted = ''; req.on('data', chunk => { posted += chunk; }).on('end', () => { if (posted) requested.push(posted); });
     const body = Buffer.from(Object.entries(bodies).find(([prefix]) => req.url.startsWith(prefix))[1]);
     const split = body.indexOf(0xc3) + 1;
     res.write(body.subarray(0, split));
@@ -35,14 +38,14 @@ async function fixture({ lookupDelay = 0 } = {}) {
   const https = {
     get: (url, options, callback) => {
       if (typeof options === 'function') [options, callback] = [{}, options];
-      const target = new URL(url);
+      const target = new URL(url); requested.push(url);
       return http.get(`http://fixture.test:${port}${target.pathname}${target.search}`, { ...options, agent, lookup }, callback);
     },
     request: (options, callback) => http.request({ ...options, hostname: 'fixture.test', port, agent, lookup }, callback),
   };
   const handlers = {};
   const context = {
-    https, Buffer, URL, setTimeout, clearTimeout, console: { error() {} }, isLinux: false, APP_VERSION: '0.0.1',
+    https, Buffer, URL, CortanaI18n, setTimeout, clearTimeout, console: { error() {} }, localize: CortanaI18n.localize, isLinux: false, APP_VERSION: '0.0.1',
     parseDuckDuckGoHTML: html => html, ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
     http: { request: (options, callback) => http.request({ ...options, hostname: '127.0.0.1' }, callback) },
   };
@@ -57,7 +60,7 @@ async function fixture({ lookupDelay = 0 } = {}) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
   return {
-    port, handlers, ...context, fetchLatestRelease: () => fetchLatestRelease('0.0.1', null, https),
+    port, handlers, requested, ...context, fetchLatestRelease: () => fetchLatestRelease('0.0.1', null, https),
     close: () => { agent.destroy(); server.closeAllConnections(); server.close(); },
   };
 }
@@ -84,4 +87,18 @@ test('a slow name lookup does not cut update, search and Wikipedia requests shor
     assert.equal(await f.fetchDuckDuckGoResults('zurich'), '<p>Zürich café</p>');
     assert.equal((await f.handlers['wikipedia-lookup']({}, 'Zurich')).success, true);
   } finally { f.close(); }
+});
+
+test('search, suggestion and Wikipedia requests carry the app language outside English', async () => {
+  const f = await fixture();
+  CortanaI18n.use({}, 'de');
+  try {
+    await f.fetchDuckDuckGoResults('zurich');
+    await f.handlers['search-suggestions']({}, 'z');
+    const wiki = await f.handlers['wikipedia-lookup']({}, 'Zurich');
+    assert.equal(wiki.url, 'https://de.wikipedia.org/wiki/Z%C3%BCrich');
+    assert.ok(f.requested.includes('q=zurich&kl=de-de'));
+    assert.ok(f.requested.some(url => url.endsWith('q=z&hl=de')));
+    assert.ok(f.requested.filter(url => url.startsWith('https://de.wikipedia.org/w/api.php')).length === 2);
+  } finally { CortanaI18n.use({}, 'en'); f.close(); }
 });

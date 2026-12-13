@@ -21,6 +21,36 @@ function hasControlChars(str) {
 
 const isLinux = process.platform === 'linux';
 const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath() : undefined;
+const CortanaI18n = require('./lib/i18n');
+const { localize, plural } = CortanaI18n;
+// The language comes from the saved setting, or the system languages when it is 'auto'.
+const LOCALES_FOLDER = path.join(__dirname, 'locales');
+// Every bundled locale file ("de", "pt_BR"), so a new translation works without code changes.
+const availableLanguages = (() => {
+  // require('fs') here: fssync is declared further down, and reading it this early would throw.
+  try { return require('fs').readdirSync(LOCALES_FOLDER).filter(name => /^[a-z]{2,3}(?:[-_][A-Za-z\d]+)*\.json$/i.test(name)).map(name => name.slice(0, -5)); }
+  catch (error) { console.error('Could not list translations; using English:', error.message); return ['en']; }
+})();
+let translations = { language: 'en', messages: {}, available: availableLanguages };
+function loadTranslations() {
+  const folder = LOCALES_FOLDER;
+  try {
+    const available = availableLanguages;
+    const chosen = settings?.language && settings.language !== 'auto' ? [settings.language] : app.getPreferredSystemLanguages();
+    const language = CortanaI18n.pickLocale(chosen, available);
+    const messages = {};
+    if (language !== 'en') {
+      for (const [key, value] of Object.entries(JSON.parse(fssync.readFileSync(path.join(folder, `${language}.json`), 'utf8')))) {
+        if (typeof value === 'string' && value) messages[key] = value;
+      }
+    }
+    translations = { language, messages, available };
+  } catch (error) {
+    console.error('Failed to load translations; using English:', error.message);
+    translations = { language: 'en', messages: {}, available: availableLanguages };
+  }
+  CortanaI18n.use(translations.messages, translations.language);
+}
 
 function relaunch(extraArgs = []) {
   // Electron's default relaunch is retained for Windows and unpacked apps.
@@ -174,11 +204,11 @@ function registerAssistantHotkey(accelerator) {
       showWindow();
       if (settings.hotkeyStartsListening) mainWindow.webContents.send('activate-assistant');
     });
-    if (!registered) return { success: false, error: isLinux ? 'This shortcut is already in use. Choose a different combination.' : 'This shortcut is already in use by Windows or another app. Choose a different combination.' };
+    if (!registered) return { success: false, error: isLinux ? localize('This shortcut is already in use. Choose a different combination.') : localize('This shortcut is already in use by Windows or another app. Choose a different combination.') };
     if (registeredHotkey) globalShortcut.unregister(registeredHotkey);
     registeredHotkey = accelerator;
     return { success: true, accelerator };
-  } catch (_) { return { success: false, error: 'That shortcut is not valid. Record another combination, such as Ctrl+Shift+C.' }; }
+  } catch (_) { return { success: false, error: localize('That shortcut is not valid. Record another combination, such as Ctrl+Shift+C.') }; }
 }
 
 // Electron script entry points otherwise report Electron's own version.
@@ -207,10 +237,13 @@ const alerts = createAlerts({
 
 function offerAlert(kind, label, sound) {
   const loop = settings.ringUntilDismissed;
-  const title = kind === 'timer' ? 'Timer' : 'Reminder';
+  const title = kind === 'timer' ? localize('Timer') : localize('Reminder');
+  const name = notebook.profile?.name.trim();
+  // Alarms are stored with the English text 'Alarm'; localize it only for display.
+  const shown = kind === 'reminder' && label === 'Alarm' ? localize('Alarm') : label;
   const message = kind === 'timer'
-    ? (label ? label + ": time's up!" : "Time's up!")
-    : (notebook.profile?.name.trim() ? notebook.profile.name.trim() + ', ' : '') + "it's time for: " + label;
+    ? (shown ? localize("{label}: time's up!", { label: shown }) : localize("Time's up!"))
+    : name ? localize("{name}, it's time for: {label}", { name, label: shown }) : localize("it's time for: {label}", { label: shown });
   if (Notification.isSupported()) {
     const notification = new Notification({
       title,
@@ -272,7 +305,7 @@ const DEFAULT_SETTINGS = {
   ringUntilDismissed: false,
   ttsEngine: "edge",
   edgeVoice: "en-US-JennyNeural",
-  timeFormat: "12",
+  timeFormat: "auto",
   weatherUnits: "metric",
   openaiApiKey: "",
   aiEnabled: false,
@@ -291,6 +324,7 @@ const DEFAULT_SETTINGS = {
   closeToTray: true,
   assistantHotkey: "",
   hotkeyStartsListening: false,
+  language: 'auto',
 };
 
 let settings = {
@@ -402,28 +436,28 @@ const MAX_TIMER_MS = 30 * 24 * 60 * 60 * 1000;
 
 function validateReminderInput({ reminder, reminderTime, sound, recurrence = null }) {
   if (typeof reminder !== 'string' || !reminder.trim()) {
-    return { success: false, error: 'Please enter something to be reminded about.' };
+    return { success: false, error: localize('Please enter something to be reminded about.') };
   }
 
   if (typeof reminderTime !== 'string') {
-    return { success: false, error: 'Please choose a valid reminder time.' };
+    return { success: false, error: localize('Please choose a valid reminder time.') };
   }
 
-  if (!validRecurrence(recurrence)) return {success:false,error:'Choose a supported repeat schedule.'};
+  if (!validRecurrence(recurrence)) return {success:false,error:localize('Choose a supported repeat schedule.')};
   const timestamp = Date.parse(reminderTime);
   if (!Number.isFinite(timestamp)) {
-    return { success: false, error: 'Please choose a valid reminder time.' };
+    return { success: false, error: localize('Please choose a valid reminder time.') };
   }
 
   if (timestamp <= Date.now()) {
-    return { success: false, error: 'Reminder time must be in the future.' };
+    return { success: false, error: localize('Reminder time must be in the future.') };
   }
   if (recurrence === 'weekdays' && [0,6].includes(new Date(timestamp).getDay())) {
-    return {success:false,error:'Choose a weekday for the first reminder.'};
+    return {success:false,error:localize('Choose a weekday for the first reminder.')};
   }
 
   if (sound !== undefined && typeof sound !== 'string') {
-    return { success: false, error: 'Invalid reminder sound.' };
+    return { success: false, error: localize('Invalid reminder sound.') };
   }
 
   return {
@@ -592,7 +626,7 @@ function createReminder(value) {
       scheduleReminder(reminder);
       return { success: true, reminder: { id, text, time, sound, recurrence } };
     } catch (_) {
-      return { success: false, error: 'The reminder could not be saved.' };
+      return { success: false, error: localize('The reminder could not be saved.') };
     }
   });
 }
@@ -654,7 +688,8 @@ const VALID_ENUMS = {
   recognitionMode: ['dictation', 'commands'],
   searchEngine: ['bing', 'duckduckgo', 'google', 'brave', 'ecosia'],
   ttsEngine: ['edge', 'system'],
-  timeFormat: ['12', '24'],
+  timeFormat: ['auto', '12', '24'],
+  language: ['auto', ...availableLanguages],
   weatherUnits: ['metric', 'imperial'],
   orbSkin: ['cortana', 'miantuan'],
   idleGreetingMode: ['random', 'specific', 'custom'],
@@ -871,6 +906,7 @@ if (gotTheLock) {
   iconPath = path.join(assetsPath, isLinux ? "cortana-linux.png" : "icon.ico");
 
   await loadSettings();
+  loadTranslations();
   const timerFile=path.join(app.getPath('userData'),'timers.json');
   timers=createTimers({read:async()=>JSON.parse(await fs.readFile(timerFile,'utf8')),
     write:values=>atomicWriteFile(timerFile,JSON.stringify(values,null,2)),
@@ -972,7 +1008,7 @@ if (gotTheLock) {
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents ||
       event.senderFrame !== mainWindow.webContents.mainFrame) {
       logSpeech('local-inputs-rejected', { reason: 'untrusted-frame' });
-      return { success: false, error: 'Microphones can only be listed from Cortana.' };
+      return { success: false, error: localize('Microphones can only be listed from Cortana.') };
     }
     try {
       const inputs = await getLocalSpeechInputs({ fork: utilityProcess.fork });
@@ -980,7 +1016,9 @@ if (gotTheLock) {
         wakeModelAvailable: modelAvailable(wakeModelDirectory(app.isPackaged, process.resourcesPath), WAKE_FILES) };
     } catch (error) {
       logSpeech('local-inputs-failed', errorDetails(error));
-      return { success: false, error: 'Could not list microphones. Check the local speech installation and Windows Sound settings.' };
+      return { success: false, error: isLinux
+        ? localize('Could not list microphones. Check the local speech installation and your system sound settings.')
+        : localize('Could not list microphones. Check the local speech installation and Windows Sound settings.') };
     }
   });
   ipcMain.on('hey-cortana-toggle', (_event, enabled) => speech.setWake(enabled).catch(error => logSpeech('wake-toggle-failed', errorDetails(error))));
@@ -1190,7 +1228,8 @@ function fetchDuckDuckGoResults(query) {
   return new Promise((resolve, reject) => {
     // Limit query length
     const safeQuery = query.length > 1024 ? query.slice(0, 1024) : query;
-    const postData = `q=${encodeURIComponent(safeQuery)}`;
+    const language = CortanaI18n.current();
+    const postData = `q=${encodeURIComponent(safeQuery)}` + (language === 'en' ? '' : `&kl=${language}-${language}`);
     const options = {
       hostname: "html.duckduckgo.com",
       path: "/html/",
@@ -1328,6 +1367,7 @@ function registerIpcHandlers() {
   ipcMain.on("get-is-packaged", (event) => {
     event.returnValue = app.isPackaged;
   });
+  ipcMain.on('get-translations', event => { event.returnValue = translations; });
 
   ipcMain.on('hide-window', event => {
     if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
@@ -1368,7 +1408,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle("ask-openai", async (event, query) => {
     if (typeof query !== 'string' || !query.trim()) {
-      return { success: false, error: 'Empty query.' };
+      return { success: false, error: localize('Empty query.') };
     }
 
     const apiKey = settings.openaiApiKey;
@@ -1377,10 +1417,10 @@ function registerIpcHandlers() {
     const systemPrompt = settings.aiSystemPrompt || DEFAULT_SETTINGS.aiSystemPrompt;
 
     if (typeof model !== 'string' || !model.trim()) {
-      return { success: false, error: 'Invalid model.' };
+      return { success: false, error: localize('Invalid model.') };
     }
     if (typeof systemPrompt !== 'string') {
-      return { success: false, error: 'Invalid system prompt.' };
+      return { success: false, error: localize('Invalid system prompt.') };
     }
 
     let urlObj;
@@ -1388,22 +1428,23 @@ function registerIpcHandlers() {
       urlObj = normalizeEndpoint(apiUrl);
       apiUrl = urlObj.toString();
     } catch (_) {
-      return { success: false, error: 'Invalid AI API URL.' };
+      return { success: false, error: localize('Invalid AI API URL.') };
     }
 
     if (!['http:', 'https:'].includes(urlObj.protocol)) {
-      return { success: false, error: 'AI API URL must use http or https.' };
+      return { success: false, error: localize('AI API URL must use http or https.') };
     }
 
     const isLocal = isLoopback(apiUrl);
     if (!apiKey && !isLocal) {
-      return { success: false, error: "No API key configured. Add your key in Settings > AI." };
+      return { success: false, error: localize("No API key configured. Add your key in Settings > AI.") };
     }
 
     const body = JSON.stringify({
       model,
       messages: [
-        { role: "system", content: systemPrompt },
+        // The saved prompt stays untouched; replies follow the app language (named in English for the model).
+        { role: "system", content: CortanaI18n.current() === 'en' ? systemPrompt : `${systemPrompt}\n\nReply in ${new Intl.DisplayNames(['en'], { type: 'language' }).of(CortanaI18n.current())}.` },
         { role: "user", content: query.trim() },
       ],
       max_tokens: 500,
@@ -1523,14 +1564,14 @@ function registerIpcHandlers() {
         return { success: true, text: data.choices[0].message.content.trim() };
       }
 
-      return { success: false, error: 'Your AI provider did not return an answer. Check the model in Settings and try again.' };
+      return { success: false, error: localize('Your AI provider did not return an answer. Check the model in Settings and try again.') };
     } catch (error) {
       const message = error.code === 'ECONNREFUSED' && isLocal
-        ? 'Your local AI server is not running at this address. Start it and check the server address and model in Settings.' :
-        [401, 403].includes(error.status) ? 'Your AI provider did not accept the request. Check your API key and model access in Settings.' :
-        error.status === 429 ? 'Your AI provider has reached its usage limit. Wait a little or check your account with the provider.' :
-        [400, 404].includes(error.status) ? 'Your AI provider could not use these settings. Check the model and server address in Settings.' :
-        'Could not get an answer from your AI provider. Check your connection and provider settings, then try again.';
+        ? localize('Your local AI server is not running at this address. Start it and check the server address and model in Settings.') :
+        [401, 403].includes(error.status) ? localize('Your AI provider did not accept the request. Check your API key and model access in Settings.') :
+        error.status === 429 ? localize('Your AI provider has reached its usage limit. Wait a little or check your account with the provider.') :
+        [400, 404].includes(error.status) ? localize('Your AI provider could not use these settings. Check the model and server address in Settings.') :
+        localize('Could not get an answer from your AI provider. Check your connection and provider settings, then try again.');
       return { success: false, error: message };
     }
   });
@@ -1540,16 +1581,16 @@ function registerIpcHandlers() {
     recordingAssistantShortcut = recording && isSettingsVisible && mainWindow.isFocused();
   });
   ipcMain.handle('set-assistant-hotkey', async (_event, accelerator) => {
-    if (typeof accelerator !== 'string') return { success: false, error: 'Record a shortcut such as Ctrl+Shift+C.' };
+    if (typeof accelerator !== 'string') return { success: false, error: localize('Record a shortcut such as Ctrl+Shift+C.') };
     accelerator = parseShortcut(accelerator);
-    if (!validateSettingValue('assistantHotkey', accelerator)) return { success: false, error: 'Invalid keyboard shortcut.' };
+    if (!validateSettingValue('assistantHotkey', accelerator)) return { success: false, error: localize('Invalid keyboard shortcut.') };
     const previous = registeredHotkey;
     const result = registerAssistantHotkey(accelerator);
     if (!result.success) return result;
     const saved = await saveSettings({ assistantHotkey: accelerator });
     if (!saved.success) {
       const restored = registerAssistantHotkey(previous);
-      return { ...saved, error: restored.success ? saved.error : saved.error + ' The previous shortcut could not be restored; apply it again.' };
+      return { ...saved, error: restored.success ? saved.error : localize('{error} The previous shortcut could not be restored; apply it again.', { error: saved.error }) };
     }
     return result;
   });
@@ -1557,7 +1598,7 @@ function registerIpcHandlers() {
   ipcMain.handle('search-suggestions', async (_event, query) => {
     if (typeof query !== 'string' || query.length > 512 || !query.trim()) return [];
     return new Promise(resolve => {
-      const req=https.get('https://suggestqueries.google.com/complete/search?client=chrome&q='+encodeURIComponent(query),res=>{
+      const req=https.get('https://suggestqueries.google.com/complete/search?client=chrome&q='+encodeURIComponent(query)+(CortanaI18n.current()==='en'?'':'&hl='+CortanaI18n.current()),res=>{
         let data=''; res.setEncoding('utf8'); res.on('data',chunk=>{ data+=chunk; if(data.length>65536)req.destroy(); });
         res.on('error',()=>resolve([])); res.on('end',()=>{try{const values=JSON.parse(data)[1];resolve(Array.isArray(values)?values.filter(v=>typeof v==='string').slice(0,4):[]);}catch{resolve([]);}});
       }); req.on('error',()=>resolve([])); req.setTimeout(3000,()=>{req.destroy();resolve([]);});
@@ -1569,13 +1610,13 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('get-notebook', () => notebook);
   ipcMain.handle('save-notebook', async (_event, value) => {
-    if (!notebookWritable) return { success: false, error: 'Your Notebook could not be read safely. The original file has been kept; check it before saving changes.' };
-    if (!validNotebook(value)) return { success: false, error: 'Invalid notebook data or maximum size exceeded.' };
+    if (!notebookWritable) return { success: false, error: localize('Your Notebook could not be read safely. The original file has been kept; check it before saving changes.') };
+    if (!validNotebook(value)) return { success: false, error: localize('Invalid notebook data or maximum size exceeded.') };
     try {
       await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(value, null, 2));
       notebook = value;
       return { success: true };
-    } catch (error) { return { success: false, error: 'Could not save your Notebook on this computer. Your changes are still here; check the data folder and try again.' }; }
+    } catch (error) { return { success: false, error: localize('Could not save your Notebook on this computer. Your changes are still here; check the data folder and try again.') }; }
   });
   ipcMain.handle('speech-diagnostics', async () => ({ environment: await speechEnvironment(),
     audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
@@ -1587,9 +1628,13 @@ function registerIpcHandlers() {
       });
     }), capabilities: speech?.capabilities(), events: diagnosticEvents, logPath: diagnosticsFile }));
   ipcMain.handle('open-local-folder', async (_event, name) => {
-    if (!['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'home'].includes(name)) return { success: false, error: 'Unknown local folder.' };
+    if (!['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'home'].includes(name)) return { success: false, error: localize('Unknown local folder.') };
     const error = await shell.openPath(app.getPath(name));
-    return error ? { success: false, error } : { success: true };
+    if (error) {
+      console.warn('[open-local-folder]', error);
+      return { success: false, error: localize("I couldn't open that folder.") };
+    }
+    return { success: true };
   });
 
   ipcMain.handle("get-settings", async () => {
@@ -1598,7 +1643,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('set-startup', async (_event, enabled) => {
-    if (typeof enabled !== 'boolean') return { ...startup.status(), error: 'Invalid startup setting.' };
+    if (typeof enabled !== 'boolean') return { ...startup.status(), error: localize('Invalid startup setting.') };
     return startup.change(enabled, saveSettings);
   });
 
@@ -1609,7 +1654,7 @@ function registerIpcHandlers() {
         typeof value === typeof DEFAULT_SETTINGS[key] && validateSettingValue(key, value));
   }
   async function setSettings(patch) {
-    if (!validSettingsPatch(patch)) return { success: false, error: 'That setting could not be saved. Check the value and try again.' };
+    if (!validSettingsPatch(patch)) return { success: false, error: localize('That setting could not be saved. Check the value and try again.') };
     const result = await saveSettings(Object.hasOwn(patch, 'recognitionEngine')
       ? { ...patch, recognitionEngineSelected: true } : patch);
     if (!result.success) return result;
@@ -1618,12 +1663,13 @@ function registerIpcHandlers() {
       try { await speech.engineChanged(); }
       catch (error) {
         logSpeech('engine-change-failed', errorDetails(error));
-        speechWarning = 'Your preference was saved, but the previous microphone session could not stop. Restart Cortana before using voice input.';
+        speechWarning = localize('Your preference was saved, but the previous microphone session could not stop. Restart Cortana before using voice input.');
       }
       mainWindow?.webContents.send('speech-force-stop');
     }
     if (Object.hasOwn(patch, 'heyCortana')) await speech.setWake(patch.heyCortana).catch(error => logSpeech('wake-toggle-failed', errorDetails(error)));
-    if (Object.hasOwn(patch, 'isMovable')) {
+    if (Object.hasOwn(patch, 'language')) loadTranslations();
+    if (Object.hasOwn(patch, 'isMovable') || Object.hasOwn(patch, 'language')) {
       relaunch();
       app.quit();
     }
@@ -1707,7 +1753,7 @@ function validateCustomActions(actions) {
 
 ipcMain.handle("set-custom-actions", async (event, actions) => {
     if (!validateCustomActions(actions)) {
-      return { success: false, error: 'Invalid custom actions format.' };
+      return { success: false, error: localize('Invalid custom actions format.') };
     }
     return await saveSettings({ customActions: actions });
   });
@@ -1725,8 +1771,8 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
       reminders = previousReminders;
       const restored = await saveSettings(previousSettings, true);
       return { success: false, error: restored.success
-        ? 'Could not reset reminders. Your settings and reminders have been kept. Check the data folder and try again.'
-        : 'The reset could not finish. Reminders have been kept, but some settings may have changed. Check the data folder before trying again.' };
+        ? localize('Could not reset reminders. Your settings and reminders have been kept. Check the data folder and try again.')
+        : localize('The reset could not finish. Reminders have been kept, but some settings may have changed. Check the data folder before trying again.') };
     }
     previousReminders.forEach(clearReminderTimeout);
     await speech.setWake(false).catch(error => logSpeech('reset-wake-stop-failed', errorDetails(error)));
@@ -1858,15 +1904,15 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     if (isLinux || !isSafeFallbackAppName(appName)) {
       return {
         success: false,
-        error: 'Invalid application name.',
+        error: localize('Invalid application name.'),
       };
     }
 
     const target = appName.trim();
-    if (!/^[a-z0-9_.-]+(?:\.exe)?$/i.test(target)) return { success: false, error: 'Choose a Start Menu application, configured shortcut, or executable name.' };
+    if (!/^[a-z0-9_.-]+(?:\.exe)?$/i.test(target)) return { success: false, error: localize('Choose a Start Menu application, configured shortcut, or executable name.') };
     return new Promise(resolve => {
       const child = spawn(target, [], { windowsHide: false, shell: false, detached: true, stdio: 'ignore' });
-      child.once('error', () => resolve({ success: false, error: 'Application could not be opened.' }));
+      child.once('error', () => resolve({ success: false, error: localize('Application could not be opened.') }));
       child.once('spawn', () => { child.unref(); resolve({ success: true }); });
     });
   });
@@ -1927,10 +1973,10 @@ ipcMain.on("open-path", (event, fsPath, failureCommand) => {
 
 ipcMain.handle('run-action-command', (_event, command) => {
   if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || hasControlChars(command)) {
-    return { success: false, error: 'Check the command in this action.' };
+    return { success: false, error: localize('Check the command in this action.') };
   }
   return new Promise(resolve => exec(command, { windowsHide: true }, error => resolve(error
-    ? { success: false, error: (isLinux ? 'Linux' : 'Windows') + ' could not complete this command. Check it in Settings.' }
+    ? { success: false, error: isLinux ? localize('Linux could not complete this command. Check it in Settings.') : localize('Windows could not complete this command. Check it in Settings.') }
     : { success: true })));
 });
 
@@ -2094,11 +2140,11 @@ ipcMain.on("run-special-command", (event, command) => {
     console.warn('[run-special-command] Rejected unknown command:', command);
   });
 
-  const SHOW_DIALOG_OPERATIONS = {
-  reminderAudio: { properties: ['openFile'], filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }] },
-  application: { properties: ['openFile'], filters: [{ name: 'Applications', extensions: isLinux ? ['*'] : ['exe', 'lnk'] }] },
-  default: { properties: ['openFile'], filters: [{ name: 'Files', extensions: ['*'] }] },
-};
+  const showDialogOperations = () => ({
+  reminderAudio: { properties: ['openFile'], filters: [{ name: localize('Audio Files'), extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac'] }] },
+  application: { properties: ['openFile'], filters: [{ name: localize('Applications'), extensions: isLinux ? ['*'] : ['exe', 'lnk'] }] },
+  default: { properties: ['openFile'], filters: [{ name: localize('Files'), extensions: ['*'] }] },
+});
 
 ipcMain.handle("show-open-dialog", async (event, operation) => {
     if (!mainWindow) return;
@@ -2106,7 +2152,8 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     let options;
     if (typeof operation === 'string' && operation) {
       // New-style operation key validated against the allowlist
-      options = SHOW_DIALOG_OPERATIONS[operation] || SHOW_DIALOG_OPERATIONS.default;
+      const operations = showDialogOperations();
+      options = operations[operation] || operations.default;
     } else if (operation && typeof operation === 'object' && !Array.isArray(operation)) {
       // Legacy object form from the pre-context-isolation renderer.
       // Constrain to safe openFile-only dialogs.
@@ -2122,7 +2169,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
           : [],
       };
     } else {
-      options = SHOW_DIALOG_OPERATIONS.default;
+      options = showDialogOperations().default;
     }
 
     const result = await dialog.showOpenDialog(mainWindow, options);
@@ -2136,7 +2183,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
 
   ipcMain.handle('act-on-alert', (event, payload) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
-      return { success: false, error: 'Alert controls are unavailable.' };
+      return { success: false, error: localize('Alert controls are unavailable.') };
     }
     return alerts.act(payload || {});
   });
@@ -2155,7 +2202,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     (event, { id, reminder, reminderTime, sound, recurrence }) => mutateReminders(async () => {
       const reminderIndex = reminders.findIndex((r) => r.id === id);
       if (reminderIndex === -1) {
-        return { success: false, error: 'Reminder not found.' };
+        return { success: false, error: localize('Reminder not found.') };
       }
 
       const validation = validateReminderInput({ reminder, reminderTime, sound, recurrence });
@@ -2181,7 +2228,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
         scheduleReminder(updatedReminder);
       } catch (error) {
         console.error('Failed to update reminder:', error);
-        return { success: false, error: 'The reminder could not be updated.' };
+        return { success: false, error: localize('The reminder could not be updated.') };
       }
 
       return {
@@ -2199,7 +2246,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
 
   ipcMain.handle('remove-reminder', (_event, id) => mutateReminders(async () => {
     const index = reminders.findIndex(reminder => reminder.id === id);
-    if (index < 0) return { success: false, error: 'That reminder is no longer in the list.' };
+    if (index < 0) return { success: false, error: localize('That reminder is no longer in the list.') };
     const removed = reminders[index];
     const next = reminders.filter(item => item !== removed);
     try {
@@ -2208,7 +2255,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
       clearReminderTimeout(removed);
       return { success: true };
     } catch (error) {
-      return { success: false, error: 'Could not delete this reminder. It is still scheduled. Try again.' };
+      return { success: false, error: localize('Could not delete this reminder. It is still scheduled. Try again.') };
     }
   }));
 
@@ -2326,10 +2373,10 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
 
       const match = filtered[0];
       const now = new Date();
-      const formattedTime = now.toLocaleTimeString("en-US", {
+      const formattedTime = now.toLocaleTimeString(CortanaI18n.locale() || 'en-US', {
         hour: "numeric",
         minute: "2-digit",
-        hour12: format !== "24",
+        hour12: format === "24" ? false : format === "12" ? true : undefined,
         timeZone: match.timezone,
       });
 
@@ -2363,6 +2410,11 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
       { ShortName: "en-IE-ConnorNeural", FriendlyName: "Connor (English, IE)", Gender: "Male" },
       { ShortName: "en-IN-NeerjaNeural", FriendlyName: "Neerja (English, IN)", Gender: "Female" },
       { ShortName: "en-IN-PrabhatNeural", FriendlyName: "Prabhat (English, IN)", Gender: "Male" },
+      { ShortName: "es-ES-ElviraNeural", FriendlyName: "Elvira (Spanish, ES)", Gender: "Female" },
+      { ShortName: "de-DE-TanjaNeural", FriendlyName: "Tanja (German, DE)", Gender: "Female" },
+      { ShortName: "fr-FR-YvetteNeural", FriendlyName: "Yvette (French, FR)", Gender: "Female" },
+      { ShortName: "nl-NL-FennaNeural", FriendlyName: "Fenna (Dutch, NL)", Gender: "Female" },
+      { ShortName: "pl-PL-ZofiaNeural", FriendlyName: "Zofia (Polish, PL)", Gender: "Female" },
     ];
   });
 
@@ -2383,6 +2435,11 @@ const VALID_TTS_VOICES = [
   "en-IE-ConnorNeural",
   "en-IN-NeerjaNeural",
   "en-IN-PrabhatNeural",
+  "es-ES-ElviraNeural",
+  "de-DE-TanjaNeural",
+  "fr-FR-YvetteNeural",
+  "nl-NL-FennaNeural",
+  "pl-PL-ZofiaNeural",
 ];
 
 ipcMain.handle('synthesize-windows-tts', async (event, request) => {
@@ -2492,7 +2549,7 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       const args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,'-Action',action];
       if(action==='setvolume')args.push('-Level',String(level));
       execFile('powershell.exe',args,{windowsHide:true,timeout:10000,maxBuffer:32768},(error,stdout)=>{
-        try{resolve(JSON.parse(stdout));}catch{resolve({success:false,error:'Windows could not access the default playback device.'});}
+        try{resolve(JSON.parse(stdout));}catch{resolve({success:false,error:localize('Windows could not access the default playback device.')});}
       });
     }),
   });
@@ -2526,33 +2583,33 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       });
 
       const searchData = await fetchJson(
-        `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json&redirects=resolve`
+        `https://${CortanaI18n.current()}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json&redirects=resolve`
       );
 
       const pageTitle = Array.isArray(searchData) && searchData[1] && searchData[1][0];
-      if (!pageTitle) return { success: false, error: `No Wikipedia article found for "${query}".` };
+      if (!pageTitle) return { success: false, error: localize('No Wikipedia article found for "{query}".', { query }) };
 
       const extractData = await fetchJson(
-        `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(pageTitle)}&redirects=1`
+        `https://${CortanaI18n.current()}.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(pageTitle)}&redirects=1`
       );
 
       if (!extractData || !extractData.query || !extractData.query.pages) {
-        return { success: false, error: "Could not retrieve article content." };
+        return { success: false, error: localize("Could not retrieve article content.") };
       }
 
       const pages = extractData.query.pages;
       const page = pages[Object.keys(pages)[0]];
-      if (!page || !page.extract) return { success: false, error: "Could not extract article content." };
+      if (!page || !page.extract) return { success: false, error: localize("Could not extract article content.") };
 
       let extract = page.extract;
       if (extract.length > 600) {
         extract = extract.substring(0, extract.lastIndexOf(" ", 600)) + "...";
       }
 
-      return { success: true, title: page.title, extract, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle)}` };
+      return { success: true, title: page.title, extract, url: `https://${CortanaI18n.current()}.wikipedia.org/wiki/${encodeURIComponent(pageTitle)}` };
     } catch (error) {
       console.error("Wikipedia lookup failed:", error);
-      return { success: false, error: 'Could not load Wikipedia. Check your connection and try again.' };
+      return { success: false, error: localize('Could not load Wikipedia. Check your connection and try again.') };
     }
   });
 
@@ -2560,7 +2617,7 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
     try {
       const startDate = new Date(dateTime);
       if (!Number.isFinite(startDate.getTime())) {
-        return { success: false, error: 'Invalid date/time.' };
+        return { success: false, error: localize('Invalid date/time.') };
       }
       const endDate = new Date(startDate.getTime() + 60 * 60000);
       const pad = (n) => n.toString().padStart(2, "0");
@@ -2586,10 +2643,12 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       await fs.writeFile(icsPath, ics, { flag: 'wx', mode: 0o600 });
       // Keep the file until the next start: a cold-starting calendar app may read it long after openPath returns.
       const openError = await shell.openPath(icsPath);
-      return openError ? { success: false, error: 'Could not open the calendar file. Choose a calendar app in Windows and try again.' } : { success: true };
+      return openError ? { success: false, error: isLinux
+        ? localize('Could not open the calendar file. Choose a default calendar app in your system settings and try again.')
+        : localize('Could not open the calendar file. Choose a calendar app in Windows and try again.') } : { success: true };
     } catch (error) {
       console.error("Failed to create calendar event:", error);
-      return { success: false, error: 'Could not prepare this calendar event. Try again.' };
+      return { success: false, error: localize('Could not prepare this calendar event. Try again.') };
     }
   });
 }
@@ -2639,9 +2698,9 @@ function createWindow() {
 
   tray = new Tray(iconPath);
   const contextMenu = Menu.buildFromTemplate([
-    { label: "Show Cortana", click: showWindow },
+    { label: localize("Show Cortana"), click: showWindow },
     {
-      label: "Settings",
+      label: localize("Settings"),
       click: () => {
         if (mainWindow) {
           showWindow();
@@ -2653,7 +2712,7 @@ function createWindow() {
     },
     { type: "separator" },
     {
-      label: "Quit",
+      label: localize("Quit"),
       click: () => {
         app.isQuitting = true;
         app.quit();
