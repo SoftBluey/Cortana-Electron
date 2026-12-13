@@ -119,3 +119,32 @@ test('development and diagnostic runs cannot register startup', () => {
   const app = { isPackaged: true, setLoginItemSettings() { throw new Error('Unexpected mutation'); } };
   assert.equal(createStartup(app, { diagnostic: true }).set(true).supported, false);
 });
+test('an unknown preference from unreadable settings leaves startup unchanged', () => {
+  for (const initial of [{}, { openAtLogin: true, executableWillLaunchAtLogin: true }]) {
+    const { startup, calls } = fixture(initial);
+    const before = startup.status();
+    assert.deepEqual(startup.reconcile(null), before);
+    assert.equal(calls.length, 0);
+  }
+});
+test('launching with an unreadable settings file does not register startup from the defaults', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../main.js'), 'utf8');
+  const load = source.slice(source.indexOf('async function loadSettings()'), source.indexOf('function restoreDefaults()'));
+  const reconcileLine = source.match(/const startupStatus = startup\.reconcile\([^;]*\);/)[0];
+  const launch = async code => {
+    const { startup, calls } = fixture();
+    const context = { startup, SETTINGS_FILE: 'settings.json', console: { error() {} },
+      fs: { readFile: async () => { throw Object.assign(new Error(code), { code }); } } };
+    require('node:vm').runInNewContext(`let settings = { openAtLogin: true }, settingsWritable = true;
+      function restoreDefaults() { return settings = { openAtLogin: true }; } async function saveSettings() {}
+      ${load} this.result = loadSettings().then(() => { ${reconcileLine} return startupStatus; });`, context);
+    return { status: await context.result, calls };
+  };
+  for (const code of ['EACCES', 'EPERM', 'EBUSY']) {
+    const { status, calls } = await launch(code);
+    assert.equal(status.state, 'unregistered');
+    assert.equal(calls.length, 0);
+  }
+  // A first launch without a settings file still applies the default.
+  assert.equal((await launch('ENOENT')).status.state, 'enabled');
+});

@@ -613,7 +613,7 @@ async function loadReminders() {
       throw new Error('Reminder file must contain an array');
     }
 
-    reminders = parsed
+    const readable = parsed
       .filter((item) => {
         return (
           item &&
@@ -623,7 +623,13 @@ async function loadReminders() {
           typeof item.time === 'string' &&
           Number.isFinite(Date.parse(item.time)) && validRecurrence(item.recurrence) && validRecurrenceClock(item.recurrenceClock)
         );
-      })
+      });
+    // A later save would drop entries this version cannot read, so keep the whole file.
+    if (readable.length !== parsed.length) {
+      throw new Error('Reminder file contains entries that could not be read');
+    }
+
+    reminders = readable
       .map((item) => ({
         id: item.id,
         text: item.text.trim(),
@@ -999,7 +1005,8 @@ if (gotTheLock) {
 
   registerIpcHandlers();
 
-  const startupStatus = startup.reconcile(settings.openAtLogin);
+  // Defaults after a failed settings read are not the user's choice; keep the current registration.
+  const startupStatus = startup.reconcile(settingsWritable ? settings.openAtLogin : null);
   if (startupStatus.error) console.error('Startup registration failed:', startupStatus.error);
 
   onlineSpeechEnabled = await checkOnlineSpeechEnabled();

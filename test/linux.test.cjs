@@ -238,14 +238,15 @@ test('development runs never write an autostart entry', async t => {
 test('launching an installed build retargets an old portable startup entry and keeps its enabled state', t => {
   const folder = temporary(t);
   const executable = '/opt/Cortana Electron/cortana-electron';
-  for (const enabled of [true, false]) {
-    const file = path.join(folder, enabled + '.desktop');
+  // A null preference comes from settings that could not be read.
+  for (const [enabled, preference] of [[true, true], [false, true], [true, null], [false, null]]) {
+    const file = path.join(folder, enabled + '-' + preference + '.desktop');
     fs.writeFileSync(file, '[Desktop Entry]\nName=Cortana Electron\nExec="/home/test/Old.AppImage" --hidden\n' +
       (enabled ? '' : 'X-GNOME-Autostart-enabled=false\n'));
     const startup = createStartup({ isPackaged: true, ...linux.loginItems('cortana', file) },
       { platform: 'linux', name: 'cortana', executable });
     assert.equal(startup.status().targetChanged, true);
-    assert.equal(startup.reconcile(true).enabled, enabled);
+    assert.equal(startup.reconcile(preference).enabled, enabled);
     assert.equal(startup.status().targetChanged, undefined);
     const written = fs.readFileSync(file, 'utf8');
     assert.match(written, /^TryExec=\/opt\/Cortana Electron\/cortana-electron$/m);
