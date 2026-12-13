@@ -5307,7 +5307,9 @@ async function executeActionSequence(actions) {
 
 const actionNames = { speak: 'Say something', open_app: 'Open an app or file', open_url: 'Open a website', play_sound: 'Play a sound', run_command: 'Run a command' };
 
-function renderActionSequenceUI(actions) {
+function renderActionSequenceUI(actions, focus) {
+    // Rebuilding removes the focused control; restore focus to its replacement.
+    const hadFocus = actionSequenceList.contains(document.activeElement);
     actionSequenceList.innerHTML = '';
     
     actions.forEach((action, index) => {
@@ -5317,6 +5319,7 @@ function renderActionSequenceUI(actions) {
     });
     
     validateAndApplyActionFormState();
+    if (focus && hadFocus) (actionSequenceList.children[focus.index]?.querySelector(focus.selector) || document.getElementById('add-action-to-sequence-btn'))?.focus();
 }
 
 function createActionItemUI(action, index, isLastItem) {
@@ -5337,6 +5340,7 @@ function createActionItemUI(action, index, isLastItem) {
     if (index > 0) {
         const upBtn = document.createElement('button');
         upBtn.innerHTML = '&#xE70E;';
+        upBtn.className = 'action-move-up';
         upBtn.setAttribute('aria-label', 'Move step ' + (index + 1) + ' up');
         upBtn.onclick = () => moveAction(index, -1);
         controls.appendChild(upBtn);
@@ -5345,6 +5349,7 @@ function createActionItemUI(action, index, isLastItem) {
     if (!isLastItem) {
         const downBtn = document.createElement('button');
         downBtn.innerHTML = '&#xE70D;';
+        downBtn.className = 'action-move-down';
         downBtn.setAttribute('aria-label', 'Move step ' + (index + 1) + ' down');
         downBtn.onclick = () => moveAction(index, 1);
         controls.appendChild(downBtn);
@@ -5369,7 +5374,8 @@ function createActionItemUI(action, index, isLastItem) {
         ...actionNames
     };
 
-    if (index > 0) {
+    // Keep a moved Say something step's type so validation can reject its position.
+    if (index > 0 && action.type !== 'speak') {
         delete types.speak;
     }
 
@@ -5382,7 +5388,7 @@ function createActionItemUI(action, index, isLastItem) {
     }
     typeSelect.onchange = () => {
         const actions = getCurrentActionsFromForm();
-        renderActionSequenceUI(actions);
+        renderActionSequenceUI(actions, { index, selector: '.action-item-type-select' });
     };
 
     const valueInput = document.createElement('input');
@@ -5483,14 +5489,17 @@ function getCurrentActionsFromForm() {
 function moveAction(index, direction) {
     let actions = getCurrentActionsFromForm();
     if (index + direction < 0 || index + direction >= actions.length) return;
-    [actions[index], actions[index + direction]] = [actions[index + direction], actions[index]];
-    renderActionSequenceUI(actions);
+    const to = index + direction;
+    [actions[index], actions[to]] = [actions[to], actions[index]];
+    // Keep the same direction's button unless the step has reached that end of the list.
+    const up = direction < 0 ? to > 0 : to === actions.length - 1;
+    renderActionSequenceUI(actions, { index: to, selector: up ? '.action-move-up' : '.action-move-down' });
 }
 
 function removeAction(index) {
     let actions = getCurrentActionsFromForm();
     actions.splice(index, 1);
-    renderActionSequenceUI(actions);
+    renderActionSequenceUI(actions, { index: Math.min(index, actions.length - 1), selector: '.delete' });
 }
 
 let activeAlert = null;
@@ -5862,7 +5871,7 @@ function renderTodos() {
         const label = document.createElement('label'); label.htmlFor = check.id; label.textContent = item.text;
         check.onchange = () => { item.done = check.checked; persistNotebook(); };
         const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = `Delete ${item.text}`; remove.setAttribute('aria-label', `Delete ${item.text}`);
-        remove.onclick = () => { if(current.id==='tasks')notebookData.todos=notebookData.todos.filter(todo=>todo.id!==item.id);else current.items=current.items.filter(todo=>todo.id!==item.id); renderTodos(); persistNotebook(); };
+        remove.onclick = () => { const index=current.items.indexOf(item); if(current.id==='tasks')notebookData.todos=notebookData.todos.filter(todo=>todo.id!==item.id);else current.items=current.items.filter(todo=>todo.id!==item.id); renderTodos(); const buttons=list.querySelectorAll('.notebook-delete'); (buttons[Math.min(index, buttons.length-1)]||document.getElementById('todo-text')).focus(); persistNotebook(); };
         row.append(check, label, remove); list.appendChild(row);
     }
 }
