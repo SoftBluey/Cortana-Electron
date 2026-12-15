@@ -1920,7 +1920,7 @@ async function onSearchInput(event) {
 }
 
 async function generateCategorizedResults(query) {
-    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(query));
+    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(CortanaCommandLanguage.toEnglish(query)));
     if (alertCommand) {
         return [{ name: 'Cortana', items: [{
             type: 'cortana', title: alertCommand.action === 'dismiss' ? localize('Dismiss alert') : localize('Snooze alert'),
@@ -5346,7 +5346,7 @@ const commands = [
 // Direct queries and explicit built-in search results must agree. Only built-ins
 // see the normalized phrase. Custom actions, AI and web search use the original.
 function matchBuiltIn(query) {
-    const text = CortanaPhrases.normalize(query, parseTemporalNumberWords);
+    const text = CortanaPhrases.normalize(CortanaCommandLanguage.toEnglish(query), parseTemporalNumberWords);
     const matchedSkill = matchAssistantSkill(text);
     return { text, matchedSkill, matchedCommand: matchedSkill ? null : commands.find(c => c.regex.test(text)) };
 }
@@ -6011,7 +6011,7 @@ async function actOnAlert(command) {
 }
 
 function handleAlertQuery(query) {
-    const command = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(query));
+    const command = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(CortanaCommandLanguage.toEnglish(query)));
     if (!command) return false;
     if (command.action === 'snooze') {
         const value = command.minutes;

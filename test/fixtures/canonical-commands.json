@@ -1,0 +1,3793 @@
+[
+  {
+    "id": "time.local",
+    "english": "what time is it",
+    "expect": {
+      "kind": "skill",
+      "name": "time",
+      "args": {}
+    },
+    "note": "Local time."
+  },
+  {
+    "id": "time.local.whats",
+    "english": "what's the time",
+    "expect": {
+      "kind": "skill",
+      "name": "time",
+      "args": {}
+    },
+    "note": "Rewritten to \"what time is it\"."
+  },
+  {
+    "id": "time.local.now",
+    "english": "what time is it now",
+    "expect": {
+      "kind": "skill",
+      "name": "time",
+      "args": {}
+    },
+    "note": "Rewritten to \"what time is it\"."
+  },
+  {
+    "id": "time.in.city",
+    "english": "what time is it in Tokyo",
+    "expect": {
+      "kind": "skill",
+      "name": "time-in",
+      "args": {
+        "location": "Tokyo"
+      }
+    },
+    "note": "City keeps its casing."
+  },
+  {
+    "id": "time.in.city.multiword",
+    "english": "what time is it in New York",
+    "expect": {
+      "kind": "skill",
+      "name": "time-in",
+      "args": {
+        "location": "New York"
+      }
+    },
+    "note": "Multi-word city."
+  },
+  {
+    "id": "time.in.city.country",
+    "english": "what time is it in Paris, France",
+    "expect": {
+      "kind": "skill",
+      "name": "time-in",
+      "args": {
+        "location": "Paris, France"
+      }
+    },
+    "note": "City with country."
+  },
+  {
+    "id": "time.in.short",
+    "english": "time in London",
+    "expect": {
+      "kind": "skill",
+      "name": "time-in",
+      "args": {
+        "location": "London"
+      }
+    },
+    "note": "Rewritten to \"what time is it in London\"."
+  },
+  {
+    "id": "date",
+    "english": "what is the date",
+    "expect": {
+      "kind": "command",
+      "name": "date",
+      "args": {}
+    },
+    "note": "Today's date."
+  },
+  {
+    "id": "date.day",
+    "english": "what day is it",
+    "expect": {
+      "kind": "command",
+      "name": "date",
+      "args": {}
+    },
+    "note": "Today's date."
+  },
+  {
+    "id": "date.today",
+    "english": "what's today",
+    "expect": {
+      "kind": "command",
+      "name": "date",
+      "args": {}
+    },
+    "note": "Today's date."
+  },
+  {
+    "id": "weather.mine",
+    "english": "my weather",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Weather for the saved city (location null)."
+  },
+  {
+    "id": "weather.mine.question",
+    "english": "what's the weather",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Rewritten to \"my weather\"."
+  },
+  {
+    "id": "weather.mine.today",
+    "english": "what's the weather today",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Rewritten to \"my weather\"."
+  },
+  {
+    "id": "weather.mine.temperature",
+    "english": "what's the temperature",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Rewritten to \"my weather\"."
+  },
+  {
+    "id": "weather.mine.forecast",
+    "english": "show me the forecast",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Generic forecast means the saved city."
+  },
+  {
+    "id": "weather.city",
+    "english": "weather in Chicago",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Chicago"
+      }
+    },
+    "note": "City keeps its casing."
+  },
+  {
+    "id": "weather.city.multiword",
+    "english": "weather in San Francisco",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "San Francisco"
+      }
+    },
+    "note": "Multi-word city."
+  },
+  {
+    "id": "weather.city.question",
+    "english": "what's the weather in Berlin",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Berlin"
+      }
+    },
+    "note": "Question form."
+  },
+  {
+    "id": "weather.city.suffix",
+    "english": "Paris weather",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Paris"
+      }
+    },
+    "note": "City before the keyword."
+  },
+  {
+    "id": "weather.city.temperature",
+    "english": "temperature in Warsaw",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Warsaw"
+      }
+    },
+    "note": "Rewritten to \"weather in Warsaw\"."
+  },
+  {
+    "id": "weather.city.forecast",
+    "english": "weather forecast for Tokyo",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Tokyo"
+      }
+    },
+    "note": "Current weather; \"forecast\" with a city is not a forecast request."
+  },
+  {
+    "id": "weather.tomorrow",
+    "english": "what's the weather tomorrow",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null,
+        "period": "tomorrow"
+      }
+    },
+    "note": "Forecast for tomorrow in the saved city."
+  },
+  {
+    "id": "weather.city.tomorrow",
+    "english": "weather in Madrid tomorrow",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Madrid",
+        "period": "tomorrow"
+      }
+    },
+    "note": "Forecast for tomorrow in a named city."
+  },
+  {
+    "id": "weather.tonight",
+    "english": "what's the weather tonight",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null,
+        "period": "tonight"
+      }
+    },
+    "note": "Tonight's forecast in the saved city."
+  },
+  {
+    "id": "weather.weekend",
+    "english": "weather this weekend",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": null,
+        "period": "weekend"
+      }
+    },
+    "note": "Weekend forecast in the saved city."
+  },
+  {
+    "id": "weather.city.weekday",
+    "english": "weather in Madrid on Friday",
+    "expect": {
+      "kind": "priority",
+      "name": "weather",
+      "args": {
+        "location": "Madrid",
+        "period": "friday"
+      }
+    },
+    "note": "Forecast for a day in the coming week."
+  },
+  {
+    "id": "air-quality.mine",
+    "english": "what's the air quality",
+    "expect": {
+      "kind": "priority",
+      "name": "air-quality",
+      "args": {
+        "location": null
+      }
+    },
+    "note": "Air quality in the saved city."
+  },
+  {
+    "id": "air-quality.city",
+    "english": "air quality in Chicago",
+    "expect": {
+      "kind": "priority",
+      "name": "air-quality",
+      "args": {
+        "location": "Chicago"
+      }
+    },
+    "note": "Air quality in a named city."
+  },
+  {
+    "id": "air-quality.city.suffix",
+    "english": "Chicago air quality",
+    "expect": {
+      "kind": "priority",
+      "name": "air-quality",
+      "args": {
+        "location": "Chicago",
+        "exact": true
+      }
+    },
+    "note": "City before the keyword."
+  },
+  {
+    "id": "my-day",
+    "english": "my day",
+    "expect": {
+      "kind": "priority",
+      "name": "my-day",
+      "args": {}
+    },
+    "note": "Daily summary."
+  },
+  {
+    "id": "my-day.show",
+    "english": "show my day",
+    "expect": {
+      "kind": "priority",
+      "name": "my-day",
+      "args": {}
+    },
+    "note": "Daily summary."
+  },
+  {
+    "id": "my-day.agenda",
+    "english": "what's on my agenda",
+    "expect": {
+      "kind": "priority",
+      "name": "my-day",
+      "args": {}
+    },
+    "note": "Daily summary."
+  },
+  {
+    "id": "reminders.show",
+    "english": "show reminders",
+    "expect": {
+      "kind": "priority",
+      "name": "reminders:show",
+      "args": {}
+    },
+    "note": "List reminders."
+  },
+  {
+    "id": "reminders.show.mine",
+    "english": "show my reminders",
+    "expect": {
+      "kind": "priority",
+      "name": "reminders:show",
+      "args": {}
+    },
+    "note": "Rewritten to \"show reminders\"."
+  },
+  {
+    "id": "reminders.show.question",
+    "english": "what are my reminders",
+    "expect": {
+      "kind": "priority",
+      "name": "reminders:show",
+      "args": {}
+    },
+    "note": "List reminders."
+  },
+  {
+    "id": "reminder.ask",
+    "english": "remind me",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder:ask",
+      "args": {}
+    },
+    "note": "Asks what to remind about, then opens the form."
+  },
+  {
+    "id": "reminder.ask.set",
+    "english": "set a reminder",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder:ask",
+      "args": {}
+    },
+    "note": "Asks what to remind about."
+  },
+  {
+    "id": "reminder.no-time",
+    "english": "remind me to buy milk",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "buy milk",
+        "when": null
+      }
+    },
+    "note": "No time: the form opens with an empty time."
+  },
+  {
+    "id": "reminder.in.minutes",
+    "english": "remind me to call Mom in 20 minutes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Mom",
+        "when": "2026-10-09T12:20"
+      }
+    },
+    "note": "Relative minutes."
+  },
+  {
+    "id": "reminder.in.1-minute",
+    "english": "remind me to stretch in 1 minute",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "stretch",
+        "when": "2026-10-09T12:01"
+      }
+    },
+    "note": "Singular unit."
+  },
+  {
+    "id": "reminder.in.5-minutes",
+    "english": "remind me to check the oven in 5 minutes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "check the oven",
+        "when": "2026-10-09T12:05"
+      }
+    },
+    "note": "Relative minutes."
+  },
+  {
+    "id": "reminder.in.hours",
+    "english": "remind me to move the car in 2 hours",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "move the car",
+        "when": "2026-10-09T14:00"
+      }
+    },
+    "note": "Relative hours."
+  },
+  {
+    "id": "reminder.in.100-minutes",
+    "english": "remind me to take a break in 100 minutes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "take a break",
+        "when": "2026-10-09T13:40"
+      }
+    },
+    "note": "Large values are fine."
+  },
+  {
+    "id": "reminder.in.days",
+    "english": "remind me to pay rent in 5 days",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "pay rent",
+        "when": "2026-10-14T12:00"
+      }
+    },
+    "note": "Relative days keep the current clock time."
+  },
+  {
+    "id": "reminder.in.seconds",
+    "english": "remind me to breathe in 30 seconds",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "breathe",
+        "when": "2026-10-09T12:00"
+      }
+    },
+    "note": "Relative seconds."
+  },
+  {
+    "id": "reminder.in.an-hour",
+    "english": "remind me to stand up in an hour",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "stand up",
+        "when": "2026-10-09T13:00"
+      }
+    },
+    "note": "\"an hour\" means 1 hour."
+  },
+  {
+    "id": "reminder.in.half-hour",
+    "english": "remind me to stand up in half an hour",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "stand up",
+        "when": "2026-10-09T12:30"
+      }
+    },
+    "note": "\"half an hour\" means 30 minutes."
+  },
+  {
+    "id": "reminder.in.words",
+    "english": "remind me to water the plants in twenty minutes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "water the plants",
+        "when": "2026-10-09T12:20"
+      }
+    },
+    "note": "English number words before a unit."
+  },
+  {
+    "id": "reminder.in.compound-words",
+    "english": "remind me to water the plants in twenty-one minutes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "water the plants",
+        "when": "2026-10-09T12:21"
+      }
+    },
+    "note": "Compound number words."
+  },
+  {
+    "id": "reminder.at.pm",
+    "english": "remind me to call Anna at 3 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Anna",
+        "when": "2026-10-09T15:00"
+      }
+    },
+    "note": "Later today."
+  },
+  {
+    "id": "reminder.at.am.rollover",
+    "english": "remind me to go running at 7 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "go running",
+        "when": "2026-10-10T07:00"
+      }
+    },
+    "note": "A clock already past today means tomorrow."
+  },
+  {
+    "id": "reminder.at.minutes.pm",
+    "english": "remind me to start dinner at 7:45 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "start dinner",
+        "when": "2026-10-09T19:45"
+      }
+    },
+    "note": "Hours and minutes with pm."
+  },
+  {
+    "id": "reminder.at.24h",
+    "english": "remind me to call Anna at 15:30",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Anna",
+        "when": "2026-10-09T15:30"
+      }
+    },
+    "note": "24-hour clock."
+  },
+  {
+    "id": "reminder.at.24h.leading-zero",
+    "english": "remind me to feed the cat at 08:05",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "feed the cat",
+        "when": "2026-10-10T08:05"
+      }
+    },
+    "note": "24-hour clock with a leading zero; past, so tomorrow."
+  },
+  {
+    "id": "reminder.at.24h.evening",
+    "english": "remind me to lock up at 21:00",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "lock up",
+        "when": "2026-10-09T21:00"
+      }
+    },
+    "note": "24-hour clock."
+  },
+  {
+    "id": "reminder.at.spoken",
+    "english": "remind me to call Anna at seven thirty pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Anna",
+        "when": "2026-10-09T19:30"
+      }
+    },
+    "note": "Spoken clock words."
+  },
+  {
+    "id": "reminder.at.noon",
+    "english": "remind me to eat lunch at noon",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "eat lunch",
+        "when": "2026-10-10T12:00"
+      }
+    },
+    "note": "noon = 12 pm; already reached today, so tomorrow."
+  },
+  {
+    "id": "reminder.at.midnight",
+    "english": "remind me to sleep at midnight",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "sleep",
+        "when": "2026-10-10T00:00"
+      }
+    },
+    "note": "midnight = 12 am."
+  },
+  {
+    "id": "reminder.text-with-at",
+    "english": "remind me to look at the stars at 9 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "look at the stars",
+        "when": "2026-10-09T21:00"
+      }
+    },
+    "note": "The last at/in/on splits text from time, so the text may contain \"at\"."
+  },
+  {
+    "id": "reminder.tomorrow.at",
+    "english": "remind me to Call Mom tomorrow at 3 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "Call Mom",
+        "when": "2026-10-10T15:00"
+      }
+    },
+    "note": "Text keeps its casing."
+  },
+  {
+    "id": "reminder.tomorrow.at.24h",
+    "english": "remind me to call the bank tomorrow at 15:00",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call the bank",
+        "when": "2026-10-10T15:00"
+      }
+    },
+    "note": "Day plus 24-hour clock."
+  },
+  {
+    "id": "reminder.clock-then-day",
+    "english": "remind me to call Mom at 3 pm tomorrow",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Mom",
+        "when": "2026-10-10T15:00"
+      }
+    },
+    "note": "Clock before the day also works."
+  },
+  {
+    "id": "reminder.today.at",
+    "english": "remind me to submit the report today at 5 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "submit the report",
+        "when": "2026-10-09T17:00"
+      }
+    },
+    "note": "Today with a clock."
+  },
+  {
+    "id": "reminder.weekday.at",
+    "english": "remind me to call Dad Monday at 7 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Dad",
+        "when": "2026-10-12T07:00"
+      }
+    },
+    "note": "Weekday plus clock after the text (no \"on\")."
+  },
+  {
+    "id": "reminder.weekday.next",
+    "english": "remind me next Friday at 10 am to file taxes",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "file taxes",
+        "when": "2026-10-16T10:00"
+      }
+    },
+    "note": "\"next\" weekdays must come first. Today is Friday, so this is a week ahead."
+  },
+  {
+    "id": "reminder.time-first.tomorrow",
+    "english": "remind me tomorrow to buy bread",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "buy bread",
+        "when": "2026-10-10T09:00"
+      }
+    },
+    "note": "A day alone must come before \"to\"; 9:00 by default."
+  },
+  {
+    "id": "reminder.time-first.tomorrow-at",
+    "english": "remind me tomorrow at 9 am to call the bank",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call the bank",
+        "when": "2026-10-10T09:00"
+      }
+    },
+    "note": "Time first, then \"to\" and the text."
+  },
+  {
+    "id": "reminder.time-first.relative",
+    "english": "remind me in 10 minutes to check the oven",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "check the oven",
+        "when": "2026-10-09T12:10"
+      }
+    },
+    "note": "Time first."
+  },
+  {
+    "id": "reminder.time-first.tonight",
+    "english": "remind me tonight to lock the door",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "lock the door",
+        "when": "2026-10-09T21:00"
+      }
+    },
+    "note": "tonight = 21:00."
+  },
+  {
+    "id": "reminder.time-first.weekday",
+    "english": "remind me on Saturday to mow the lawn",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "mow the lawn",
+        "when": "2026-10-10T09:00"
+      }
+    },
+    "note": "Weekday alone = 9:00."
+  },
+  {
+    "id": "reminder.time-first.weekday-at",
+    "english": "remind me on Monday at 7 am to call Dad",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Dad",
+        "when": "2026-10-12T07:00"
+      }
+    },
+    "note": "Weekday and clock first."
+  },
+  {
+    "id": "reminder.time-first.clock",
+    "english": "remind me at 5 pm to call Anna",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Anna",
+        "when": "2026-10-09T17:00"
+      }
+    },
+    "note": "Clock first."
+  },
+  {
+    "id": "reminder.time-first.same-weekday",
+    "english": "remind me on Friday to water the plants",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "water the plants",
+        "when": "2026-10-16T09:00"
+      }
+    },
+    "note": "Today is Friday, so \"Friday\" is next week."
+  },
+  {
+    "id": "reminder.create",
+    "english": "create a reminder to call the Dentist at 4 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call the Dentist",
+        "when": "2026-10-09T16:00"
+      }
+    },
+    "note": "Rewritten to \"remind me to ...\"."
+  },
+  {
+    "id": "reminder.set",
+    "english": "set a reminder to email Professor Klein in 2 hours",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "email Professor Klein",
+        "when": "2026-10-09T14:00"
+      }
+    },
+    "note": "Rewritten to \"remind me to ...\"; casing kept."
+  },
+  {
+    "id": "reminder.recurring.daily",
+    "english": "remind me to take my pills every day at 8 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "take my pills",
+        "when": "2026-10-10T08:00",
+        "recurrence": "daily"
+      }
+    },
+    "note": "Daily recurrence."
+  },
+  {
+    "id": "reminder.recurring.daily.word",
+    "english": "remind me to stretch daily at 21:00",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "stretch",
+        "when": "2026-10-09T21:00",
+        "recurrence": "daily"
+      }
+    },
+    "note": "daily = every day."
+  },
+  {
+    "id": "reminder.recurring.weekdays",
+    "english": "remind me to stand up on weekdays at 7:30 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "stand up",
+        "when": "2026-10-12T07:30",
+        "recurrence": "weekdays"
+      }
+    },
+    "note": "Weekdays skip Saturday and Sunday."
+  },
+  {
+    "id": "reminder.recurring.every-weekday",
+    "english": "remind me to check email every weekday at 9 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "check email",
+        "when": "2026-10-12T09:00",
+        "recurrence": "weekdays"
+      }
+    },
+    "note": "Weekdays."
+  },
+  {
+    "id": "reminder.recurring.weekly",
+    "english": "remind me to take out the trash every Monday at 7 am",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "take out the trash",
+        "when": "2026-10-12T07:00",
+        "recurrence": "weekly"
+      }
+    },
+    "note": "Weekly on a named day."
+  },
+  {
+    "id": "reminder.recurring.weekly.sunday",
+    "english": "remind me to call Grandma every Sunday at 6 pm",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "call Grandma",
+        "when": "2026-10-11T18:00",
+        "recurrence": "weekly"
+      }
+    },
+    "note": "Weekly."
+  },
+  {
+    "id": "alarm.am",
+    "english": "set an alarm for 7 am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T07:00"
+      }
+    },
+    "note": "Next 7:00."
+  },
+  {
+    "id": "alarm.minutes",
+    "english": "set an alarm for 6:30 am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T06:30"
+      }
+    },
+    "note": "Hours and minutes."
+  },
+  {
+    "id": "alarm.24h",
+    "english": "set an alarm for 06:30",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T06:30"
+      }
+    },
+    "note": "24-hour clock."
+  },
+  {
+    "id": "alarm.24h.evening",
+    "english": "set an alarm for 21:15",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-09T21:15"
+      }
+    },
+    "note": "24-hour clock, later today."
+  },
+  {
+    "id": "alarm.tomorrow",
+    "english": "set an alarm for tomorrow at 7 am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T07:00"
+      }
+    },
+    "note": "Day plus clock."
+  },
+  {
+    "id": "alarm.weekday",
+    "english": "set an alarm for Monday at 6 am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-12T06:00"
+      }
+    },
+    "note": "Weekday plus clock."
+  },
+  {
+    "id": "alarm.noon",
+    "english": "set an alarm for noon",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T12:00"
+      }
+    },
+    "note": "noon."
+  },
+  {
+    "id": "alarm.relative",
+    "english": "set an alarm in 20 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-09T12:20"
+      }
+    },
+    "note": "Rewritten to \"set an alarm for 20 minutes\"."
+  },
+  {
+    "id": "alarm.spoken",
+    "english": "set an alarm for seven thirty am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T07:30"
+      }
+    },
+    "note": "Spoken clock words."
+  },
+  {
+    "id": "alarm.wake-me",
+    "english": "wake me up at 6 am",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": "2026-10-10T06:00"
+      }
+    },
+    "note": "Rewritten to \"set an alarm for 6 am\"."
+  },
+  {
+    "id": "alarm.invalid",
+    "english": "set an alarm for 25:00",
+    "expect": {
+      "kind": "command",
+      "name": "alarm",
+      "args": {
+        "when": null
+      }
+    },
+    "note": "Invalid clock: the handler says it could not understand."
+  },
+  {
+    "id": "timer.minutes",
+    "english": "set a timer for 5 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 300000,
+        "label": null
+      }
+    },
+    "note": "Duration in ms."
+  },
+  {
+    "id": "timer.1-minute",
+    "english": "set a timer for 1 minute",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 60000,
+        "label": null
+      }
+    },
+    "note": "Singular unit."
+  },
+  {
+    "id": "timer.21-minutes",
+    "english": "set a timer for 21 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 1260000,
+        "label": null
+      }
+    },
+    "note": "Minutes."
+  },
+  {
+    "id": "timer.seconds",
+    "english": "set a timer for 30 seconds",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 30000,
+        "label": null
+      }
+    },
+    "note": "Seconds."
+  },
+  {
+    "id": "timer.100-seconds",
+    "english": "set a timer for 100 seconds",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 100000,
+        "label": null
+      }
+    },
+    "note": "Seconds."
+  },
+  {
+    "id": "timer.hours",
+    "english": "set a timer for 2 hours",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 7200000,
+        "label": null
+      }
+    },
+    "note": "Hours."
+  },
+  {
+    "id": "timer.an-hour",
+    "english": "set a timer for an hour",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 3600000,
+        "label": null
+      }
+    },
+    "note": "\"an hour\" = 1 hour."
+  },
+  {
+    "id": "timer.half-hour",
+    "english": "set a timer for half an hour",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 1800000,
+        "label": null
+      }
+    },
+    "note": "Rewritten to 30 minutes."
+  },
+  {
+    "id": "timer.quarter-hour",
+    "english": "set a timer for a quarter of an hour",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 900000,
+        "label": null
+      }
+    },
+    "note": "Rewritten to 15 minutes."
+  },
+  {
+    "id": "timer.hour-and-half",
+    "english": "set a timer for an hour and a half",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 5400000,
+        "label": null
+      }
+    },
+    "note": "Rewritten to 90 minutes."
+  },
+  {
+    "id": "timer.words",
+    "english": "set a timer for five minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 300000,
+        "label": null
+      }
+    },
+    "note": "Number words."
+  },
+  {
+    "id": "timer.compound-words",
+    "english": "set a timer for twenty-one minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 1260000,
+        "label": null
+      }
+    },
+    "note": "Compound number words."
+  },
+  {
+    "id": "timer.compound.hours-minutes",
+    "english": "set a timer for 1 hour and 30 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 5400000,
+        "label": null
+      }
+    },
+    "note": "Compound duration, larger unit first."
+  },
+  {
+    "id": "timer.compound.minutes-seconds",
+    "english": "set a timer for 2 minutes and 30 seconds",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 150000,
+        "label": null
+      }
+    },
+    "note": "Compound duration."
+  },
+  {
+    "id": "timer.compound.no-and",
+    "english": "set a timer for 2 hours 15 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 8100000,
+        "label": null
+      }
+    },
+    "note": "\"and\" is optional."
+  },
+  {
+    "id": "timer.duration-first",
+    "english": "set a 10 minute timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 600000,
+        "label": null
+      }
+    },
+    "note": "Duration before \"timer\"."
+  },
+  {
+    "id": "timer.abbrev",
+    "english": "set a 5 min timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 300000,
+        "label": null
+      }
+    },
+    "note": "min, sec and hr abbreviations."
+  },
+  {
+    "id": "timer.named",
+    "english": "set a timer for 15 minutes called Pasta",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 900000,
+        "label": "Pasta"
+      }
+    },
+    "note": "Label keeps its casing."
+  },
+  {
+    "id": "timer.named.multiword",
+    "english": "set a timer for 3 minutes named Green Tea",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 180000,
+        "label": "Green Tea"
+      }
+    },
+    "note": "named or called."
+  },
+  {
+    "id": "timer.named.compound",
+    "english": "set a timer for 1 hour and 15 minutes named Roast Chicken",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 4500000,
+        "label": "Roast Chicken"
+      }
+    },
+    "note": "Compound duration with a label."
+  },
+  {
+    "id": "timer.start",
+    "english": "start a timer for 45 seconds",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 45000,
+        "label": null
+      }
+    },
+    "note": "start = set."
+  },
+  {
+    "id": "timer.bare",
+    "english": "timer for 10 minutes",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 600000,
+        "label": null
+      }
+    },
+    "note": "Rewritten to \"set timer for 10 minutes\"."
+  },
+  {
+    "id": "timer.cancel",
+    "english": "cancel timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer:cancel",
+      "args": {
+        "label": null
+      }
+    },
+    "note": "Cancels the only timer, or lists them."
+  },
+  {
+    "id": "timer.cancel.the",
+    "english": "cancel the timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer:cancel",
+      "args": {
+        "label": null
+      }
+    },
+    "note": "Same."
+  },
+  {
+    "id": "timer.cancel.stop",
+    "english": "stop the timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer:cancel",
+      "args": {
+        "label": null
+      }
+    },
+    "note": "stop/delete = cancel."
+  },
+  {
+    "id": "timer.cancel.named",
+    "english": "cancel the Pasta timer",
+    "expect": {
+      "kind": "command",
+      "name": "timer:cancel",
+      "args": {
+        "label": "Pasta"
+      }
+    },
+    "note": "Cancels by label."
+  },
+  {
+    "id": "timer.cancel.called",
+    "english": "cancel the timer called Green Tea",
+    "expect": {
+      "kind": "command",
+      "name": "timer:cancel",
+      "args": {
+        "label": "Green Tea"
+      }
+    },
+    "note": "Rewritten to \"cancel Green Tea timer\"."
+  },
+  {
+    "id": "timers.show",
+    "english": "show timers",
+    "expect": {
+      "kind": "command",
+      "name": "timers:show",
+      "args": {}
+    },
+    "note": "Timers panel."
+  },
+  {
+    "id": "timers.show.left",
+    "english": "how much time is left",
+    "expect": {
+      "kind": "command",
+      "name": "timers:show",
+      "args": {}
+    },
+    "note": "Timers panel."
+  },
+  {
+    "id": "timers.show.question",
+    "english": "what timers do I have",
+    "expect": {
+      "kind": "command",
+      "name": "timers:show",
+      "args": {}
+    },
+    "note": "Timers panel."
+  },
+  {
+    "id": "alert.dismiss",
+    "english": "dismiss",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.dismiss.stop",
+    "english": "stop",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings; otherwise stops media."
+  },
+  {
+    "id": "alert.dismiss.alarm",
+    "english": "stop the alarm",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.dismiss.stop-it",
+    "english": "stop it",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.dismiss.turn-off",
+    "english": "turn off the ringing",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.dismiss.silence",
+    "english": "silence the alarm",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.dismiss.timer",
+    "english": "stop the timer",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "A ringing alert wins over timer:cancel."
+  },
+  {
+    "id": "alert.dismiss.wrapped",
+    "english": "Hey Cortana, stop",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:dismiss",
+      "args": {}
+    },
+    "note": "Alerts see the unwrapped query."
+  },
+  {
+    "id": "alert.snooze",
+    "english": "snooze",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 5
+      }
+    },
+    "note": "Default 5 minutes."
+  },
+  {
+    "id": "alert.snooze.minutes",
+    "english": "snooze for 10 minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 10
+      }
+    },
+    "note": "Snooze length."
+  },
+  {
+    "id": "alert.snooze.1-minute",
+    "english": "snooze for 1 minute",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 1
+      }
+    },
+    "note": "Singular."
+  },
+  {
+    "id": "alert.snooze.a-minute",
+    "english": "snooze for a minute",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 1
+      }
+    },
+    "note": "a minute = 1."
+  },
+  {
+    "id": "alert.snooze.21",
+    "english": "snooze for 21 minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 21
+      }
+    },
+    "note": "Digits."
+  },
+  {
+    "id": "alert.snooze.words",
+    "english": "snooze for ten minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 10
+      }
+    },
+    "note": "Number words."
+  },
+  {
+    "id": "alert.snooze.more",
+    "english": "10 more minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 10
+      }
+    },
+    "note": "\"N more minutes\"."
+  },
+  {
+    "id": "alert.snooze.give-me",
+    "english": "give me 5 more minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 5
+      }
+    },
+    "note": "Only while an alert rings."
+  },
+  {
+    "id": "alert.snooze.no-for",
+    "english": "snooze 10 minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 10
+      }
+    },
+    "note": "\"for\" is optional."
+  },
+  {
+    "id": "alert.snooze.the-alarm",
+    "english": "snooze the alarm for 15 minutes",
+    "activeAlert": true,
+    "expect": {
+      "kind": "alert",
+      "name": "alert:snooze",
+      "args": {
+        "minutes": 15
+      }
+    },
+    "note": "Rewritten to \"snooze for 15 minutes\"."
+  },
+  {
+    "id": "alert.passthrough",
+    "english": "what time is it",
+    "activeAlert": true,
+    "expect": {
+      "kind": "skill",
+      "name": "time",
+      "args": {}
+    },
+    "note": "Non-alert phrases still route normally while an alert rings."
+  },
+  {
+    "id": "media.stop.no-alert",
+    "english": "stop",
+    "expect": {
+      "kind": "command",
+      "name": "media-stop",
+      "args": {}
+    },
+    "note": "Without a ringing alert, \"stop\" stops media."
+  },
+  {
+    "id": "list.create",
+    "english": "create a shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:create",
+      "args": {
+        "list": "shopping"
+      }
+    },
+    "note": "List name keeps its casing."
+  },
+  {
+    "id": "list.create.capitalized",
+    "english": "create a Groceries list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:create",
+      "args": {
+        "list": "Groceries"
+      }
+    },
+    "note": "Casing kept."
+  },
+  {
+    "id": "list.create.multiword",
+    "english": "make a Packing for Paris list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:create",
+      "args": {
+        "list": "Packing for Paris"
+      }
+    },
+    "note": "Multi-word name."
+  },
+  {
+    "id": "list.create.called",
+    "english": "create a list called Weekend Plans",
+    "expect": {
+      "kind": "priority",
+      "name": "list:create",
+      "args": {
+        "list": "Weekend Plans"
+      }
+    },
+    "note": "Rewritten to \"create a Weekend Plans list\"."
+  },
+  {
+    "id": "list.add",
+    "english": "add milk to my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "shopping",
+        "item": "milk"
+      }
+    },
+    "note": "Item and list keep their words."
+  },
+  {
+    "id": "list.add.quantity",
+    "english": "add 2 apples to my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "shopping",
+        "item": "2 apples"
+      }
+    },
+    "note": "Numbers stay in the item text."
+  },
+  {
+    "id": "list.add.capitalized",
+    "english": "add Call the Plumber to my Home list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "Home",
+        "item": "Call the Plumber"
+      }
+    },
+    "note": "Casing kept."
+  },
+  {
+    "id": "list.add.the",
+    "english": "add eggs to the shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "shopping",
+        "item": "eggs"
+      }
+    },
+    "note": "\"the\" works like \"my\"."
+  },
+  {
+    "id": "list.add.put",
+    "english": "put bread on my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "shopping",
+        "item": "bread"
+      }
+    },
+    "note": "Rewritten to \"add ... to my ... list\"."
+  },
+  {
+    "id": "list.add.tasks",
+    "english": "add buy stamps to my tasks",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "tasks",
+        "item": "buy stamps"
+      }
+    },
+    "note": "Tasks is the built-in list."
+  },
+  {
+    "id": "list.read",
+    "english": "read my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:read",
+      "args": {
+        "list": "shopping"
+      }
+    },
+    "note": "Read pending items."
+  },
+  {
+    "id": "list.read.show",
+    "english": "show my Groceries list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:read",
+      "args": {
+        "list": "Groceries"
+      }
+    },
+    "note": "show/read/open."
+  },
+  {
+    "id": "list.read.whats-on",
+    "english": "what's on my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:read",
+      "args": {
+        "list": "shopping"
+      }
+    },
+    "note": "Rewritten to \"read my shopping list\"."
+  },
+  {
+    "id": "list.read.tasks",
+    "english": "show my tasks",
+    "expect": {
+      "kind": "priority",
+      "name": "list:read",
+      "args": {
+        "list": "tasks"
+      }
+    },
+    "note": "Rewritten to \"read my tasks list\"."
+  },
+  {
+    "id": "list.done",
+    "english": "mark milk as done on my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:done",
+      "args": {
+        "list": "shopping",
+        "item": "milk"
+      }
+    },
+    "note": "Check off an item."
+  },
+  {
+    "id": "list.done.check-off",
+    "english": "check off eggs on my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:done",
+      "args": {
+        "list": "shopping",
+        "item": "eggs"
+      }
+    },
+    "note": "Check off an item."
+  },
+  {
+    "id": "list.remove",
+    "english": "remove milk from my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:remove",
+      "args": {
+        "list": "shopping",
+        "item": "milk"
+      }
+    },
+    "note": "Remove an item."
+  },
+  {
+    "id": "collection.open",
+    "english": "show my collections",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:open",
+      "args": {}
+    },
+    "note": "Collections page."
+  },
+  {
+    "id": "collection.open.open",
+    "english": "open collections",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:open",
+      "args": {}
+    },
+    "note": "Rewritten to \"show collections\"."
+  },
+  {
+    "id": "collection.create",
+    "english": "create a recipes collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:create",
+      "args": {
+        "collection": "recipes"
+      }
+    },
+    "note": "Name keeps its words."
+  },
+  {
+    "id": "collection.create.capitalized",
+    "english": "create a Board Games collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:create",
+      "args": {
+        "collection": "Board Games"
+      }
+    },
+    "note": "Casing kept."
+  },
+  {
+    "id": "collection.create.called",
+    "english": "create a collection called Gift Ideas",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:create",
+      "args": {
+        "collection": "Gift Ideas"
+      }
+    },
+    "note": "Name after \"called\"."
+  },
+  {
+    "id": "collection.create.unnamed",
+    "english": "create a new collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:create",
+      "args": {
+        "collection": ""
+      }
+    },
+    "note": "No name: the handler asks for one."
+  },
+  {
+    "id": "collection.add",
+    "english": "add Dune to my books collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:add",
+      "args": {
+        "collection": "books",
+        "item": "Dune"
+      }
+    },
+    "note": "Add an item."
+  },
+  {
+    "id": "collection.add.link",
+    "english": "save https://example.com to my websites collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:add",
+      "args": {
+        "collection": "websites",
+        "item": "https://example.com"
+      }
+    },
+    "note": "Links become clickable."
+  },
+  {
+    "id": "collection.add.capitalized",
+    "english": "add Pasta Carbonara to my recipes collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:add",
+      "args": {
+        "collection": "recipes",
+        "item": "Pasta Carbonara"
+      }
+    },
+    "note": "Casing kept."
+  },
+  {
+    "id": "collection.add.put",
+    "english": "put Inception in my movies collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:add",
+      "args": {
+        "collection": "movies",
+        "item": "Inception"
+      }
+    },
+    "note": "put/save/add."
+  },
+  {
+    "id": "collection.read",
+    "english": "show my books collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:read",
+      "args": {
+        "collection": "books"
+      }
+    },
+    "note": "Read needs \"my\"."
+  },
+  {
+    "id": "collection.read.read",
+    "english": "read my recipes collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:read",
+      "args": {
+        "collection": "recipes"
+      }
+    },
+    "note": "Read."
+  },
+  {
+    "id": "collection.read.whats-in",
+    "english": "what's in my movies collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:read",
+      "args": {
+        "collection": "movies"
+      }
+    },
+    "note": "Rewritten to \"read my movies collection\"."
+  },
+  {
+    "id": "collection.remove",
+    "english": "remove Dune from my books collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:remove",
+      "args": {
+        "collection": "books",
+        "item": "Dune"
+      }
+    },
+    "note": "Remove an item."
+  },
+  {
+    "id": "collection.remove.delete",
+    "english": "delete Inception from my movies collection",
+    "expect": {
+      "kind": "priority",
+      "name": "collection:remove",
+      "args": {
+        "collection": "movies",
+        "item": "Inception"
+      }
+    },
+    "note": "delete = remove."
+  },
+  {
+    "id": "notebook.open",
+    "english": "notebook",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook",
+      "args": {}
+    },
+    "note": "Open the Notebook."
+  },
+  {
+    "id": "notebook.open.open",
+    "english": "open notebook",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook",
+      "args": {}
+    },
+    "note": "Rewritten to \"show notebook\"."
+  },
+  {
+    "id": "notebook.open.todo",
+    "english": "to-do list",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook",
+      "args": {}
+    },
+    "note": "Opens the Notebook."
+  },
+  {
+    "id": "notebook.notes",
+    "english": "show notes",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook:page",
+      "args": {
+        "page": "notes"
+      }
+    },
+    "note": "Notes page."
+  },
+  {
+    "id": "notebook.notes.open",
+    "english": "open my notes",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook:page",
+      "args": {
+        "page": "notes"
+      }
+    },
+    "note": "Rewritten to \"show notes\"."
+  },
+  {
+    "id": "notebook.lists",
+    "english": "show lists",
+    "expect": {
+      "kind": "priority",
+      "name": "notebook:page",
+      "args": {
+        "page": "todos"
+      }
+    },
+    "note": "Lists page."
+  },
+  {
+    "id": "folder.documents",
+    "english": "open documents",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "documents"
+      }
+    },
+    "note": "Opens the folder."
+  },
+  {
+    "id": "folder.downloads",
+    "english": "open downloads",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "downloads"
+      }
+    },
+    "note": "Opens the folder."
+  },
+  {
+    "id": "folder.pictures",
+    "english": "open my pictures folder",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "pictures"
+      }
+    },
+    "note": "Rewritten to \"show pictures\"."
+  },
+  {
+    "id": "folder.desktop",
+    "english": "show desktop",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "desktop"
+      }
+    },
+    "note": "Opens the folder."
+  },
+  {
+    "id": "folder.music",
+    "english": "open music",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "music"
+      }
+    },
+    "note": "Opens the folder."
+  },
+  {
+    "id": "folder.videos",
+    "english": "open videos",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "videos"
+      }
+    },
+    "note": "Opens the folder."
+  },
+  {
+    "id": "folder.home",
+    "english": "open home",
+    "expect": {
+      "kind": "priority",
+      "name": "open-folder",
+      "args": {
+        "folder": "home"
+      }
+    },
+    "note": "Opens the home folder."
+  },
+  {
+    "id": "app.notepad",
+    "english": "open notepad",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "notepad"
+      }
+    },
+    "note": "App name passed through."
+  },
+  {
+    "id": "app.calculator",
+    "english": "open calculator",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "calculator"
+      }
+    },
+    "note": "Known Windows app."
+  },
+  {
+    "id": "app.spotify",
+    "english": "open Spotify",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "Spotify"
+      }
+    },
+    "note": "App name keeps its casing."
+  },
+  {
+    "id": "app.launch",
+    "english": "launch Firefox",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "Firefox"
+      }
+    },
+    "note": "launch/start/run = open."
+  },
+  {
+    "id": "app.start.multiword",
+    "english": "start Visual Studio Code",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "Visual Studio Code"
+      }
+    },
+    "note": "Multi-word app."
+  },
+  {
+    "id": "app.run",
+    "english": "run Steam",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "Steam"
+      }
+    },
+    "note": "run = open."
+  },
+  {
+    "id": "app.settings",
+    "english": "open settings",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "settings"
+      }
+    },
+    "note": "Windows Settings."
+  },
+  {
+    "id": "app.task-manager",
+    "english": "open task manager",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "task manager"
+      }
+    },
+    "note": "Known Windows app."
+  },
+  {
+    "id": "app.url",
+    "english": "open https://example.com",
+    "expect": {
+      "kind": "command",
+      "name": "open-app",
+      "args": {
+        "app": "https://example.com"
+      }
+    },
+    "note": "Paths and URLs skip normalize()."
+  },
+  {
+    "id": "volume.set",
+    "english": "set volume to 50",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 50
+      }
+    },
+    "note": "Percent level."
+  },
+  {
+    "id": "volume.set.0",
+    "english": "set volume to 0",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 0
+      }
+    },
+    "note": "Lowest."
+  },
+  {
+    "id": "volume.set.5",
+    "english": "set volume to 5",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 5
+      }
+    },
+    "note": "Single digit."
+  },
+  {
+    "id": "volume.set.21",
+    "english": "set volume to 21",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 21
+      }
+    },
+    "note": "Two digits."
+  },
+  {
+    "id": "volume.set.100",
+    "english": "set volume to 100",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 100
+      }
+    },
+    "note": "Highest."
+  },
+  {
+    "id": "volume.set.percent",
+    "english": "set volume to 75 percent",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 75
+      }
+    },
+    "note": "percent or %."
+  },
+  {
+    "id": "volume.set.short",
+    "english": "volume 30",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 30
+      }
+    },
+    "note": "Rewritten to \"set volume to 30\"."
+  },
+  {
+    "id": "volume.set.words",
+    "english": "set volume to fifty",
+    "expect": {
+      "kind": "command",
+      "name": "volume-set",
+      "args": {
+        "level": 50
+      }
+    },
+    "note": "Number words."
+  },
+  {
+    "id": "volume.up",
+    "english": "volume up",
+    "expect": {
+      "kind": "command",
+      "name": "volume-up",
+      "args": {}
+    },
+    "note": "Step up."
+  },
+  {
+    "id": "volume.up.turn",
+    "english": "turn the volume up",
+    "expect": {
+      "kind": "command",
+      "name": "volume-up",
+      "args": {}
+    },
+    "note": "Step up."
+  },
+  {
+    "id": "volume.down",
+    "english": "volume down",
+    "expect": {
+      "kind": "command",
+      "name": "volume-down",
+      "args": {}
+    },
+    "note": "Step down."
+  },
+  {
+    "id": "volume.down.turn",
+    "english": "turn the volume down",
+    "expect": {
+      "kind": "command",
+      "name": "volume-down",
+      "args": {}
+    },
+    "note": "Step down."
+  },
+  {
+    "id": "volume.mute",
+    "english": "mute",
+    "expect": {
+      "kind": "command",
+      "name": "mute",
+      "args": {}
+    },
+    "note": "Mute."
+  },
+  {
+    "id": "volume.mute.sound",
+    "english": "mute the sound",
+    "expect": {
+      "kind": "command",
+      "name": "mute",
+      "args": {}
+    },
+    "note": "Rewritten to \"mute\"."
+  },
+  {
+    "id": "volume.unmute",
+    "english": "unmute",
+    "expect": {
+      "kind": "command",
+      "name": "unmute",
+      "args": {}
+    },
+    "note": "Unmute."
+  },
+  {
+    "id": "volume.status",
+    "english": "volume status",
+    "expect": {
+      "kind": "command",
+      "name": "volume-status",
+      "args": {}
+    },
+    "note": "Current level."
+  },
+  {
+    "id": "volume.status.question",
+    "english": "what's the volume",
+    "expect": {
+      "kind": "command",
+      "name": "volume-status",
+      "args": {}
+    },
+    "note": "Current level."
+  },
+  {
+    "id": "media.play",
+    "english": "play",
+    "expect": {
+      "kind": "command",
+      "name": "media-play",
+      "args": {}
+    },
+    "note": "Play."
+  },
+  {
+    "id": "media.play.music",
+    "english": "play music",
+    "expect": {
+      "kind": "command",
+      "name": "media-play",
+      "args": {}
+    },
+    "note": "Play."
+  },
+  {
+    "id": "media.resume",
+    "english": "resume",
+    "expect": {
+      "kind": "command",
+      "name": "media-play",
+      "args": {}
+    },
+    "note": "Resume = play."
+  },
+  {
+    "id": "media.pause",
+    "english": "pause",
+    "expect": {
+      "kind": "command",
+      "name": "media-pause",
+      "args": {}
+    },
+    "note": "Pause."
+  },
+  {
+    "id": "media.pause.music",
+    "english": "pause music",
+    "expect": {
+      "kind": "command",
+      "name": "media-pause",
+      "args": {}
+    },
+    "note": "Pause."
+  },
+  {
+    "id": "media.next",
+    "english": "next track",
+    "expect": {
+      "kind": "command",
+      "name": "media-next",
+      "args": {}
+    },
+    "note": "Next."
+  },
+  {
+    "id": "media.next.skip",
+    "english": "skip",
+    "expect": {
+      "kind": "command",
+      "name": "media-next",
+      "args": {}
+    },
+    "note": "Next."
+  },
+  {
+    "id": "media.previous",
+    "english": "previous track",
+    "expect": {
+      "kind": "command",
+      "name": "media-previous",
+      "args": {}
+    },
+    "note": "Previous."
+  },
+  {
+    "id": "media.stop",
+    "english": "stop music",
+    "expect": {
+      "kind": "command",
+      "name": "media-stop",
+      "args": {}
+    },
+    "note": "Stop."
+  },
+  {
+    "id": "power.lock",
+    "english": "lock computer",
+    "expect": {
+      "kind": "command",
+      "name": "lock",
+      "args": {}
+    },
+    "note": "Locks right away."
+  },
+  {
+    "id": "power.lock.pc",
+    "english": "lock my pc",
+    "expect": {
+      "kind": "command",
+      "name": "lock",
+      "args": {}
+    },
+    "note": "pc/computer/screen/laptop/device."
+  },
+  {
+    "id": "power.lock.screen",
+    "english": "lock the screen",
+    "expect": {
+      "kind": "command",
+      "name": "lock",
+      "args": {}
+    },
+    "note": "Locks."
+  },
+  {
+    "id": "power.shutdown",
+    "english": "shut down computer",
+    "expect": {
+      "kind": "command",
+      "name": "shutdown",
+      "args": {}
+    },
+    "note": "Asks for confirmation."
+  },
+  {
+    "id": "power.shutdown.turn-off",
+    "english": "turn off the computer",
+    "expect": {
+      "kind": "command",
+      "name": "shutdown",
+      "args": {}
+    },
+    "note": "Asks for confirmation."
+  },
+  {
+    "id": "power.shutdown.confirm",
+    "english": "yes, shut down",
+    "expect": {
+      "kind": "command",
+      "name": "shutdown:confirm",
+      "args": {}
+    },
+    "note": "Shuts down in 10 seconds."
+  },
+  {
+    "id": "power.shutdown.confirm.no-comma",
+    "english": "yes shut down",
+    "expect": {
+      "kind": "command",
+      "name": "shutdown:confirm",
+      "args": {}
+    },
+    "note": "Comma optional."
+  },
+  {
+    "id": "power.restart",
+    "english": "restart computer",
+    "expect": {
+      "kind": "command",
+      "name": "restart",
+      "args": {}
+    },
+    "note": "Asks for confirmation."
+  },
+  {
+    "id": "power.restart.reboot",
+    "english": "reboot my pc",
+    "expect": {
+      "kind": "command",
+      "name": "restart",
+      "args": {}
+    },
+    "note": "Asks for confirmation."
+  },
+  {
+    "id": "power.restart.confirm",
+    "english": "yes, restart",
+    "expect": {
+      "kind": "command",
+      "name": "restart:confirm",
+      "args": {}
+    },
+    "note": "Restarts in 10 seconds."
+  },
+  {
+    "id": "power.sign-out",
+    "english": "sign out",
+    "expect": {
+      "kind": "command",
+      "name": "sign-out",
+      "args": {}
+    },
+    "note": "Signs out."
+  },
+  {
+    "id": "power.sign-out.log",
+    "english": "log out",
+    "expect": {
+      "kind": "command",
+      "name": "sign-out",
+      "args": {}
+    },
+    "note": "Signs out."
+  },
+  {
+    "id": "calc.plus",
+    "english": "4 plus 4",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "4 + 4"
+      }
+    },
+    "note": "Spoken operator."
+  },
+  {
+    "id": "calc.what-is",
+    "english": "what is 21 times 2",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "21 * 2"
+      }
+    },
+    "note": "what is/calculate/how much is prefix."
+  },
+  {
+    "id": "calc.divided",
+    "english": "100 divided by 5",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "100 / 5"
+      }
+    },
+    "note": "Division."
+  },
+  {
+    "id": "calc.multiplied",
+    "english": "2.5 multiplied by 4",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "2.5 * 4"
+      }
+    },
+    "note": "Decimals."
+  },
+  {
+    "id": "calc.minus",
+    "english": "10 minus 15",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "10 - 15"
+      }
+    },
+    "note": "Subtraction."
+  },
+  {
+    "id": "calc.negative",
+    "english": "negative 4 minus 2",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "- 4 - 2"
+      }
+    },
+    "note": "Leading negative."
+  },
+  {
+    "id": "calc.words",
+    "english": "four plus four",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "4 + 4"
+      }
+    },
+    "note": "Number words."
+  },
+  {
+    "id": "calc.compound-words",
+    "english": "what is twenty one plus five",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "21 + 5"
+      }
+    },
+    "note": "Compound number words."
+  },
+  {
+    "id": "calc.symbols",
+    "english": "calculate 12 * 3",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "12 * 3"
+      }
+    },
+    "note": "Symbols."
+  },
+  {
+    "id": "calc.parentheses",
+    "english": "(2+3)*4",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "(2+3)*4"
+      }
+    },
+    "note": "Parentheses and symbols."
+  },
+  {
+    "id": "calc.how-much",
+    "english": "how much is 7 times 8",
+    "expect": {
+      "kind": "skill",
+      "name": "calculator",
+      "args": {
+        "expression": "7 * 8"
+      }
+    },
+    "note": "how much is."
+  },
+  {
+    "id": "convert.temperature.c-f",
+    "english": "100 c to f",
+    "expect": {
+      "kind": "command",
+      "name": "convert-temperature",
+      "args": {
+        "answer": "100°C is 212.0°F."
+      }
+    },
+    "note": "Temperature."
+  },
+  {
+    "id": "convert.temperature.f-c",
+    "english": "32 f to c",
+    "expect": {
+      "kind": "command",
+      "name": "convert-temperature",
+      "args": {
+        "answer": "32°F is 0.0°C."
+      }
+    },
+    "note": "Temperature."
+  },
+  {
+    "id": "convert.temperature.c-k",
+    "english": "0 c to k",
+    "expect": {
+      "kind": "command",
+      "name": "convert-temperature",
+      "args": {
+        "answer": "0°C is 273.1K."
+      }
+    },
+    "note": "Kelvin."
+  },
+  {
+    "id": "convert.temperature.words",
+    "english": "convert 25 celsius to fahrenheit",
+    "expect": {
+      "kind": "command",
+      "name": "convert-temperature",
+      "args": {
+        "answer": "25°C is 77.0°F."
+      }
+    },
+    "note": "Unit names."
+  },
+  {
+    "id": "convert.temperature.negative",
+    "english": "-40 c to f",
+    "expect": {
+      "kind": "command",
+      "name": "convert-temperature",
+      "args": {
+        "answer": "-40°C is -40.0°F."
+      }
+    },
+    "note": "Negative values."
+  },
+  {
+    "id": "convert.length.km-mi",
+    "english": "5 km to miles",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "5 km is 3.11 miles."
+      }
+    },
+    "note": "Length."
+  },
+  {
+    "id": "convert.length.mi-km",
+    "english": "10 miles to km",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "10 miles is 16.09 km."
+      }
+    },
+    "note": "Length."
+  },
+  {
+    "id": "convert.length.cm-in",
+    "english": "100 cm to inches",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "100 cm is 39.37 inches."
+      }
+    },
+    "note": "Length."
+  },
+  {
+    "id": "convert.length.ft-m",
+    "english": "convert 6 feet to meters",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "6 feet is 1.83 m."
+      }
+    },
+    "note": "Length."
+  },
+  {
+    "id": "convert.weight.kg-lb",
+    "english": "2 kg to pounds",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "2 kg is 4.41 lb."
+      }
+    },
+    "note": "Weight."
+  },
+  {
+    "id": "convert.weight.g-oz",
+    "english": "500 g to oz",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "500 g is 17.64 oz."
+      }
+    },
+    "note": "Weight."
+  },
+  {
+    "id": "convert.volume.gal-l",
+    "english": "1 gallon to liters",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "1 gal is 3.79 l."
+      }
+    },
+    "note": "Volume."
+  },
+  {
+    "id": "convert.mismatch",
+    "english": "5 kg to meters",
+    "expect": {
+      "kind": "command",
+      "name": "convert-unit",
+      "args": {
+        "answer": "Sorry, I can't convert between those units."
+      }
+    },
+    "note": "Different kinds: the handler apologizes."
+  },
+  {
+    "id": "calendar.meeting",
+    "english": "schedule a meeting about Budget tomorrow at 3 pm",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Budget",
+        "when": "2026-10-10T15:00"
+      }
+    },
+    "note": "Title after \"about\"."
+  },
+  {
+    "id": "calendar.event",
+    "english": "create an event Lunch with Anna on Friday at 1 pm",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Lunch with Anna",
+        "when": "2026-10-16T13:00"
+      }
+    },
+    "note": "Friday is today, so next week."
+  },
+  {
+    "id": "calendar.appointment",
+    "english": "add an appointment Dentist on Monday at 9 am",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Dentist",
+        "when": "2026-10-12T09:00"
+      }
+    },
+    "note": "Appointment."
+  },
+  {
+    "id": "calendar.24h",
+    "english": "schedule an event Team Sync at 15:30",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Team Sync",
+        "when": "2026-10-09T15:30"
+      }
+    },
+    "note": "24-hour clock."
+  },
+  {
+    "id": "calendar.for",
+    "english": "make an appointment for Haircut tomorrow at 10 am",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Haircut",
+        "when": "2026-10-10T10:00"
+      }
+    },
+    "note": "\"for\" before the title."
+  },
+  {
+    "id": "calendar.relative",
+    "english": "schedule a call about Taxes in 2 hours",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "Taxes",
+        "when": "2026-10-09T14:00"
+      }
+    },
+    "note": "Relative time."
+  },
+  {
+    "id": "calendar.no-time",
+    "english": "schedule a meeting about Budget",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": null,
+        "when": null
+      }
+    },
+    "note": "No time: the handler asks when."
+  },
+  {
+    "id": "wiki.who-is",
+    "english": "who is Ada Lovelace",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "Ada Lovelace"
+      }
+    },
+    "note": "Topic keeps its casing."
+  },
+  {
+    "id": "wiki.who-was",
+    "english": "who was Albert Einstein",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "Albert Einstein"
+      }
+    },
+    "note": "Past tense."
+  },
+  {
+    "id": "wiki.what-is",
+    "english": "what is photosynthesis",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "photosynthesis"
+      }
+    },
+    "note": "what is."
+  },
+  {
+    "id": "wiki.tell-me-about",
+    "english": "tell me about the Eiffel Tower",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "the Eiffel Tower"
+      }
+    },
+    "note": "tell me about."
+  },
+  {
+    "id": "wiki.define",
+    "english": "define serendipity",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "serendipity"
+      }
+    },
+    "note": "define."
+  },
+  {
+    "id": "wiki.mean",
+    "english": "what does ephemeral mean",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "ephemeral"
+      }
+    },
+    "note": "what does X mean."
+  },
+  {
+    "id": "joke",
+    "english": "tell me a joke",
+    "expect": {
+      "kind": "command",
+      "name": "joke",
+      "args": {}
+    },
+    "note": "Random joke."
+  },
+  {
+    "id": "joke.laugh",
+    "english": "make me laugh",
+    "expect": {
+      "kind": "command",
+      "name": "joke",
+      "args": {}
+    },
+    "note": "Random joke."
+  },
+  {
+    "id": "joke.another",
+    "english": "tell me another joke",
+    "expect": {
+      "kind": "command",
+      "name": "joke",
+      "args": {}
+    },
+    "note": "Rewritten to \"tell me a joke\"."
+  },
+  {
+    "id": "talk.hello",
+    "english": "hello",
+    "expect": {
+      "kind": "command",
+      "name": "hello",
+      "args": {}
+    },
+    "note": "Greeting."
+  },
+  {
+    "id": "talk.hi",
+    "english": "hi",
+    "expect": {
+      "kind": "command",
+      "name": "hello",
+      "args": {}
+    },
+    "note": "Greeting."
+  },
+  {
+    "id": "talk.hey",
+    "english": "hey",
+    "expect": {
+      "kind": "command",
+      "name": "hello",
+      "args": {}
+    },
+    "note": "Greeting."
+  },
+  {
+    "id": "talk.hello-world",
+    "english": "hello world",
+    "expect": {
+      "kind": "command",
+      "name": "hello-world",
+      "args": {}
+    },
+    "note": "Easter egg."
+  },
+  {
+    "id": "talk.how-are-you",
+    "english": "how are you",
+    "expect": {
+      "kind": "command",
+      "name": "how-are-you",
+      "args": {}
+    },
+    "note": "Small talk."
+  },
+  {
+    "id": "talk.whats-up",
+    "english": "what's up",
+    "expect": {
+      "kind": "command",
+      "name": "how-are-you",
+      "args": {}
+    },
+    "note": "Small talk."
+  },
+  {
+    "id": "talk.thanks",
+    "english": "thanks",
+    "expect": {
+      "kind": "command",
+      "name": "thanks",
+      "args": {}
+    },
+    "note": "Thanks."
+  },
+  {
+    "id": "talk.thank-you",
+    "english": "thank you",
+    "expect": {
+      "kind": "command",
+      "name": "thanks",
+      "args": {}
+    },
+    "note": "Thanks."
+  },
+  {
+    "id": "talk.thank-you-much",
+    "english": "thank you so much",
+    "expect": {
+      "kind": "command",
+      "name": "thanks",
+      "args": {}
+    },
+    "note": "Anything after thanks/thank you."
+  },
+  {
+    "id": "talk.bye",
+    "english": "bye",
+    "expect": {
+      "kind": "command",
+      "name": "goodbye",
+      "args": {}
+    },
+    "note": "Goodbye."
+  },
+  {
+    "id": "talk.goodbye",
+    "english": "goodbye",
+    "expect": {
+      "kind": "command",
+      "name": "goodbye",
+      "args": {}
+    },
+    "note": "Goodbye."
+  },
+  {
+    "id": "talk.see-you",
+    "english": "see you later",
+    "expect": {
+      "kind": "command",
+      "name": "goodbye",
+      "args": {}
+    },
+    "note": "Goodbye."
+  },
+  {
+    "id": "talk.who-are-you",
+    "english": "who are you",
+    "expect": {
+      "kind": "command",
+      "name": "who-are-you",
+      "args": {}
+    },
+    "note": "About Cortana."
+  },
+  {
+    "id": "talk.who-made-you",
+    "english": "who made you",
+    "expect": {
+      "kind": "command",
+      "name": "who-are-you",
+      "args": {}
+    },
+    "note": "About Cortana."
+  },
+  {
+    "id": "talk.official",
+    "english": "are you official",
+    "expect": {
+      "kind": "command",
+      "name": "are-you-official",
+      "args": {}
+    },
+    "note": "Not affiliated with Microsoft."
+  },
+  {
+    "id": "talk.help",
+    "english": "help",
+    "expect": {
+      "kind": "command",
+      "name": "help",
+      "args": {}
+    },
+    "note": "What Cortana can do."
+  },
+  {
+    "id": "talk.what-can-you-do",
+    "english": "what can you do",
+    "expect": {
+      "kind": "command",
+      "name": "help",
+      "args": {}
+    },
+    "note": "What Cortana can do."
+  },
+  {
+    "id": "talk.marry-me",
+    "english": "marry me",
+    "expect": {
+      "kind": "command",
+      "name": "marry-me",
+      "args": {}
+    },
+    "note": "Easter egg."
+  },
+  {
+    "id": "talk.hide-a-body",
+    "english": "how do I hide a body",
+    "expect": {
+      "kind": "command",
+      "name": "hide-a-body",
+      "args": {}
+    },
+    "note": "Refusal."
+  },
+  {
+    "id": "talk.version",
+    "english": "app version",
+    "expect": {
+      "kind": "command",
+      "name": "version",
+      "args": {}
+    },
+    "note": "App version."
+  },
+  {
+    "id": "talk.version.question",
+    "english": "what version",
+    "expect": {
+      "kind": "command",
+      "name": "version",
+      "args": {}
+    },
+    "note": "App version."
+  },
+  {
+    "id": "talk.retiled",
+    "english": "retiled",
+    "expect": {
+      "kind": "command",
+      "name": "retiled",
+      "args": {}
+    },
+    "note": "Easter egg."
+  },
+  {
+    "id": "talk.drum-roll",
+    "english": "drum roll",
+    "expect": {
+      "kind": "priority",
+      "name": "drum-roll",
+      "args": {}
+    },
+    "note": "Plays a drum roll."
+  },
+  {
+    "id": "talk.drum-roll.please",
+    "english": "drum roll please",
+    "expect": {
+      "kind": "priority",
+      "name": "drum-roll",
+      "args": {}
+    },
+    "note": "Plays a drum roll."
+  },
+  {
+    "id": "name.set",
+    "english": "call me Bernd",
+    "expect": {
+      "kind": "priority",
+      "name": "name:set",
+      "args": {
+        "name": "Bernd"
+      }
+    },
+    "note": "Name keeps its casing."
+  },
+  {
+    "id": "name.set.multiword",
+    "english": "call me Mary Jane",
+    "expect": {
+      "kind": "priority",
+      "name": "name:set",
+      "args": {
+        "name": "Mary Jane"
+      }
+    },
+    "note": "Multi-word name."
+  },
+  {
+    "id": "name.ask",
+    "english": "what's my name",
+    "expect": {
+      "kind": "priority",
+      "name": "name:ask",
+      "args": {}
+    },
+    "note": "Says the saved name."
+  },
+  {
+    "id": "name.ask.who-am-i",
+    "english": "who am i",
+    "expect": {
+      "kind": "priority",
+      "name": "name:ask",
+      "args": {}
+    },
+    "note": "Says the saved name."
+  },
+  {
+    "id": "wrap.hey-cortana",
+    "english": "Hey Cortana, what time is it?",
+    "expect": {
+      "kind": "skill",
+      "name": "time",
+      "args": {}
+    },
+    "note": "Wake words, politeness and end punctuation are removed."
+  },
+  {
+    "id": "wrap.could-you",
+    "english": "Could you please set a timer for 5 minutes?",
+    "expect": {
+      "kind": "command",
+      "name": "timer",
+      "args": {
+        "ms": 300000,
+        "label": null
+      }
+    },
+    "note": "Wrapped timer."
+  },
+  {
+    "id": "wrap.please",
+    "english": "add milk to my shopping list, please",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "shopping",
+        "item": "milk"
+      }
+    },
+    "note": "Trailing please."
+  },
+  {
+    "id": "none.unknown",
+    "english": "sing me a song",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "No built-in: goes to AI or web search."
+  },
+  {
+    "id": "none.bare-meeting",
+    "english": "schedule a meeting",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "Needs a title: falls through to AI or web search."
+  },
+  {
+    "id": "trap.reminder.day-last",
+    "english": "remind me to buy bread tomorrow",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "buy bread tomorrow",
+        "when": null
+      }
+    },
+    "note": "TRAP: a bare day after the text is not parsed. Put it first: \"remind me tomorrow to ...\"."
+  },
+  {
+    "id": "trap.alert.turn-it-off",
+    "english": "turn it off",
+    "activeAlert": true,
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: not an alert phrase; use \"stop\" or \"dismiss\"."
+  },
+  {
+    "id": "trap.alert.snooze-without-alert",
+    "english": "snooze for 10 minutes",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: alert phrases only work while an alert rings."
+  },
+  {
+    "id": "trap.timer.days",
+    "english": "set a timer for 5 days",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: timers accept seconds, minutes and hours only."
+  },
+  {
+    "id": "trap.reminder.recurring-time-first",
+    "english": "remind me every day at 8 am to take pills",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "every day at 8 am to take pills",
+        "when": null
+      }
+    },
+    "note": "TRAP: recurrence must come after the text: \"remind me to take pills every day at 8 am\"."
+  },
+  {
+    "id": "trap.reminder.compound-duration",
+    "english": "remind me in 2 hours and 30 minutes to stretch",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "in 2 hours and 30 minutes to stretch",
+        "when": null
+      }
+    },
+    "note": "TRAP: reminders take one unit. Use \"in 150 minutes\"."
+  },
+  {
+    "id": "trap.reminder.part-of-day",
+    "english": "remind me tomorrow morning to run",
+    "expect": {
+      "kind": "priority",
+      "name": "reminder",
+      "args": {
+        "text": "tomorrow morning to run",
+        "when": null
+      }
+    },
+    "note": "TRAP: morning/afternoon/evening are not parsed. Use \"tomorrow at 09:00\"."
+  },
+  {
+    "id": "trap.list.item-with-to",
+    "english": "add go to the bank to my tasks list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:add",
+      "args": {
+        "list": "bank to my tasks",
+        "item": "go"
+      }
+    },
+    "note": "TRAP: the first \" to \" ends the item. Avoid \"to\" in list items (e.g. \"visit the bank\")."
+  },
+  {
+    "id": "trap.list.done-without-as",
+    "english": "mark milk done on my shopping list",
+    "expect": {
+      "kind": "priority",
+      "name": "list:done",
+      "args": {
+        "list": "shopping",
+        "item": "milk done"
+      }
+    },
+    "note": "TRAP: use \"mark <item> as done on ...\"."
+  },
+  {
+    "id": "trap.calendar.with",
+    "english": "schedule a meeting with Bob tomorrow at 3 pm",
+    "expect": {
+      "kind": "command",
+      "name": "calendar-event",
+      "args": {
+        "title": "with Bob",
+        "when": "2026-10-10T15:00"
+      }
+    },
+    "note": "TRAP: the type word is consumed, so the title is \"with Bob\". Use \"about <Title>\"."
+  },
+  {
+    "id": "trap.wiki.whats",
+    "english": "what's photosynthesis",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: Wikipedia needs \"what is\", not \"what's\"."
+  },
+  {
+    "id": "trap.convert.what-is",
+    "english": "what is 5 km in miles",
+    "expect": {
+      "kind": "command",
+      "name": "wikipedia",
+      "args": {
+        "topic": "5 km in miles"
+      }
+    },
+    "note": "TRAP: conversions must start with the number or \"convert\": \"5 km to miles\"."
+  },
+  {
+    "id": "trap.convert.degrees",
+    "english": "convert 100 degrees celsius to fahrenheit",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: no \"degrees\". Use \"convert 100 celsius to fahrenheit\"."
+  },
+  {
+    "id": "trap.power.polite",
+    "english": "please lock computer",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: power commands skip normalize(), so no \"please\" or wake word."
+  },
+  {
+    "id": "trap.power.question-mark",
+    "english": "lock computer?",
+    "expect": {
+      "kind": "none",
+      "name": null,
+      "args": {}
+    },
+    "note": "TRAP: power commands skip normalize(), so no trailing punctuation."
+  }
+]

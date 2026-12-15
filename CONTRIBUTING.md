@@ -50,12 +50,24 @@ Cortana uses the Language setting, or the system language when it is set to
 Automatic, and falls back to English for any missing or empty string. Changing
 the language restarts Cortana.
 
-Only English ships so far. Translation covers the interface and everything
-passed through `localize()` and `plural()`; voice commands are still recognised
-only in English. To contribute without a website, submit a pull request with a
-UTF-8 JSON object such as `locales/de.json`. Keep the English keys and
-placeholders such as `{version}` and `{time}` intact. Translate the values as
-plain text. A partial file is fine.
+Cortana ships English, Spanish, German, French, Dutch and Polish. To
+contribute without a website, submit a pull request with a UTF-8 JSON object
+such as `locales/it.json`. Keep the English keys and placeholders such as
+`{version}` and `{time}` intact. Translate the values as plain text. A partial
+file is fine.
+
+Commands in other languages go through `lib/command-language.js`. Each
+`lib/commands/<code>.js` rewrites a native command into the canonical English the
+built-in grammar already understands, and returns `null` for anything else so
+custom actions, AI questions and web searches keep the user's own words. User
+content (list items, reminder text, names, cities) stays as typed. Speech
+recognition is still English-only, so these modules handle typed commands.
+`test/fixtures/canonical-commands.json` lists the canonical commands, and
+`test/helpers/command-route.cjs` shows which handler a sentence reaches in any
+language. Each language has its own `test/commands-<code>.test.cjs`, and
+`test/command-examples.test.cjs` checks that every example command quoted in a
+translation works in that language. To add a language, add it to
+`LANGUAGES` in `lib/i18n.js`, its locale file, a command module and its tests.
 
 ### Running a translation website
 

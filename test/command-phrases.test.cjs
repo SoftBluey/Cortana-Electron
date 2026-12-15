@@ -10,7 +10,7 @@ function fixture() {
   const calls = [];
   const save = name => (...args) => calls.push([name, ...args]);
   const context = vm.createContext({
-    localize, plural, CortanaI18n: require('../lib/i18n'), CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
+    localize, plural, CortanaI18n: require('../lib/i18n'), CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
     CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), showMyDay: () => calls.push(['day']),
     startTimer: save('timer'), cancelNamedTimer: save('cancel'), showTimersPanel: save('timers'),
     handleCollectionCommand: save('collection'), handleListCommand: save('list'), showReminderUI: save('remind'),

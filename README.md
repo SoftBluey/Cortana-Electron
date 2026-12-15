@@ -49,7 +49,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Updates.** Cortana checks GitHub for stable releases shortly after launch and every six hours while running. A quiet notice above the search box shows the new version. Dismiss it to hide that version’s notice. You can still open **Settings → System** to check again, open the release page or copy its link into your browser. You choose when to download and install the update.
 
-**Interface translations.** English is currently included. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub. Cortana reads translations from the installed app and uses English for missing text. Voice commands are still in English.
+**Languages.** Cortana speaks English, Spanish, German, French, Dutch and Polish. She follows your system language, or pick one under **Settings → Personalisation → Language**. Replies, messages and typed commands work in each language. Spoken commands are still recognised only in English. The Edge voice switches to one for that language unless you chose a voice yourself. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub.
 
 ## Things to try
 

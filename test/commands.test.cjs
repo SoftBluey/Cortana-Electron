@@ -324,7 +324,7 @@ test('a timer confirmation still returns the orb to idle when the timer fires du
 function routeFixture() {
   const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
   const context = vm.createContext({
-    CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
+    CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
     CortanaAirQuality: require('../lib/air-quality-command'), CortanaWeather: require('../lib/weather-command'), showMyDay() {}, showTimersPanel() {}, showReminders() {},
   });
   vm.runInContext(temporal + between('function matchCalculation(', 'async function executeAssistantSkill(')
