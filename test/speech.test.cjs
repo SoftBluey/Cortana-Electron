@@ -5,7 +5,7 @@ const i18n = require('../lib/i18n');
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({ compile, recognize, consent = true, mode = 'dictation', engine = 'winrt',
+function fixture({ compile, recognize, consent = true, mode = 'dictation', engine = 'winrt', language = 'en',
   localCapture, warmLocal, start, getWindowState } = {}) {
   const events = [], records = [], instances = [], diagnostics = [];
   const bindings = {
@@ -37,7 +37,7 @@ function fixture({ compile, recognize, consent = true, mode = 'dictation', engin
     },
   };
   const controller = new SpeechController({ loadBindings: () => bindings, onlineConsent: async () => consent,
-    getMode: () => mode, getEngine: () => engine, createLocalCapture: localCapture, warmLocal,
+    getMode: () => mode, getEngine: () => engine, getLanguage: () => language, createLocalCapture: localCapture, warmLocal,
     getIdentity: () => false, getWindowState,
     send: (channel, data) => events.push({ channel, data }), log: (stage, details) => diagnostics.push({ stage, ...details }) });
   return { controller, events, records, instances, diagnostics };
@@ -151,6 +151,15 @@ test('WinRT built-in commands work without online consent', async () => {
   assert.equal(f.instances[0].constraint.tag, 'commands');
   assert.ok(f.instances[0].constraint.words.includes('what time is it'));
   assert.equal(f.events.at(-1).data.text, 'hello');
+});
+
+test('other app languages never compile the English command grammar and keep the online consent check', async () => {
+  const f = fixture({ mode: 'commands', language: 'de' }); await f.controller.startManual();
+  assert.equal(f.instances[0].constraint.tag, 'dictation');
+  assert.equal(f.controller.capabilities().recognitionMode, 'dictation');
+  const offline = fixture({ consent: false, mode: 'commands', language: 'pl' }); await offline.controller.startManual();
+  assert.equal(offline.instances.length, 0);
+  assert.match(offline.events.at(-1).data, /did not open the microphone/);
 });
 
 test('cancel during compilation prevents late recognition and results', async () => {

@@ -60,14 +60,15 @@ Commands in other languages go through `lib/command-language.js`. Each
 `lib/commands/<code>.js` rewrites a native command into the canonical English the
 built-in grammar already understands, and returns `null` for anything else so
 custom actions, AI questions and web searches keep the user's own words. User
-content (list items, reminder text, names, cities) stays as typed. Speech
-recognition is still English-only, so these modules handle typed commands.
+content (list items, reminder text, names, cities) stays as typed. Spoken
+commands go through the same modules once the speech model has recognised them.
 `test/fixtures/canonical-commands.json` lists the canonical commands, and
 `test/helpers/command-route.cjs` shows which handler a sentence reaches in any
 language. Each language has its own `test/commands-<code>.test.cjs`, and
 `test/command-examples.test.cjs` checks that every example command quoted in a
 translation works in that language. To add a language, add it to
-`LANGUAGES` in `lib/i18n.js`, its locale file, a command module and its tests.
+`LANGUAGES` in `lib/i18n.js`, its locale file, a command module and its tests, and
+add it to a model's `languages` in `SPEECH_MODELS` (`lib/speech-model.js`).
 
 ### Running a translation website
 
@@ -234,7 +235,7 @@ uses its existing installer toolchain.
 
 ## Working on speech
 
-On Windows the first source launch prepares the WinRT bindings. On Windows and Linux it also downloads the recognition and wake models. To fetch the models separately, run `npm run speech:prepare`. It checks the files against their pinned hashes and reuses them from `.speech-models/` on subsequent runs. Setup bundles the models for installed users.
+On Windows the first source launch prepares the WinRT bindings. On Windows and Linux it also downloads the recognition and wake models. To fetch the models separately, run `npm run speech:prepare`. It checks the files against their pinned hashes and reuses them from `.speech-models/` on subsequent runs. Add `-- --language=de` (or `es`, `fr`, `nl`, `pl`, `all`) to also fetch the 682 MB multilingual model that recognizes the other app languages. Setup bundles only the English models; installed copies download the multilingual model from Voice settings into the user cache folder.
 
 `npm run speech:smoke` runs samples synthesized with a Windows voice through the native recognizer and exercises the UI with a disposable profile. Add `-- --classic` to check the classic window. After building with `npm run dist`, use `npm run speech:smoke -- --packaged --native-only` to check that the packaged native modules and models load.
 

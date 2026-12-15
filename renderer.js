@@ -1167,7 +1167,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
         document.getElementById('everything-warning').style.display = 'none';
         document.getElementById('everything-hint').hidden = true;
-        // Windows recognition does not exist here; Local English is the one recognition engine.
+        // Windows recognition does not exist here; local speech is the one recognition engine.
         for (const option of document.querySelectorAll('#recognition-mode-select option:not([value="local"])')) option.hidden = true;
     }
     movableToggle = document.getElementById('movable-toggle');
@@ -1516,6 +1516,11 @@ window.addEventListener('DOMContentLoaded', async () => {
             LOCAL_MODEL_MISSING: localize('The offline speech model is missing. Run {command} for a source build, or repair the installed app.', { command: 'npm run speech:prepare' }),
             LOCAL_MODEL_INVALID: localize('The offline speech model failed verification. Run {command} for a source build, or repair the installed app.', { command: 'npm run speech:prepare' }),
         };
+        // Other languages download their model in Voice settings instead.
+        const downloadable = CortanaI18n.current() !== 'en' && ['LOCAL_MODEL_MISSING', 'LOCAL_MODEL_INVALID'].includes(error?.code);
+        // A file can have the right size but fail its checksum; the status check only compares sizes.
+        if (downloadable && error.code === 'LOCAL_MODEL_INVALID') speechModelInvalid = true;
+        if (downloadable) localAdvice[error.code] = localize('Voice commands in {language} need the speech model. Download it in Voice settings. Typed commands still work.', { language: speechLanguageName() });
         recordSpeechError(message || 'Speech error');
         console.error('[speech]', message || 'Speech error');
         stopSpeechRecognition();
@@ -1524,7 +1529,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             ? localize("I couldn't hear a complete request. Try again or type your question.")
             : localize('Speech recognition is unavailable right now. Try again or type your question.'));
         document.getElementById('speech-feedback').hidden = false;
-        document.getElementById('speech-feedback').dataset.settingsTarget = 'recognition-mode-select';
+        document.getElementById('speech-feedback').dataset.settingsTarget = downloadable ? 'local-speech-model-status' : 'recognition-mode-select';
     });
     document.getElementById('speech-feedback-dismiss').onclick = () => { document.getElementById('speech-feedback').hidden = true; };
     document.getElementById('speech-feedback-settings').onclick = async () => {
@@ -2351,13 +2356,68 @@ async function refreshSavedSpeechPreferences(result, revision) {
     }
 }
 
+// The app language's name, written in that language's interface (e.g. "Deutsch").
+const speechLanguageName = () => new Intl.DisplayNames([CortanaI18n.locale()], { type: 'language' }).of(CortanaI18n.current());
+
 function updateSpeechEngineControls() {
     const local = recognitionEngine === 'sherpa-onnx';
+    // Windows' built-in command grammar is English, so other languages always use Windows dictation.
+    const english = CortanaI18n.current() === 'en';
+    document.querySelector('#recognition-mode-select option[value="commands"]').disabled = !english;
+    const windowsHint = document.getElementById('windows-speech-language-hint');
+    windowsHint.hidden = local || english;
+    windowsHint.textContent = english ? '' : localize('Windows recognition uses the Windows speech language. Set it to {language} in Windows Settings > Time & language > Speech. Built-in commands are only available in English, so Windows recognition uses online dictation.', { language: speechLanguageName() });
     document.getElementById('local-speech-settings').hidden = !local;
     document.getElementById('hey-cortana-toggle').disabled = false;
     document.getElementById('online-speech-warning').style.display =
-        !local && recognitionMode === 'dictation' && !onlineSpeechConsent ? 'flex' : 'none';
+        !local && (recognitionMode === 'dictation' || !english) && !onlineSpeechConsent ? 'flex' : 'none';
     if (!local) ++localSpeechInputRefresh;
+    else void refreshSpeechModelStatus();
+}
+
+// Other app languages need the downloadable speech model; nothing downloads without a click.
+let speechModelDownloading = false;
+let speechModelInvalid = false;
+async function refreshSpeechModelStatus(error = '') {
+    const block = document.getElementById('speech-model-download');
+    if (CortanaI18n.current() === 'en') { block.hidden = true; return; }
+    let status;
+    try { status = await ipcRenderer.invoke('get-speech-model-status'); }
+    catch (failure) { console.error('[speech] Model status failed:', failure.message); return; }
+    const language = speechLanguageName();
+    const size = new Intl.NumberFormat(CortanaI18n.locale()).format(Math.round(status.size / 1e6));
+    speechModelDownloading = status.downloading;
+    const available = status.available && !speechModelInvalid;
+    block.hidden = available && !status.downloading;
+    document.getElementById('speech-model-progress').hidden = !status.downloading;
+    document.getElementById('speech-model-cancel-button').hidden = !status.downloading;
+    const button = document.getElementById('speech-model-download-button');
+    button.hidden = status.downloading;
+    button.textContent = localize('Download speech model for {language} ({size} MB)', { language, size });
+    document.getElementById('local-speech-model-status').textContent = error ||
+        (status.downloading ? localize('Downloading the speech model for {language}. You can keep using Cortana.', { language }) :
+            available ? localize('Speech model for {language} installed. Checksums are verified before listening.', { language }) :
+                localize('Voice commands in {language} need a speech model ({size} MB). It downloads once from Hugging Face, then recognition works offline. Typed commands work without it.', { language, size }));
+}
+
+async function downloadSpeechModel() {
+    if (speechModelDownloading) return;
+    speechModelDownloading = true;
+    const progress = document.getElementById('speech-model-progress');
+    progress.value = 0;
+    const pending = ipcRenderer.invoke('download-speech-model', CortanaI18n.current());
+    await refreshSpeechModelStatus();
+    // The download button hides while it runs; keep keyboard focus on the visible control.
+    const cancel = document.getElementById('speech-model-cancel-button');
+    if (document.activeElement?.id === 'speech-model-download-button' && !cancel.hidden) cancel.focus();
+    let result;
+    try { result = await pending; }
+    catch (error) { result = { success: false, error: localize('The speech model could not be downloaded. Check your internet connection and free disk space, then try again.') }; }
+    speechModelDownloading = false;
+    if (result.success) speechModelInvalid = false;
+    const refocus = document.activeElement === cancel;
+    await refreshSpeechModelStatus(result.success || result.cancelled ? '' : result.error);
+    if (refocus && !result.success) document.getElementById('speech-model-download-button').focus();
 }
 
 async function refreshLocalSpeechInputs() {
@@ -2382,7 +2442,7 @@ async function refreshLocalSpeechInputs() {
         select.value = speechInputDeviceId;
         status.textContent = missing ? localize('Your saved microphone is unavailable. Choose another input or reconnect it.') :
             localSpeechDevices.length ? localize('Microphone selection applies to local speech only.') : isLinux ? localize('No microphones are available. Check your system sound settings.') : localize('No microphones are available. Check Windows Sound settings.');
-        model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
+        if (CortanaI18n.current() === 'en') model.textContent = result.modelAvailable ? (result.wakeModelAvailable ?
             localize('English recognition and wake models installed. Checksums are verified before listening.') :
             localize('English recognition model installed. Run npm run speech:prepare to add the local wake model.')) :
             localize('The English model is missing or incomplete. Source builds: run npm run speech:prepare. Installed copies: repair the installation.');
@@ -6619,6 +6679,12 @@ async function setupNotebookAndSystemControls() {
         await refreshSavedSpeechPreferences(result, generation);
     };
     document.getElementById('refresh-speech-inputs').onclick = refreshLocalSpeechInputs;
+    document.getElementById('speech-model-download-button').onclick = downloadSpeechModel;
+    document.getElementById('speech-model-cancel-button').onclick = () => ipcRenderer.send('cancel-speech-model-download');
+    ipcRenderer.on('speech-model-progress', (_event, progress) => {
+        if (progress?.language !== CortanaI18n.current() || !(progress.total > 0)) return;
+        document.getElementById('speech-model-progress').value = Math.min(1, progress.received / progress.total);
+    });
     document.getElementById('speech-input-select').onchange = async event => {
         const generation = ++speechSettingsRevision;
         ++localSpeechInputRefresh;

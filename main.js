@@ -103,13 +103,19 @@ const localSpeechModule = require('./lib/local-speech');
 const { getLocalSpeechInputs, validSpeechInputId } = localSpeechModule;
 let localSpeech = null;
 // One warm local speech process is reused; it unloads after a quiet period unless wake keeps it busy.
+// The recognizer follows the app language, which only changes with a relaunch.
 function localSpeechHost() {
+  const language = speechModelFor(CortanaI18n.current()) ? CortanaI18n.current() : 'en';
+  const model = speechModelFor(language);
   return localSpeech ||= localSpeechModule.createLocalSpeechHost({
-    fork: utilityProcess.fork, modelDirectory: modelDirectory(app.isPackaged, process.resourcesPath),
+    fork: utilityProcess.fork, modelDirectory: speechModelDirectory(model), modelId: model.id, language,
     wakeDirectory: wakeModelDirectory(app.isPackaged, process.resourcesPath), idleMs: 15 * 60 * 1000,
   });
 }
-const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES } = require('./lib/speech-model');
+const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES, ENGLISH_MODEL, speechModelFor, modelSize } = require('./lib/speech-model');
+const { downloadSpeechModel } = require('./lib/speech-download');
+const speechModelDirectory = model => modelDirectory(app.isPackaged, process.resourcesPath, model);
+let speechModelDownload = null;
 const { createWriter, createSettingsSaver, createMutationQueue, validNotebook, migrateInterfaceSettings,
   migrateFirstRunSettings, migrateRecognitionSettings } = require('./lib/preferences');
 const { createUpdater } = require('./lib/updater');
@@ -964,7 +970,7 @@ if (gotTheLock) {
   const bindingsPath = app.isPackaged ? path.join(__dirname, '.winapp', 'bindings') : '#winapp/bindings';
   speech = new SpeechController({
     loadBindings: () => {
-      if (process.platform !== 'win32') throw Object.assign(new Error('Windows recognition is not available on this system.'), { advice: 'Choose Local English under Speech recognition in Settings.' });
+      if (process.platform !== 'win32') throw Object.assign(new Error('Windows recognition is not available on this system.'), { advice: 'Choose Local speech under Speech recognition in Settings.' });
       const runtime = require('@microsoft/dynwinrt');
       // Electron initializes its Windows main thread as STA. Accept an existing MTA too.
       try { runtime.roInitialize(0); }
@@ -978,6 +984,7 @@ if (gotTheLock) {
     onlineConsent: checkOnlineSpeechEnabled,
     getMode: () => settings.recognitionMode,
     getEngine: () => settings.recognitionEngine,
+    getLanguage: () => CortanaI18n.current(),
     createLocalCapture: () => localSpeechHost().capture({ deviceId: settings.speechInputDeviceId }),
     warmLocal: wake => localSpeechHost().warm(wake),
     releaseLocal: () => localSpeech?.shutdown(),
@@ -1004,15 +1011,17 @@ if (gotTheLock) {
   ipcMain.on('speech-start', () => speech.startManual().catch(error => logSpeech('manual-unhandled', errorDetails(error))));
   ipcMain.on('speech-stop', (_event, reason) => cancelManualSpeech(reason));
   ipcMain.handle('get-speech-capabilities', () => speech.capabilities());
+  const trustedSender = event => mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame;
   ipcMain.handle('get-local-speech-inputs', async event => {
-    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents ||
-      event.senderFrame !== mainWindow.webContents.mainFrame) {
+    if (!trustedSender(event)) {
       logSpeech('local-inputs-rejected', { reason: 'untrusted-frame' });
       return { success: false, error: localize('Microphones can only be listed from Cortana.') };
     }
     try {
       const inputs = await getLocalSpeechInputs({ fork: utilityProcess.fork });
-      return { success: true, inputs, modelAvailable: modelAvailable(modelDirectory(app.isPackaged, process.resourcesPath)),
+      const model = speechModelFor(CortanaI18n.current()) || ENGLISH_MODEL;
+      return { success: true, inputs, modelAvailable: modelAvailable(speechModelDirectory(model), model.files),
         wakeModelAvailable: modelAvailable(wakeModelDirectory(app.isPackaged, process.resourcesPath), WAKE_FILES) };
     } catch (error) {
       logSpeech('local-inputs-failed', errorDetails(error));
@@ -1021,6 +1030,33 @@ if (gotTheLock) {
         : localize('Could not list microphones. Check the local speech installation and Windows Sound settings.') };
     }
   });
+  // Models for other languages are downloaded only when the user asks for one in Voice settings.
+  ipcMain.handle('get-speech-model-status', () => {
+    const language = CortanaI18n.current();
+    const model = speechModelFor(language) || ENGLISH_MODEL;
+    return { language, bundled: model.bundled, size: modelSize(model), downloading: speechModelDownload?.language === language,
+      available: modelAvailable(speechModelDirectory(model), model.files) };
+  });
+  ipcMain.handle('download-speech-model', async (event, language) => {
+    const model = typeof language === 'string' ? speechModelFor(language) : null;
+    if (!trustedSender(event) || !model || model.bundled) return { success: false, error: localize('That speech model is not available.') };
+    if (speechModelDownload) return { success: false, error: localize('A speech model is already downloading.') };
+    const download = speechModelDownload = { language, controller: new AbortController() };
+    logSpeech('model-download-started', { model: model.id });
+    try {
+      await downloadSpeechModel(model, speechModelDirectory(model), { signal: download.controller.signal,
+        onProgress: progress => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-model-progress', { language, ...progress }); } });
+      logSpeech('model-download-finished', { model: model.id });
+      // Wake listening may have stopped retrying while the model was missing; never cut off a spoken request.
+      if (speech.active?.kind !== 'manual') await speech.engineChanged().catch(error => logSpeech('engine-change-failed', errorDetails(error)));
+      return { success: true };
+    } catch (error) {
+      if (download.controller.signal.aborted) return { success: false, cancelled: true };
+      logSpeech('model-download-failed', errorDetails(error));
+      return { success: false, error: localize('The speech model could not be downloaded. Check your internet connection and free disk space, then try again.') };
+    } finally { speechModelDownload = null; }
+  });
+  ipcMain.on('cancel-speech-model-download', event => { if (trustedSender(event)) speechModelDownload?.controller.abort(); });
   ipcMain.on('hey-cortana-toggle', (_event, enabled) => speech.setWake(enabled).catch(error => logSpeech('wake-toggle-failed', errorDetails(error))));
   ipcMain.handle('tts-begin', async () => { await speech.setSpeaking(true); return { success: true }; });
   ipcMain.on('tts-end', () => {
@@ -1045,6 +1081,7 @@ if (gotTheLock) {
     windowsSynthesis?.abort();
     clearInterval(appScanInterval);
     updater.stop();
+    speechModelDownload?.controller.abort();
     reminders.forEach(clearReminderTimeout);
     timers?.stop();
     if (!speech.shuttingDown) {

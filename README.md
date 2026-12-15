@@ -29,7 +29,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 ## Features
 
-**Talking to Cortana.** Type in the search box or click the microphone to speak. On Windows x64, Local English is the default recognizer. It works offline and the microphone audio stays on your computer. Pick your microphone under **Settings → Voice**. For hands-free use, turn on **“Hey Cortana”**, say the wake phrase, then give your command when the listening window appears. Wake listening is off by default. If you switch to Windows online dictation, Microsoft may receive your speech.
+**Talking to Cortana.** Type in the search box or click the microphone to speak. On Windows x64, Local speech is the default recognizer. It works offline and the microphone audio stays on your computer. English works out of the box. For Spanish, German, French, Dutch or Polish, choose that language in Settings, then select **Download speech model** under **Settings → Voice** (a one-time download of about 682 MB). Pick your microphone under **Settings → Voice**. For hands-free use, turn on **“Hey Cortana”**, say the wake phrase, then give your command when the listening window appears. Wake listening is off by default. If you switch to Windows online dictation, Microsoft may receive your speech.
 
 **Spoken replies.** Cortana uses Microsoft Edge Neural voices by default. These need an internet connection because the reply text goes to the speech service. For an offline voice such as Microsoft Zira, choose **Windows (offline)** under **Spoken replies**. The voices you see depend on what Windows has installed. The **Speaker** setting lets you choose where you hear Cortana’s replies, chimes and alerts.
 
@@ -49,7 +49,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Updates.** Cortana checks GitHub for stable releases shortly after launch and every six hours while running. A quiet notice above the search box shows the new version. Dismiss it to hide that version’s notice. You can still open **Settings → System** to check again, open the release page or copy its link into your browser. You choose when to download and install the update.
 
-**Languages.** Cortana speaks English, Spanish, German, French, Dutch and Polish. She follows your system language, or pick one under **Settings → Personalisation → Language**. Replies, messages and typed commands work in each language. Spoken commands are still recognised only in English. The Edge voice switches to one for that language unless you chose a voice yourself. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub.
+**Languages.** Cortana speaks English, Spanish, German, French, Dutch and Polish. She follows your system language, or pick one under **Settings → Personalisation → Language**. Replies, messages, typed and spoken commands work in each language, and the Edge voice switches to one for that language unless you chose a voice yourself. Spoken commands outside English need the one-time speech model download in Voice settings. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub.
 
 ## Things to try
 
@@ -68,7 +68,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 ## Known limitations and troubleshooting
 
-- **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local English on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
+- **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local speech on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
+- **Speaking in another language?** Local speech follows the app language. English is included; Spanish, German, French, Dutch and Polish need the one-time speech model download in Voice settings, and Dutch and Polish are recognized less accurately than the others. Say “Hey Cortana” or “Cortana” to wake her in any language. Windows recognition uses the Windows speech language instead, and its **Built-in commands** mode is English only. Typed commands work in every language without a download.
 - **Bluetooth audio sounds different?** Wake listening keeps the microphone open, which can put a headset in hands-free mode. Switch wake off and use the microphone button or shortcut for individual requests. Some systems also have an unresolved speaker pop when listening starts.
 - **Missing a spoken reply?** Check your sound output. If an Edge voice is unavailable, Cortana tries an installed system voice. On Windows, check your installed speech voices. On Linux, check for Speech Dispatcher and a local voice such as eSpeak NG.
 
@@ -133,7 +134,7 @@ unprivileged user namespaces. If FUSE mounting is unavailable, use
 must stay enabled. Cortana's own local renderer currently runs with
 `sandbox: false`, context isolation and a named preload bridge.
 
-- **Speech recognition.** Local English handles dictation and optional **Hey Cortana**.
+- **Speech recognition.** Local speech handles dictation and optional **Hey Cortana**.
   Microphone audio is processed on your computer. A recognized command can still
   use web services or the configured AI provider. Native capture requires glibc 2.34
   or newer and uses PulseAudio or PipeWire's PulseAudio compatibility, with ALSA

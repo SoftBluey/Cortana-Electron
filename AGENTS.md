@@ -51,7 +51,7 @@ for a feature. Keep platform limitations current in the README.
 | `preload.js`, `lib/ui-bridge.js` | Named `window.cortana` capabilities and the renderer's compatibility wrapper. The renderer's `ipcRenderer` variable is this wrapper, not unrestricted Electron IPC. |
 | `index.html`, `style.css` | UI markup, Content Security Policy, shared styling, motion and responsive behaviour. Browser helper scripts load before `renderer.js`; preserve their dependency order. |
 | `lib/speech-controller.js` | Shared WinRT/local recognition lifecycle, wake/manual coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
-| `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js` | Local English recognition and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff and pinned model/checksum manifests. |
+| `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js`, `lib/speech-download.js` | Local recognition in the app language and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff, pinned model/checksum manifests and verified on-request model downloads. |
 | `lib/linux.js` | Linux desktop entry lookup and GIO launch, volume, MPRIS, system actions and XDG autostart. |
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
@@ -230,6 +230,15 @@ failures; stalls, queue overflow and unavailable/denied devices remain explicit 
 Keep the model revision, exact file set, hashes and licenses consistent across
 `lib/speech-model.js`, preparation and `extraResources`. Models are generated/
 downloaded assets under ignored `.speech-models`, never personal profile data.
+`SPEECH_MODELS` maps each app language to one model: English is bundled; the
+multilingual Nemotron model (es/de/fr/nl/pl, selected per stream with the
+`language` option) is never bundled or added to `extraResources`. Installed
+copies download it only after an explicit click in Voice settings, through the
+`download-speech-model` IPC, into `%LOCALAPPDATA%\Cortana Electron\speech-models`
+or `$XDG_CACHE_HOME/cortana-electron/speech-models` (default `~/.cache`), outside
+`userData`. Each file is checksum-verified before it is renamed into place.
+`npm run speech:prepare -- --language=<code>|all` fetches it into `.speech-models`
+for source runs. The English wake model serves every language.
 Only the required Windows capture binary belongs in the package. Use Windows
 namespaced paths for native readers and JS-owned fixture buffers for Electron's
 memory cage. Keep dependency notices/provenance review separate from local

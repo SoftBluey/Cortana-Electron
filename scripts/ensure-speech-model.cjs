@@ -1,69 +1,13 @@
+// Development preparation: node scripts/ensure-speech-model.cjs [--language=<code>|all]
+// English and the wake model are always prepared (they are bundled); --language adds a downloadable model.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { Readable, Transform } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
 const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
-const { MODEL_FILES, MODEL_URL, modelDirectory, verifyModelFile, verifyModel,
-  WAKE_FILES, WAKE_ARCHIVE, wakeModelDirectory } = require('../lib/speech-model');
-
-async function installModelFile(filename, temporary, file) {
-  try { await verifyModelFile(filename, file); return; }
-  catch (error) {
-    if (!['LOCAL_MODEL_MISSING', 'LOCAL_MODEL_INVALID'].includes(error.code)) throw error;
-    if (error.code === 'LOCAL_MODEL_INVALID') {
-      const backup = `${filename}.invalid.${crypto.randomUUID()}`;
-      await fs.promises.rename(filename, backup);
-      try { await fs.promises.rename(temporary, filename); }
-      catch (writeError) {
-        try { await fs.promises.rename(backup, filename); }
-        catch (rollbackError) {
-          throw new AggregateError([writeError, rollbackError], `Could not restore ${file.name}; its backup remains at ${backup}.`);
-        }
-        throw writeError;
-      }
-      return;
-    }
-  }
-  await fs.promises.rename(temporary, filename);
-}
-
-async function downloadModelFile(directory, file, fetchFile) {
-  const filename = path.join(directory, file.name);
-  const temporary = `${filename}.download.${crypto.randomUUID()}`;
-  // Time out waiting for a response or a stalled body, not the whole transfer, so slow connections can finish.
-  const controller = new AbortController();
-  let timer;
-  const abortAfter = ms => {
-    clearTimeout(timer);
-    timer = setTimeout(() => controller.abort(new Error(`The download for ${file.name} stopped responding.`)), ms);
-  };
-  try {
-    if (file.content === undefined) abortAfter(180000);
-    const response = file.content !== undefined ? new Response(file.content) : await fetchFile(file.url || `${MODEL_URL}/${file.name}`, {
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`Could not download ${file.name}: HTTP ${response.status}.`);
-    if (!response.body) throw new Error(`The download for ${file.name} had no content.`);
-    abortAfter(60000);
-    let size = 0;
-    const limit = new Transform({
-      transform(chunk, _encoding, callback) {
-        abortAfter(60000);
-        size += chunk.length;
-        callback(size > file.size ? new Error(`The download for ${file.name} exceeded its expected size.`) : null, chunk);
-      },
-    });
-    await pipeline(Readable.fromWeb(response.body), limit, fs.createWriteStream(temporary, { flags: 'wx' }));
-    await verifyModelFile(temporary, file);
-    await installModelFile(filename, temporary, file);
-  } finally {
-    clearTimeout(timer);
-    try { await fs.promises.unlink(temporary); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
-}
+const { MODEL_FILES, modelDirectory, verifyModelFile, verifyModel,
+  WAKE_FILES, WAKE_ARCHIVE, wakeModelDirectory, SPEECH_MODELS, speechModelFor } = require('../lib/speech-model');
+const { installModelFile, downloadModelFile, downloadSpeechModel } = require('../lib/speech-download');
 
 async function ensureWakeModel({ directory = wakeModelDirectory(), fetchFile = fetch, report = console.log } = {}) {
   try { await verifyModel(directory, WAKE_FILES); return; }
@@ -107,8 +51,26 @@ async function ensureSpeechModel({ directory = modelDirectory(), fetchFile = fet
   report('The pinned English offline speech model is verified and ready.');
 }
 
-if (require.main === module) {
-  ensureSpeechModel().then(() => ensureWakeModel()).catch(error => { console.error(error.message); process.exitCode = 1; });
+// Models selected by --language=<code>|all, other than the bundled English one.
+function requestedModels(args) {
+  const value = args.find(arg => arg.startsWith('--language='))?.slice('--language='.length);
+  if (value === undefined) return [];
+  const models = value === 'all' ? SPEECH_MODELS : [speechModelFor(value)];
+  if (!models[0]) throw new Error(`Unknown speech language "${value}". Use one of ${SPEECH_MODELS.flatMap(model => Object.keys(model.languages)).join(', ')} or all.`);
+  return models.filter(model => !model.bundled);
 }
 
-module.exports = { ensureSpeechModel, ensureWakeModel, downloadModelFile };
+async function ensureLanguageModels(models, { fetchFile = fetch, report = console.log } = {}) {
+  for (const model of models) {
+    await downloadSpeechModel(model, modelDirectory(false, undefined, model), { fetchFile, report });
+    report(`The ${model.id} speech model (${Object.keys(model.languages).join(', ')}) is verified and ready.`);
+  }
+}
+
+if (require.main === module) {
+  Promise.resolve().then(() => requestedModels(process.argv.slice(2)))
+    .then(models => ensureSpeechModel().then(() => ensureWakeModel()).then(() => ensureLanguageModels(models)))
+    .catch(error => { console.error(error.message); process.exitCode = 1; });
+}
+
+module.exports = { ensureSpeechModel, ensureWakeModel, downloadModelFile, requestedModels, ensureLanguageModels };
