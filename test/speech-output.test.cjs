@@ -2,8 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { localize, plural } = require('../lib/i18n');
 const policy = require('../lib/voice-policy');
 const { createSpeakerOutput } = require('../lib/audio-device-policy');
+const CortanaI18n = require('../lib/i18n');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
 const speech = source.slice(source.indexOf('let currentSpeechAudio ='), source.indexOf('function onActionFinished()'));
 const startSpeechUI = source.slice(source.indexOf('function startSpeechUI()'), source.indexOf('function startSpeechRecognition()'));
@@ -18,7 +20,7 @@ function fixture(voiceTimeout = 2000) {
   synthesis.speak = utterance => utterances.push(utterance);
   const feedback = { hidden: true, dataset: {} }, message = { textContent: '' };
   const context = vm.createContext({
-    AbortController, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+    localize, plural, AbortController, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
     window: { speechSynthesis: synthesis }, navigator: { onLine: false },
     CortanaVoicePolicy: { ...policy, waitForVoices: (synth, options) => policy.waitForVoices(synth, { timeout: voiceTimeout, ...options }) },
     resolveVoice: policy.resolveVoice, availableVoices: [], currentVoice: null,
@@ -26,7 +28,7 @@ function fixture(voiceTimeout = 2000) {
     recordSpeechError: text => errors.push(text),
     document: { getElementById: id => id === 'speech-feedback' ? feedback : message },
     ipcRenderer: { send: (...args) => sent.push(args), invoke: async () => ({ success: true }) },
-    speakerOutput: createSpeakerOutput(), console,
+    speakerOutput: createSpeakerOutput(), console, localize, plural, CortanaI18n,
   });
   vm.runInContext(speech, context);
   return { context, synthesis, utterances, errors, sent, feedback, message,

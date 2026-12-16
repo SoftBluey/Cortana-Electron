@@ -9,7 +9,7 @@ const existing=process.argv.includes('--existing'),completed=process.argv.includ
 const label=process.argv.find(value=>value.startsWith('--label='))?.slice(8)||'first-run';
 app.setPath('userData',profile);app.setAppPath(root);app.setLoginItemSettings=()=>{throw Error('Unexpected startup mutation');};
 if(process.argv.includes('--reset-tour')) { app.relaunch=()=>{};app.quit=()=>{}; }
-if(existing&&!reuse)fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({openAtLogin:false,heyCortana:false,isMovable:true,themeColor:'#c04090',...(process.argv.includes('--legacy-complete')?{firstRunComplete:true}:{})}));
+if(existing&&!reuse)fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({openAtLogin:false,heyCortana:false,isMovable:true,themeColor:'#c04090',...(process.argv.includes('--additional')?{firstRunComplete:true,firstRunRelease:'8.1.0'}:{}),...(process.argv.includes('--legacy-complete')?{firstRunComplete:true}:{})}));
 if(!reuse)fs.writeFileSync(path.join(profile,'notebook.json'),JSON.stringify({notes:'Keep this note',todos:[{id:'keep',text:'Keep this task',done:false}],introduced:true,profile:{name:'',home:'',work:'',weatherCity:''}}));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[],errors=[];
 require('../main.js');
@@ -21,7 +21,12 @@ app.whenReady().then(async()=>{
   const js=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
   const run=async(name,code)=>{const result=await js(code),passed=result===true||result?.passed===true;checks.push({name,passed,result});console.log(passed?'PASS':'FAIL',name,passed?'':JSON.stringify(result));if(!passed)throw Error(name);};
   await js("speak=(text,done)=>done?.();Audio.prototype.play=()=>Promise.resolve();");
-  if(completed){
+  if(process.argv.includes('--additional')&&!completed){
+   await run('Returning users see just the additions', "return !document.querySelector('#tour-voice').hidden && document.querySelector('#first-run-features').hidden && firstRun.visible;");
+   await js("document.querySelector('#first-run-next').click();document.querySelector('#tour-suggestions').click();document.querySelector('#first-run-next').click();");
+   await delay(350);
+   await run('Finish saves preferences and preserves Notebook', "const s=await cortana.getSettings();return !firstRun.visible&&s.firstRunComplete&&!s.showHomeSuggestions&&document.querySelector('#home-example').hidden&&(await cortana.getNotebook()).notes==='Keep this note';");
+  }else if(completed){
    await run('Finished or skipped setup stays closed after a real process restart',"const settings=await cortana.getSettings(),data=await cortana.getNotebook();return settings.firstRunComplete&&!firstRun.visible&&!searchBar.disabled&&data.notes==='Keep this note'&&data.todos[0].id==='keep';");
    if(!skip)await run('Chosen name and weather city survive restart',"return notebookData.profile.name==='Bluey'&&notebookData.profile.weatherCity==='Chicago';");
   }else{
@@ -55,11 +60,13 @@ app.whenReady().then(async()=>{
     await js("document.getElementById('first-run-back').click();");await delay(200);
     await run('Not interested remembers the choice without changing personal details',"return (await cortana.getSettings()).firstRunComplete&&!firstRun.visible&&!searchBar.disabled&&notebookData.profile.name===''&&notebookData.profile.weatherCity==='';");
    }else{
+    await run('Voice settings reflect saved options', "document.getElementById('first-run-next').click();return !document.querySelector('#tour-voice').hidden&&document.querySelector('#tour-replies').value===(await cortana.getSettings()).ttsEngine;");
+    await run('Practice works locally', "document.querySelector('#first-run-next').click();document.querySelector('#tour-joke').click();return !document.querySelector('#tour-try').hidden&&!!document.querySelector('#tour-answer').textContent;");
     await js("document.getElementById('first-run-next').click();document.getElementById('first-run-name').value='Bluey';document.getElementById('first-run-weather').value='Chicago';");
     await run('Optional setup shows flat controls and focuses the name field',"return document.getElementById('first-run-features').hidden&&!document.getElementById('first-run-personal').hidden&&document.activeElement.id==='first-run-name'&&document.getElementById('first-run-next').textContent==='Get started'&&getComputedStyle(document.getElementById('first-run-name')).borderRadius==='0px';");
     await delay(250);fs.writeFileSync(path.join(output,label+'-personal.png'),(await win.webContents.capturePage()).toPNG());
     await delay(140);
-    await run('Tour Back slides the previous page in from the left', "document.getElementById('first-run-back').click();const features=document.getElementById('first-run-features');return !features.hidden&&features.getAnimations()[0]?.effect.getKeyframes()[0].transform==='translateX(-40px)';");
+    await run('Tour Back slides the previous page in from the left', "document.getElementById('first-run-back').click();const features=document.getElementById('tour-try');return !features.hidden&&features.getAnimations()[0]?.effect.getKeyframes()[0].transform==='translateX(-40px)';");
     await js("document.getElementById('first-run-next').click();");
     await run('Back and Next retain the optional entries',"return document.getElementById('first-run-name').value==='Bluey'&&document.getElementById('first-run-weather').value==='Chicago';");
     if(!existing){
@@ -76,7 +83,7 @@ app.whenReady().then(async()=>{
       await js("document.getElementById('first-run-continue').click();");
       await run('An unsaved setup can be left without blocking Home or claiming it was saved',"return !firstRun.visible&&!firstRunNeeded&&!searchBar.disabled&&!(await cortana.getSettings()).firstRunComplete&&notebookData.profile.name==='';");
     }else {
-    await run('A completion-save failure preserves saved details and permits a safe retry',"const invoke=ipcRenderer.invoke,before=await cortana.getSettings();ipcRenderer.invoke=(channel,...args)=>channel==='set-settings'&&args[0]?.firstRunRelease==='8.1.0'?Promise.resolve({success:false,error:'Test: completion not saved'}):invoke.call(ipcRenderer,channel,...args);try{document.getElementById('first-run-next').click();await new Promise(r=>setTimeout(r,150));const data=await cortana.getNotebook(),after=await cortana.getSettings();return firstRun.visible&&!document.getElementById('first-run-next').disabled&&!document.getElementById('first-run-error').hidden&&data.profile.name==='Bluey'&&data.profile.weatherCity==='Chicago'&&after.firstRunComplete===before.firstRunComplete&&after.firstRunRelease===before.firstRunRelease;}finally{ipcRenderer.invoke=invoke;}");
+    await run('A completion-save failure preserves saved details and permits a safe retry',"const invoke=ipcRenderer.invoke,before=await cortana.getSettings();ipcRenderer.invoke=(channel,...args)=>channel==='set-settings'&&args[0]?.firstRunRelease==='tour-v2'?Promise.resolve({success:false,error:'Test: completion not saved'}):invoke.call(ipcRenderer,channel,...args);try{document.getElementById('first-run-next').click();await new Promise(r=>setTimeout(r,150));const data=await cortana.getNotebook(),after=await cortana.getSettings();return firstRun.visible&&!document.getElementById('first-run-next').disabled&&!document.getElementById('first-run-error').hidden&&data.profile.name==='Bluey'&&data.profile.weatherCity==='Chicago'&&after.firstRunComplete===before.firstRunComplete&&after.firstRunRelease===before.firstRunRelease;}finally{ipcRenderer.invoke=invoke;}");
     await js("document.getElementById('first-run-name').focus();");
     win.focus();win.webContents.sendInputEvent({type:'keyDown',keyCode:'Return'});win.webContents.sendInputEvent({type:'char',keyCode:'\r'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Return'});await delay(250);
     await run('Finishing saves name and city, preserves old Notebook data and returns to Home',"const data=await cortana.getNotebook(),settings=await cortana.getSettings();return {passed:settings.firstRunComplete&&!firstRun.visible&&!searchBar.disabled&&!micBtn.disabled&&!animationContainer.inert&&data.profile.name==='Bluey'&&data.profile.weatherCity==='Chicago'&&data.notes==='Keep this note'&&data.todos[0].id==='keep'&&settings.heyCortana===false,data,complete:settings.firstRunComplete,visible:firstRun.visible,active:document.activeElement.id,buttonType:document.getElementById('first-run-next').type};");
@@ -86,11 +93,11 @@ app.whenReady().then(async()=>{
   }
   if(!process.argv.includes('--continue-for-now')) {
    await js("await showSettingsUI();document.getElementById('first-run-replay').click();");await delay(250);
-   await run('Completed or skipped tour remains available in Settings',"const settings=await cortana.getSettings();return firstRun.visible&&settingsContainer.hidden&&document.getElementById('first-run-next').textContent==='Next'&&settings.firstRunComplete&&settings.firstRunRelease==='8.1.0';");
+   await run('Completed or skipped tour remains available in Settings',"const settings=await cortana.getSettings();return firstRun.visible&&settingsContainer.hidden&&document.getElementById('first-run-next').textContent==='Next'&&settings.firstRunComplete&&settings.firstRunRelease==='tour-v2';");
    await js("document.getElementById('navigation-home').click();");
    await run('Leaving a replay returns to Home without restarting setup',"return !firstRun.visible&&!searchBar.disabled&&!firstRunNeeded;");
   }
-  if(process.argv.includes('--reset-tour')) await run('Resetting preferences preserves completed tour and personal data',"const result=await cortana.resetAllSettings(),settings=await cortana.getSettings(),data=await cortana.getNotebook();return result.success&&settings.firstRunComplete&&settings.firstRunRelease==='8.1.0'&&data.notes==='Keep this note'&&data.todos[0].id==='keep';");
+  if(process.argv.includes('--reset-tour')) await run('Resetting preferences preserves completed tour and personal data',"const result=await cortana.resetAllSettings(),settings=await cortana.getSettings(),data=await cortana.getNotebook();return result.success&&settings.firstRunComplete&&settings.firstRunRelease==='tour-v2'&&data.notes==='Keep this note'&&data.todos[0].id==='keep';");
   fs.writeFileSync(path.join(output,label+'.json'),JSON.stringify({profile,checks,errors},null,2));console.log('FIRST_RUN_RESULT',JSON.stringify({profile,passed:checks.length,total:checks.length,errors}));app.exit(errors.length?1:0);
  }catch(error){fs.writeFileSync(path.join(output,label+'.json'),JSON.stringify({profile,checks,errors,error:error.message},null,2));console.error(error);app.exit(1);}
 });

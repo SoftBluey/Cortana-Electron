@@ -15,7 +15,7 @@ app.setPath('userData', profile);
 app.setAppPath(root);
 app.setLoginItemSettings = () => { throw Error('Checkup must not register startup'); };
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
-  firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false, isMovable: !process.argv.includes('--classic'), ttsEngine: 'system',
+  firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false, isMovable: !process.argv.includes('--classic'), ttsEngine: 'system',
 }));
 const desktopActions = [];
 shell.openPath = async target => { desktopActions.push({ type: 'path', target }); return ''; };

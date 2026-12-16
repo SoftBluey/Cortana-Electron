@@ -52,6 +52,27 @@
                 <p class="first-run-example">Try “create a shopping list” or “my day”.</p>
               </article>
             </div>
+            <div class="first-run-scroll tour-options" id="tour-voice" hidden>
+              <label for="tour-replies">Spoken replies</label>
+              <select id="tour-replies">
+                <option value="edge">Microsoft Edge Neural (online)</option>
+                <option value="system">System (offline)</option>
+              </select>
+              <p>Edge sends reply text to Microsoft. System voices work offline.</p>
+              <label><input type="checkbox" id="tour-cues"> Listening sounds</label>
+              <p>Use the microphone or type. Choose a microphone and set up hands-free listening in Voice settings.</p>
+              <label><input type="checkbox" id="tour-ring"> Keep alerts ringing</label>
+              <p>Leave me running in the tray for timers and reminders. Say “snooze for 10 minutes” when an alert rings.</p>
+            </div>
+            <div class="first-run-scroll tour-options" id="tour-try" hidden>
+              <label><input type="checkbox" id="tour-suggestions"> Show command suggestions on Home</label>
+              <p>Try a question here. You can also ask me by voice later.</p>
+              <button type="button" id="tour-joke">Tell me a joke</button>
+              <button type="button" id="tour-time">What time is it?</button>
+              <p id="tour-answer" role="status"></p>
+              <p>Use the music note to see what’s playing. Save a recipe in Collections and choose Add reminder to try it later.</p>
+              <p>Type a name and choose Folders to narrow your search.</p>
+            </div>
             <form id="first-run-personal" class="first-run-scroll" hidden>
               <p class="first-run-introduction">These are optional. You can change them later in your Notebook and Settings.</p>
               <label for="first-run-name">Your name or nickname</label>
@@ -173,6 +194,7 @@
             </div>
           </section>
           <div id="animation-container">
+            <button id="music-note" type="button" title="What song is playing?" aria-label="What song is playing?"><span aria-hidden="true">&#xE8D6;</span></button>
             <canvas id="circle-canvas"></canvas>
             <div id="content-wrapper">
               <div id="results-display"></div>
@@ -301,6 +323,13 @@
                     </select>
                   </div>
                   <div class="setting-item">
+                    <label for="home-suggestions">Show command suggestions on Home</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="home-suggestions" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="setting-item">
                     <label for="theme-color-picker">Theme Colour</label>
                     <input
                       type="color"
@@ -316,8 +345,15 @@
                     </label>
                   </div>
                   <div class="setting-item">
+                    <label for="language-select">Language</label>
+                    <select id="language-select">
+                      <option value="auto">Automatic (system language)</option>
+                    </select>
+                  </div>
+                  <div class="setting-item">
                     <label for="time-format-select">Time Format</label>
                     <select id="time-format-select">
+                      <option value="auto">Automatic</option>
                       <option value="12">12-hour (AM/PM)</option>
                       <option value="24">24-hour</option>
                     </select>
@@ -361,20 +397,21 @@
                     <span style="font-size:15px; line-height:1.2;">⚠️</span>
                     <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;">
                       <strong>Online Speech Recognition is off.</strong><br>
-                      Online dictation needs this Windows setting. Open <strong>Windows Settings &gt; Privacy &gt; Speech</strong>
+                      Online dictation needs this Windows setting. Open Windows Settings &gt; Privacy &gt; Speech
                       (Privacy &amp; security on Windows 11), or choose Built-in commands below for limited offline recognition.
                     </div>
                   </div>
 
-                  <p class="setting-hint" data-linux="Local English works offline and lets you choose a microphone below.">Local English works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
+                  <p class="setting-hint" data-linux="Local speech works offline and lets you choose a microphone below.">Local speech works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
                       <option value="dictation">Online dictation</option>
                       <option value="commands">Built-in commands (offline)</option>
-                      <option value="local">Local English (offline)</option>
+                      <option value="local">Local speech (offline)</option>
                     </select>
                   </div>
+                  <p id="windows-speech-language-hint" class="setting-hint" hidden></p>
                   <div id="local-speech-settings" hidden>
                     <p class="setting-hint" data-linux="Local speech processes microphone audio on this computer. Commands can still use online services. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
                     <div class="setting-item">
@@ -384,6 +421,11 @@
                     <button id="refresh-speech-inputs" class="settings-button" type="button">Refresh microphones</button>
                     <p id="speech-input-status" class="setting-hint" role="status"></p>
                     <p id="local-speech-model-status" class="setting-hint" role="status"></p>
+                    <div id="speech-model-download" hidden>
+                      <progress id="speech-model-progress" class="speech-model-progress" max="1" value="0" aria-labelledby="local-speech-model-status" hidden></progress>
+                      <button id="speech-model-download-button" class="settings-button" type="button"></button>
+                      <button id="speech-model-cancel-button" class="settings-button" type="button" hidden>Cancel download</button>
+                    </div>
                     <p class="setting-hint">The selected microphone closes after your request. A Bluetooth headset can still switch to hands-free audio while its microphone is open.</p>
                   </div>
                   <div class="setting-item">
@@ -543,6 +585,7 @@
                   <h2>System</h2>
                   <div id="update-available" style="display:none">
                     <p class="update-message"></p>
+                    <button id="install-update" class="settings-button" type="button" hidden>Download and install</button>
                     <button id="update-button" class="settings-button">
                       Open update page
                     </button>
@@ -663,7 +706,18 @@
           </div>
         </div>
       </div>
-      <div id="search-panel-viewport"><div id="search-panel" class="search-panel" role="listbox" aria-label="Search suggestions" inert></div></div>
+      <div id="search-panel-viewport">
+        <div id="search-filters" role="group" aria-label="Search filters">
+          <button type="button" data-filter="app" aria-label="Apps" title="Apps"><svg viewBox="0 0 20 20"><path d="M1 3h18v14H1zM1 7h18M4 10h4v4H4zM10 10h6m-6 3h4"/></svg></button>
+          <button type="button" data-filter="file" aria-label="Documents" title="Documents"><svg viewBox="0 0 20 20"><path d="M4 1h7l5 5v13H4zM11 1v5h5"/></svg></button>
+          <button type="button" data-filter="web" aria-label="Web" title="Web"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M1 10h18"/></svg></button>
+          <select id="search-kind" aria-label="Filters">
+            <option value="">More</option><option value="app">Apps</option><option value="file">Documents</option>
+            <option value="folder">Folders</option><option value="setting">Settings</option><option value="web">Web</option>
+          </select>
+        </div>
+        <p id="search-empty" role="status" hidden>No results found.</p>
+        <div id="search-panel" class="search-panel" role="listbox" aria-label="Search suggestions" inert></div></div>
       <div class="search-container">
         <section id="update-alert" aria-labelledby="update-title" hidden>
           <span class="update-icon" aria-hidden="true">
@@ -677,6 +731,7 @@
               <p id="update-label"></p>
             </div>
             <div class="alert-actions">
+              <button id="update-install" type="button" hidden>Download and install</button>
               <button id="update-open" type="button">Open update page</button>
               <button id="update-dismiss" type="button">Dismiss</button>
               <button id="update-copy" type="button" hidden>Copy update link</button>
@@ -730,6 +785,12 @@
     <script src="lib/voice-policy.js"></script>
     <script src="lib/audio-device-policy.js"></script>
     <script src="lib/command-phrases.js"></script>
+    <script src="lib/commands/es.js"></script>
+    <script src="lib/commands/de.js"></script>
+    <script src="lib/commands/fr.js"></script>
+    <script src="lib/commands/nl.js"></script>
+    <script src="lib/commands/pl.js"></script>
+    <script src="lib/command-language.js"></script>
     <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>

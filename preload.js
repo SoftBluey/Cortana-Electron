@@ -1,23 +1,10 @@
 const { contextBridge, ipcRenderer, clipboard } = require('electron');
-const fs = require('node:fs');
 const path = require('node:path');
-const { pickLocale } = require('./lib/i18n');
 const { pathToFileURL } = require('node:url');
 const presentationArgument = process.argv.find(value => value.startsWith('--cortana-presentation='));
 const presentation = presentationArgument ? JSON.parse(presentationArgument.slice('--cortana-presentation='.length)) : {};
 const assetRoot = path.join(__dirname, ipcRenderer.sendSync('get-is-packaged') ? '../assets' : 'assets');
-const translations = (() => {
- const folder = path.join(__dirname, 'locales');
- try {
-  const available = fs.readdirSync(folder).filter(name => /^[a-z]{2,3}(?:[-_][A-Za-z\d]+)*\.json$/i.test(name)).map(name => name.slice(0, -5));
-  const language = pickLocale(navigator.languages, available);
-  if (language === 'en') return { language, messages: {} };
-  const parsed = JSON.parse(fs.readFileSync(path.join(folder, `${language}.json`), 'utf8'));
-  const messages = {};
-  for (const [key, value] of Object.entries(parsed)) if (typeof value === 'string' && value) messages[key] = value;
-  return { language: language.replace(/_/g, '-'), messages };
- } catch { return { language: 'en', messages: {} }; }
-})();
+const translations = ipcRenderer.sendSync('get-translations');
 const api = { assetRoot, presentation, translations, platform: process.platform,
  decodeAnimation: (filename, maxHeight = 400) => { if (typeof filename !== 'string' || !/^[\w -]+\.gif$/i.test(filename)) throw new Error('Invalid animation asset'); if (!Number.isInteger(maxHeight) || maxHeight < 1 || maxHeight > 822) throw new Error('Invalid animation size'); return ipcRenderer.invoke('decode-animation', filename, maxHeight); },
  fileUrl: filename => pathToFileURL(filename).href,
@@ -37,6 +24,10 @@ api.getAppVersion = (...args) => ipcRenderer.invoke('get-app-version',...args);
 api.getEdgeVoices = (...args) => ipcRenderer.invoke('get-edge-voices',...args);
 api.getHotkeyStatus = (...args) => ipcRenderer.invoke('get-hotkey-status',...args);
 api.getLocalSpeechInputs = () => ipcRenderer.invoke('get-local-speech-inputs');
+api.getSpeechModelStatus = () => ipcRenderer.invoke('get-speech-model-status');
+api.downloadSpeechModel = language => ipcRenderer.invoke('download-speech-model', language);
+api.cancelSpeechModelDownload = () => ipcRenderer.send('cancel-speech-model-download');
+api.onSpeechModelProgress = callback => { const listener = (_event, value) => callback(value); ipcRenderer.on('speech-model-progress', listener); return () => ipcRenderer.removeListener('speech-model-progress', listener); };
 api.getNotebook = (...args) => ipcRenderer.invoke('get-notebook',...args);
 api.getReminders = (...args) => ipcRenderer.invoke('get-reminders',...args);
 api.getSettings = (...args) => ipcRenderer.invoke('get-settings',...args);
@@ -48,6 +39,7 @@ api.openActionUrl = (...args) => ipcRenderer.invoke('open-action-url',...args);
 api.openApplicationFallback = (...args) => ipcRenderer.invoke('open-application-fallback',...args);
 api.openLocalFolder = (...args) => ipcRenderer.invoke('open-local-folder',...args);
 api.copyUpdateRelease = () => ipcRenderer.invoke('copy-update-release');
+api.installUpdate = version => ipcRenderer.invoke('install-update', version);
 api.openUpdateRelease = (...args) => ipcRenderer.invoke('open-update-release',...args);
 api.removeReminder = (...args) => ipcRenderer.invoke('remove-reminder',...args);
 api.resetAllSettings = (...args) => ipcRenderer.invoke('reset-all-settings',...args);
@@ -109,6 +101,7 @@ api.searchSuggestions = (...args) => ipcRenderer.invoke('search-suggestions',...
 api.releaseTtsFile = (...args) => ipcRenderer.invoke('release-tts-file',...args);
 api.getTimers = (...args) => ipcRenderer.invoke('get-timers',...args);
 api.mediaState = (...args) => ipcRenderer.invoke('media-state',...args);
+api.mediaNowPlaying = (...args) => ipcRenderer.invoke('media-now-playing',...args);
 api.getActiveTimer = (...args) => ipcRenderer.invoke('get-active-timer',...args);
 api.getSpeechCapabilities = (...args) => ipcRenderer.invoke('get-speech-capabilities',...args);
 api.setSetting = (...args) => ipcRenderer.invoke('set-setting',...args);

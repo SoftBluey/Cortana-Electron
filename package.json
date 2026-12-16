@@ -127,6 +127,7 @@
       ],
       "files": [
         ".winapp/bindings/**",
+        "fonts/**",
         "!node_modules/@microsoft/dynwinrt/dist/dynwinrt.win32-arm64-msvc.node",
         "!node_modules/node-cpal/bin/backend-*/**",
         "!node_modules/node-cpal/bin/darwin-*/**",
@@ -298,7 +299,29 @@
             "GlobalSystemMediaTransportControlsSessionManager",
             "GlobalSystemMediaTransportControlsSession",
             "GlobalSystemMediaTransportControlsSessionPlaybackInfo",
-            "GlobalSystemMediaTransportControlsSessionPlaybackControls"
+            "GlobalSystemMediaTransportControlsSessionPlaybackControls",
+            "GlobalSystemMediaTransportControlsSessionMediaProperties"
+          ]
+        },
+        {
+          "namespace": "Windows.ApplicationModel",
+          "classes": [
+            "AppInfo",
+            "AppDisplayInfo"
+          ]
+        },
+        {
+          "namespace": "Windows.Storage.Streams",
+          "classes": [
+            "IRandomAccessStreamReference",
+            "IRandomAccessStreamWithContentType",
+            "DataReader"
+          ]
+        },
+        {
+          "namespace": "Windows.Security.Cryptography",
+          "classes": [
+            "CryptographicBuffer"
           ]
         }
       ],

@@ -2,7 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { localize, plural } = require('../lib/i18n');
 const source = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
+const CortanaI18n = require('../lib/i18n');
 const temporal = source.slice(source.indexOf('const temporalNumberWords ='), source.indexOf('let savingReminder ='));
 const fixed = new Date(2026, 9, 9, 12, 0, 0, 0).getTime();
 class FixedDate extends Date {
@@ -95,7 +97,7 @@ test('reminder text keeps its own prepositions and the time is found wherever it
 
 function commandFixture(regexStart, globals) {
   const start = source.lastIndexOf('{', source.indexOf('regex: ' + regexStart));
-  const context = vm.createContext({ Date: FixedDate, ...globals });
+  const context = vm.createContext({ Date: FixedDate, localize, plural, CortanaI18n, ...globals });
   vm.runInContext(temporal, context);
   return { context, command: vm.runInContext('(' + source.slice(start, source.indexOf('\n    }', start) + 6) + ')', context) };
 }
@@ -136,7 +138,7 @@ test('calendar events keep the title and the whole date', async () => {
 test('calculator rejects malformed decimals while retaining valid decimal math', () => {
   const code = source.slice(source.indexOf('function calculateResponse('), source.indexOf('async function getWeather('));
   const calculate = input => vm.runInNewContext(code + ';calculateResponse(input)', {
-    input, createAssistantResponse: (text, options = {}) => ({ text, ...options }),
+    input, localize, CortanaI18n, createAssistantResponse: (text, options = {}) => ({ text, ...options }),
   });
   for (const value of ['1.2.3 + 4', '2..5', '.', '1 / 0']) assert.equal(calculate(value).isError, true, value);
   for (const [value, expected] of [['.5 + .5', '1'], ['2. * 3', '6'], ['(2+3)*4', '20'], ['-40 + 4', '-36'],
@@ -144,15 +146,23 @@ test('calculator rejects malformed decimals while retaining valid decimal math',
     ['1234567890123 + 1', '1234567890124'], ['987654321 * 12345', '12192592592745'], ['1234567890123456 + 1', '1234567890123457']]) {
     assert.equal(calculate(value).text, `The answer is ${expected}.`);
   }
+  const german = vm.runInNewContext(code + ';calculateResponse("0.1 + 0.2")', {
+    localize, CortanaI18n: { current: () => 'de', locale: () => 'de' }, createAssistantResponse: text => ({ text }),
+  });
+  assert.equal(german.text, 'The answer is 0,3.');
 });
 test('unit labels preserve SI abbreviations and irregular plurals', () => {
   const code = source.slice(source.indexOf('const UNIT_CONVERSIONS ='), source.indexOf('let assistantRequestGeneration ='));
-  const context = vm.createContext({}); vm.runInContext(code, context);
+  const context = vm.createContext({ plural }); vm.runInContext(code, context);
   for (const unit of ['m', 'km', 'g', 'kg', 'ml', 'l', 'lb', 'oz']) {
     assert.equal(vm.runInContext(`formatUnitLabel(2000, '${unit}')`, context), unit);
   }
   assert.equal(vm.runInContext("formatUnitLabel(2,'foot')", context), 'feet');
   assert.equal(vm.runInContext("convertUnit(2,'kg','m')", context), null);
+  context.CortanaI18n = CortanaI18n;
+  assert.equal(vm.runInContext('formatNumber(0.5) + " " + formatNumber(2.345, 2)', context), '0.5 2.35');
+  context.CortanaI18n = { current: () => 'de', locale: () => 'de' };
+  assert.equal(vm.runInContext('formatNumber(0.5) + " " + formatNumber(2.345, 2)', context), '0,5 2,35');
 });
 test('city-time questions select the location and leave time-complexity queries alone', () => {
   const code = source.slice(source.indexOf('function matchCalculation('), source.indexOf('async function executeAssistantSkill('));
@@ -169,7 +179,7 @@ test('city-time questions select the location and leave time-complexity queries 
 test('spoken calculations reach the existing calculator without consuming unrelated phrases', () => {
   const code = source.slice(source.indexOf('function matchCalculation('), source.indexOf('const assistantSkills ='));
   const evaluator = source.slice(source.indexOf('function calculateResponse('), source.indexOf('async function getWeather('));
-  const context = vm.createContext({ createAssistantResponse: (text, options) => ({ text, ...options }) });
+  const context = vm.createContext({ localize, CortanaI18n, createAssistantResponse: (text, options) => ({ text, ...options }) });
   vm.runInContext(temporal + code + evaluator, context);
   for (const [input, answer] of [['4 plus 4', 8], ['What is four plus four?', 8], ['twenty four divided by six', 4],
     ['seven times eight.', 56], ['negative 4 minus two', -6], ['How much is 2.5 multiplied by four?', 10]]) {
@@ -208,7 +218,7 @@ test('spoken and Enter-selected questions prefer enabled AI over web search, lik
   const context = vm.createContext({
     activeAlert: null, customActions: [], matchBuiltIn: text => ({ text, matchedCommand: /^open (.+)$/i.test(text) ? {} : undefined }),
     navigator: { onLine: true }, aiEnabled: true, aiApiUrl: 'http://127.0.0.1:11434', isLoopback, PANEL_ICONS: {},
-    WINDOWS_SETTINGS: [], ipcRenderer: { invoke: async () => [] }, generateWebSuggestions: async () => [],
+    isLinux: false, webResults: () => [], WINDOWS_SETTINGS: [], ipcRenderer: { invoke: async () => [] }, generateWebSuggestions: async () => [], localize,
   });
   vm.runInContext(code, context);
   const titles = async query => [...(await context.generateCategorizedResults(query)).find(c => c.name === 'Cortana').items].map(i => i.title);
@@ -295,7 +305,7 @@ test('a timer confirmation still returns the orb to idle when the timer fires du
   let finished = 0;
   const element = () => ({ style: {} });
   const context = vm.createContext({
-    activeTimerId: null, timerCountdownInterval: null, timerEndTime: null, timerDuration: null, activeTimerLabel: null,
+    localize, plural, activeTimerId: null, timerCountdownInterval: null, timerEndTime: null, timerDuration: null, activeTimerLabel: null,
     stopTimerPanelInterval() {}, anim: { goToState() {} }, AnimationState: {},
     ipcRenderer: { invoke: async channel => channel === 'start-timer' ? { success: true, id: 1, endTime: 1000 } : { active: false } },
     speak: (text, callback) => spoken.push(callback), onActionFinished: () => finished++,
@@ -314,7 +324,7 @@ test('a timer confirmation still returns the orb to idle when the timer fires du
 function routeFixture() {
   const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
   const context = vm.createContext({
-    CortanaPhrases: require('../lib/command-phrases'), CortanaCollections: require('../lib/collections'),
+    CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
     CortanaAirQuality: require('../lib/air-quality-command'), CortanaWeather: require('../lib/weather-command'), showMyDay() {}, showTimersPanel() {}, showReminders() {},
   });
   vm.runInContext(temporal + between('function matchCalculation(', 'async function executeAssistantSkill(')

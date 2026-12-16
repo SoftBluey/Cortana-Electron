@@ -267,6 +267,19 @@ test('wake handoff prefers a brief acoustic pause but keeps a same-breath comman
   assert.equal(wakeCommandStart(staleTiming, frames, offset + phrase.length, sampleRate), offset + 8960);
 });
 
+test('the host asks the worker for its model and language and keeps non-English text as recognized', async () => {
+  const worker = fakeWorker(), partials = [];
+  const speech = host(worker, { modelId: 'nemotron-3.5-asr-streaming-multilingual', language: 'de' });
+  const pending = speech.capture().recognize({ onPartial: text => partials.push(text) });
+  await tick(); await tick();
+  assert.equal(worker.child.request.modelId, 'nemotron-3.5-asr-streaming-multilingual');
+  assert.equal(worker.child.request.language, 'de');
+  worker.reply({ type: 'partial', text: 'Wie spät' });
+  worker.end({ type: 'result', text: 'Wie spät ist es in New York?' });
+  assert.equal(await pending, 'Wie spät ist es in New York?');
+  assert.deepEqual(partials, ['Wie spät']);
+});
+
 test('a revised empty native hypothesis clears earlier partial text', async () => {
   const worker = fakeWorker(), speech = host(worker), partials = [];
   const wake = speech.capture().listen({ onPartial: text => partials.push(text) });

@@ -13,7 +13,7 @@ app.setPath('userData', fs.mkdtempSync(path.join(output, 'opening-profile-')));
 app.setAppPath(root);
 if (reduced) app.commandLine.appendSwitch('force-prefers-reduced-motion');
 fs.writeFileSync(path.join(app.getPath('userData'), 'settings.json'), JSON.stringify({
-  firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false,
+  firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false,
   ttsEngine: 'system', isMovable: !classic,
 }));
 
@@ -91,7 +91,7 @@ app.whenReady().then(async () => {
       const bounds = win.getBounds();
       const { workArea: area } = screen.getDisplayMatching(bounds);
       if (Math.abs(bounds.x - area.x) > 2 || Math.abs(bounds.y + bounds.height - area.y - area.height) > 2 ||
-          Math.abs(bounds.width - Math.min(360, area.width)) > 2 || Math.abs(bounds.height - Math.min(640, area.height)) > 2) {
+          Math.abs(bounds.width - Math.min(392, area.width)) > 2 || Math.abs(bounds.height - Math.min(640, area.height)) > 2) {
         throw Error('Classic panel missed its size or anchor: ' + JSON.stringify({ bounds, area }));
       }
     };

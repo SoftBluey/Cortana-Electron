@@ -13,7 +13,7 @@ app.setPath('userData', profile);
 app.setAppPath(root);
 app.setLoginItemSettings = () => {};
 if (!reuse) fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
-  firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false, isMovable: true, ttsEngine: 'system',
+  firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false, isMovable: true, ttsEngine: 'system',
 }));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const label = process.argv.find(arg => arg.startsWith('--label='))?.split('=')[1] || 'smoke';
@@ -28,7 +28,7 @@ globalShortcut.register = (accelerator, callback) => {
   if (registered && accelerator === 'CommandOrControl+Shift+Alt+F12') triggerAssignedShortcut = callback;
   return registered;
 };
-if (classic && !reuse) fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false, isMovable: false, ttsEngine: 'system' }));
+if (classic && !reuse) fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false, isMovable: false, ttsEngine: 'system' }));
 require('../main.js');
 app.whenReady().then(async () => {
   try {

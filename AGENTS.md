@@ -51,15 +51,16 @@ for a feature. Keep platform limitations current in the README.
 | `preload.js`, `lib/ui-bridge.js` | Named `window.cortana` capabilities and the renderer's compatibility wrapper. The renderer's `ipcRenderer` variable is this wrapper, not unrestricted Electron IPC. |
 | `index.html`, `style.css` | UI markup, Content Security Policy, shared styling, motion and responsive behaviour. Browser helper scripts load before `renderer.js`; preserve their dependency order. |
 | `lib/speech-controller.js` | Shared WinRT/local recognition lifecycle, wake/manual coordination, cancellation, timeouts, resource disposal and diagnostic error details. |
-| `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js` | Local English recognition and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff and pinned model/checksum manifests. |
+| `lib/local-speech.js`, `lib/local-speech-worker.js`, `lib/speech-model.js`, `lib/speech-download.js` | Local recognition in the app language and opt-in wake, isolated native capture/inference, validated device selection, bounded wake handoff, pinned model/checksum manifests and verified on-request model downloads. |
 | `lib/linux.js` | Linux desktop entry lookup and GIO launch, volume, MPRIS, system actions and XDG autostart. |
 | `lib/edge-tts.js` | Edge speech connection compatibility. Uses a pinned node-edge-tts client for synthesis and its v2 protocol; verify live synthesis and packaged loading when updating the client. |
 | `lib/preferences.js`, `lib/startup.js` | Serialized/atomic persistence, validation/migrations, and installed-app Windows startup state and rollback. |
 | `lib/lists.js`, `lib/collections.js`, `lib/recurrence.js`, `lib/timers.js`, `lib/first-run.js` | Named-list and collection parsing/data rules, calendar recurrence, persistent named timers, and the welcome tour. |
 | `lib/command-phrases.js` | Maps conversational English to built-in commands for speech, typing and search results. Keep custom triggers and fallback requests on the original text. |
 | `lib/alerts.js` | Queues fired reminders and timers, parses alert commands, and keeps an alert active until its snooze is saved. |
-| `lib/i18n.js`, `locales/` | Interface translations. English text is the message key; `preload.js` loads the system-language file and `lib/i18n.js` translates the markup before `renderer.js` runs. Wrap new renderer text in `localize()` and regenerate `locales/en.json` with `scripts/extract-strings.cjs`. |
-| `lib/updater.js`, `lib/release.js` | GitHub checks, retries, cache validation and stable release verification. Keep browser and clipboard actions tied to the verified release in main. |
+| `lib/i18n.js`, `locales/` | Interface translations. English text is the message key; `main.js` picks the language from the Language setting or the system, `preload.js` receives it over IPC, and `lib/i18n.js` translates the markup before `renderer.js` runs. Wrap new user-facing text in `localize()`/`plural()` and regenerate `locales/en.json` with `scripts/extract-strings.cjs`. |
+| `lib/updater.js`, `lib/windows-update.js`, `lib/release.js` | GitHub checks, retries, cache validation and stable release verification. Keep browser and clipboard actions tied to the verified release in main. |
+| `lib/command-language.js`, `lib/commands/` | Rewrites es/de/fr/nl/pl commands into canonical English before `CortanaPhrases.normalize`; unknown text passes through unchanged. Test routing with `test/helpers/command-route.cjs`. |
 | Other `lib/` helpers | GIF decoding/worker loading, audio input and voice policies, AI endpoint normalization, shortcut parsing, weather and air quality commands. Several expose both CommonJS exports and browser globals. |
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
@@ -229,6 +230,15 @@ failures; stalls, queue overflow and unavailable/denied devices remain explicit 
 Keep the model revision, exact file set, hashes and licenses consistent across
 `lib/speech-model.js`, preparation and `extraResources`. Models are generated/
 downloaded assets under ignored `.speech-models`, never personal profile data.
+`SPEECH_MODELS` maps each app language to one model: English is bundled; the
+multilingual Nemotron model (es/de/fr/nl/pl, selected per stream with the
+`language` option) is never bundled or added to `extraResources`. Installed
+copies download it only after an explicit click in Voice settings, through the
+`download-speech-model` IPC, into `%LOCALAPPDATA%\Cortana Electron\speech-models`
+or `$XDG_CACHE_HOME/cortana-electron/speech-models` (default `~/.cache`), outside
+`userData`. Each file is checksum-verified before it is renamed into place.
+`npm run speech:prepare -- --language=<code>|all` fetches it into `.speech-models`
+for source runs. The English wake model serves every language.
 Only the required Windows capture binary belongs in the package. Use Windows
 namespaced paths for native readers and JS-owned fixture buffers for Electron's
 memory cage. Keep dependency notices/provenance review separate from local
@@ -314,7 +324,7 @@ intentional migration is part of the task.
 
 Inspect `package.json`'s explicit `build.files` and `extraResources` whenever
 adding runtime files: the packaged app needs `lib/**`, `.winapp/bindings/**`,
-assets, `speech.ps1`, `media.ps1` and `synthesize-speech.ps1` in the expected locations. Source development
+assets, the shared icon font and its license, `speech.ps1`, `media.ps1` and `synthesize-speech.ps1` in the expected locations. Source development
 success does not establish that packaged asset resolution or native loading works.
 Inspect the actual `app.asar`/resources, launch the packaged app with isolated
 data, and verify relevant installer/upgrade behaviour without touching a user's
@@ -356,8 +366,9 @@ Before authorized publication, check artifact versions, hashes and provenance
 against the reviewed target. When uploading is authorized, verify the resulting
 release's tag, notes, visibility, filenames and downloaded checksums. Verify its
 user-facing download/update links and watch for reported regressions within the
-authorized follow-up scope. Updates currently notify and open a verified newer
-stable GitHub release; they do not automatically download/install an update.
+authorized follow-up scope. On Windows x64 an explicit click can download and launch Setup. Verify the asset
+name, origin, length and GitHub digest in main before launch. Linux keeps the
+release-page flow. Exercise the download with installer launch intercepted.
 The [Linux verification workflow](.github/workflows/linux-build.yml) builds Linux
 x64 packages once and tests them in clean distribution userspaces. Ordinary
 changes use the required scope. Official releases require a full run on the

@@ -62,7 +62,7 @@ test('a calendar file outlives a slow calendar app, is private and is removed at
   let handler, now = 1;
   const handlerCode = main.slice(main.indexOf('ipcMain.handle("create-calendar-event"'), main.indexOf('\n}\n', main.indexOf('ipcMain.handle("create-calendar-event"')));
   vm.runInNewContext(handlerCode, {
-    ipcMain: { handle: (_name, fn) => { handler = fn; } }, escapeIcsText: text => text, Date: class extends Date { static now() { return now; } }, Number, console,
+    ipcMain: { handle: (_name, fn) => { handler = fn; } }, localize: require('../lib/i18n').localize, escapeIcsText: text => text, Date: class extends Date { static now() { return now; } }, Number, console,
     path: require('node:path'), os: { tmpdir: () => dir },
     // Delete synchronously so a timer-scheduled unlink has finished before the file is checked.
     fs: { ...fs.promises, unlink: async file => fs.unlinkSync(file) },

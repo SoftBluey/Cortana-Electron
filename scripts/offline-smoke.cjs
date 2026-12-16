@@ -11,7 +11,7 @@ const profile = fs.mkdtempSync(path.join(output, 'offline-profile-'));
 app.setPath('userData', profile); app.setAppPath(root);
 app.setLoginItemSettings = () => { throw Error('Offline checks must not change startup'); };
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
-  firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false,
+  firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false,
   isMovable: !classic, ttsEngine: 'edge', preferredVoice: 'Missing Eva Offline Fixture',
 }));
 let blockedRequests = 0;

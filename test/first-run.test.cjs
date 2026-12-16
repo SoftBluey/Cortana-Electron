@@ -9,7 +9,7 @@ test('upgrading from before the tour shows it once while preserving settings', (
 });
 test('incomplete and completed first-run choices survive subsequent launches', () => {
   for (const firstRunComplete of [false, true]) {
-    const settings = { firstRunComplete, firstRunRelease: '8.1.0', heyCortana: false };
+    const settings = { firstRunComplete, firstRunRelease: 'tour-v2', heyCortana: false };
     assert.deepEqual(migrateFirstRunSettings(migrateFirstRunSettings(settings)), settings);
   }
 });

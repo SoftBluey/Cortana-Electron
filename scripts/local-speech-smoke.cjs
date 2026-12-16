@@ -18,7 +18,7 @@ app.setPath('userData', profile);
 app.setAppPath(root);
 app.setLoginItemSettings = () => { throw Error('Speech checks must not change Windows startup.'); };
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
-  firstRunComplete: true, firstRunRelease: '8.1.0', openAtLogin: false, heyCortana: false,
+  firstRunComplete: true, firstRunRelease: 'tour-v2', openAtLogin: false, heyCortana: false,
   isMovable: !classic, ttsEngine: 'system', listeningSounds: false, recognitionEngine: 'winrt', recognitionMode: 'dictation',
 }));
 

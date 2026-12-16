@@ -59,8 +59,8 @@ verify_payload() {
   npx --no-install asar list "$asar" > "$report/asar-files.txt" || return
   grep -Fx '/fonts/cortana-icons.woff' "$report/asar-files.txt" &&
     grep -Fx '/fonts/LICENSE-fluent-system-icons.txt' "$report/asar-files.txt" || return
-  if grep -Ei '(^/\.winapp|^/node_modules/@microsoft/(dynwinrt|winappcli)|node-cpal/bin/(win32-|darwin-|linux-arm64)|\.exe$)' "$report/asar-files.txt"; then
-    printf 'Windows binaries or tooling were found in the Linux archive.\n' >&2
+  if grep -Ei '(^/\.(verification|appimage-tools)/|^/\.winapp|^/node_modules/@microsoft/(dynwinrt|winappcli)|node-cpal/bin/(win32-|darwin-|linux-arm64)|\.exe$)' "$report/asar-files.txt"; then
+    printf 'Verification output, Windows binaries or tooling were found in the Linux archive.\n' >&2
     return 1
   fi
   test -n "$(find "$unpacked/node-cpal/bin/linux-x64" -name '*.node' -print -quit)" &&

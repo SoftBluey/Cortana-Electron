@@ -29,20 +29,46 @@ commands so they keep their original process and exit status.
 ## Translations
 
 Interface text is translated through `locales/*.json`. `locales/en.json` is the
-English source: each key is the exact text shown in `index.html` (or passed to
-`localize('...')` in `renderer.js`), and its value is the same text. After
-changing interface text, run `node scripts/extract-strings.cjs` to regenerate it;
-`npm test` fails while it is out of date. Other files, such as `de.json` or
-`pt_BR.json`, hold translated values for the same keys. Cortana picks the file
-matching the system language and falls back to English for any missing or empty
-string.
+English source: each key is the exact English text, and its value is the same
+text. Keys come from `index.html` and from literal `localize('...')` and
+`plural('...', '...', count)` calls in `renderer.js`, `main.js`, `preload.js`
+and `lib/`. After changing user-facing text, run
+`node scripts/extract-strings.cjs` to regenerate it; `npm test` fails while it
+is out of date.
 
-Only English ships so far. Translation currently covers the interface markup
-and text passed through `localize()`. Spoken replies, command phrases and voice
-recognition are still English. To contribute without a website, submit a pull
-request with a UTF-8 JSON object such as `locales/de.json`. Keep the English keys
-and placeholders such as `{version}` and `{time}` intact. Translate the values
-as plain text. A partial file is fine.
+- Use whole sentences with named placeholders, such as
+  `localize('Added {item} to your {list} list.', { item, list })`. Never join
+  translated fragments, because word order differs between languages.
+- Use `plural('{count} minute', '{count} minutes', count)` for counts. Plural
+  keys get `#one`, `#few`, `#many` and `#other` variants so languages such as
+  Polish can use all their forms.
+- Format dates and numbers with `CortanaI18n.locale()`.
+- The first argument must be a string literal so the extractor can find it.
+  Keep stored values, IDs, logs and user content untranslated.
+
+Cortana uses the Language setting, or the system language when it is set to
+Automatic, and falls back to English for any missing or empty string. Changing
+the language restarts Cortana.
+
+Cortana ships English, Spanish, German, French, Dutch and Polish. To
+contribute without a website, submit a pull request with a UTF-8 JSON object
+such as `locales/it.json`. Keep the English keys and placeholders such as
+`{version}` and `{time}` intact. Translate the values as plain text. A partial
+file is fine.
+
+Commands in other languages go through `lib/command-language.js`. Each
+`lib/commands/<code>.js` rewrites a native command into the canonical English the
+built-in grammar already understands, and returns `null` for anything else so
+custom actions, AI questions and web searches keep the user's own words. User
+content (list items, reminder text, names, cities) stays as typed. Spoken
+commands go through the same modules once the speech model has recognised them.
+`test/fixtures/canonical-commands.json` lists the canonical commands, and
+`test/helpers/command-route.cjs` shows which handler a sentence reaches in any
+language. Each language has its own `test/commands-<code>.test.cjs`, and
+`test/command-examples.test.cjs` checks that every example command quoted in a
+translation works in that language. To add a language, add it to
+`LANGUAGES` in `lib/i18n.js`, its locale file, a command module and its tests, and
+add it to a model's `languages` in `SPEECH_MODELS` (`lib/speech-model.js`).
 
 ### Running a translation website
 
@@ -209,7 +235,7 @@ uses its existing installer toolchain.
 
 ## Working on speech
 
-On Windows the first source launch prepares the WinRT bindings. On Windows and Linux it also downloads the recognition and wake models. To fetch the models separately, run `npm run speech:prepare`. It checks the files against their pinned hashes and reuses them from `.speech-models/` on subsequent runs. Setup bundles the models for installed users.
+On Windows the first source launch prepares the WinRT bindings. On Windows and Linux it also downloads the recognition and wake models. To fetch the models separately, run `npm run speech:prepare`. It checks the files against their pinned hashes and reuses them from `.speech-models/` on subsequent runs. Add `-- --language=de` (or `es`, `fr`, `nl`, `pl`, `all`) to also fetch the 682 MB multilingual model that recognizes the other app languages. Setup bundles only the English models; installed copies download the multilingual model from Voice settings into the user cache folder.
 
 `npm run speech:smoke` runs samples synthesized with a Windows voice through the native recognizer and exercises the UI with a disposable profile. Add `-- --classic` to check the classic window. After building with `npm run dist`, use `npm run speech:smoke -- --packaged --native-only` to check that the packaged native modules and models load.
 

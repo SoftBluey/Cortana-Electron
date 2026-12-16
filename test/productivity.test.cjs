@@ -86,16 +86,16 @@ test('unreadable timer data is preserved and cannot be replaced by a new timer',
 });
 test('reminders the app cannot read keep the whole file protected from replacement',async()=>{
   const source=require('node:fs').readFileSync(require.resolve('../main.js'),'utf8');
-  const load=source.slice(source.indexOf('async function loadReminders()'),source.indexOf('const VALID_ENUMS ='));
+  const load=source.slice(source.indexOf('function collectionReference('),source.indexOf('const VALID_ENUMS ='));
   const {validRecurrence,validRecurrenceClock}=require('../lib/recurrence');
   const run=async entries=>{
     const context={REMINDERS_FILE:"reminders.json",fs:{readFile:async()=>JSON.stringify(entries)},validRecurrence,validRecurrenceClock,settings:{},scheduled:[],console:{error(){}}};
     require('node:vm').runInNewContext(`let reminders=[],remindersWritable=true;function scheduleReminder(r){scheduled.push(r);}${load};this.result=loadReminders().then(()=>({reminders,remindersWritable}));`,context);
     return {...await context.result,scheduled:context.scheduled};
   };
-  const valid={id:'a',text:' Stretch ',time:'2030-01-01T15:00:00Z',recurrence:'weekly'};
+  const valid={id:'a',text:' Stretch ',collectionItem:{collectionId:'recipes',itemId:'soup'},time:'2030-01-01T15:00:00Z',recurrence:'weekly'};
   const loaded=await run([valid]);
-  assert.equal(loaded.remindersWritable,true);assert.equal(loaded.reminders[0].text,'Stretch');assert.equal(loaded.scheduled.length,1);
+  assert.deepEqual({...loaded.reminders[0].collectionItem},valid.collectionItem);assert.equal(loaded.remindersWritable,true);assert.equal(loaded.reminders[0].text,'Stretch');assert.equal(loaded.scheduled.length,1);
   assert.deepEqual({...loaded.reminders[0].recurrenceClock},{hour:new Date(valid.time).getHours(),minute:new Date(valid.time).getMinutes()});
   for(const unreadable of [{...valid,id:'b',recurrence:'monthly'},{...valid,id:'b',recurrenceClock:{hour:24,minute:0}},{...valid,id:'b',time:'soon'}]){
     const result=await run([valid,unreadable]);

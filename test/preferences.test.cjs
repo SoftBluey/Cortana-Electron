@@ -169,6 +169,7 @@ test('AI error statuses keep their specific advice when the body is not JSON', a
     ipcMain: { handle: (_name, fn) => { ask = fn; } }, http, https: require('node:https'), Buffer, setTimeout, clearTimeout,
     settings: { aiApiUrl: `http://127.0.0.1:${server.address().port}/api`, aiModel: 'fixture' }, DEFAULT_SETTINGS: { aiSystemPrompt: 'Be brief.' },
     normalizeEndpoint, isLoopback, AI_REQUEST_TIMEOUT_MS: 5000, AI_MAX_RESPONSE_BYTES: 1024,
+    CortanaI18n: require('../lib/i18n'), localize: require('../lib/i18n').localize,
   });
   try {
     for (const [status, body, type, advice] of [[404, '404 page not found', 'text/plain', /could not use these settings/],
