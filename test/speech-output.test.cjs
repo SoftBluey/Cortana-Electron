@@ -150,3 +150,82 @@ test('a drumroll interrupted by listening stops and cannot finish the newer requ
   sound.onended();
   assert.equal(finished, 1);
 });
+
+test('speak routes Windows system TTS through synthesize-windows-tts when System Default resolves to a companion sink', async () => {
+  const f = fixture();
+  const invoked = [];
+  f.context.window.cortana = { platform: 'win32', fileUrl: value => value };
+  f.context.ipcRenderer.invoke = async (channel, payload) => {
+    invoked.push({ channel, payload });
+    if (channel === 'synthesize-windows-tts') return { success: true, filePath: 'routed.wav' };
+    return { success: true };
+  };
+  const endedListeners = [];
+  f.context.Audio = class {
+    constructor() { this.sinkId = ''; }
+    setSinkId(sink) { this.sinkId = sink; return Promise.resolve(); }
+    play() {
+      queueMicrotask(() => this.onended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+    addEventListener(type, fn) { if (type === 'ended') endedListeners.push(fn); }
+  };
+  // Force speakerOutput.resolution().sinkId to report a companion-handsfree sink
+  f.context.speakerOutput.resolution = () => ({ sinkId: 'a'.repeat(64), match: 'companion-handsfree', device: { label: 'Headset (Device A Hands-Free AG Audio)' } });
+  f.voices([{ name: 'Microsoft Zira', lang: 'en-US' }]);
+  await vm.runInContext("speak('Routed reply', () => { globalThis.finished = true; })", f.context);
+  await new Promise(resolve => setImmediate(resolve));
+  const ttsCall = invoked.find(entry => entry.channel === 'synthesize-windows-tts');
+  assert.ok(ttsCall);
+  assert.equal(ttsCall.payload.routed, true);
+  assert.equal(f.utterances.length, 0);
+  assert.equal(f.context.finished, true);
+});
+
+test('speak keeps Bluetooth reply routing hold active until playback finishes, while cancelSpeechOutput releases it', async () => {
+  const f = fixture();
+  let holdActive = true;
+  let timerCleared = false;
+  let capturedResetOptions = null;
+  let audioEnded = null;
+
+  f.context.window.cortana = { platform: 'win32', fileUrl: value => value };
+  f.context.resetCaptureRouting = options => {
+    capturedResetOptions = options;
+    if (!options?.keepReplyHold) holdActive = false;
+  };
+  f.context.clearVoiceReplyHoldTimer = () => { timerCleared = true; };
+  f.context.releaseVoiceReplyHold = () => { holdActive = false; };
+  f.context.speakerOutput.resolution = () => holdActive
+    ? { sinkId: 'b'.repeat(64), match: 'companion-handsfree', device: { label: 'Headset (Device A Hands-Free AG Audio)' } }
+    : { sinkId: '', match: 'default', device: null };
+  f.context.ipcRenderer.invoke = async channel => {
+    if (channel === 'synthesize-windows-tts') return { success: true, filePath: 'held.wav' };
+    return { success: true };
+  };
+  f.context.Audio = class {
+    constructor() { this.sinkId = ''; }
+    setSinkId(sink) { this.sinkId = sink; return Promise.resolve(); }
+    play() { audioEnded = () => this.onended?.(); return Promise.resolve(); }
+    pause() {}
+    addEventListener() {}
+  };
+  f.voices([{ name: 'Microsoft Zira', lang: 'en-US' }]);
+
+  await vm.runInContext("speak('Held reply', () => { globalThis.finished = true; })", f.context);
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(capturedResetOptions?.keepReplyHold, true);
+  assert.equal(timerCleared, true);
+  assert.equal(holdActive, true);
+  assert.equal(f.context.finished, undefined);
+
+  audioEnded();
+  assert.equal(holdActive, false);
+  assert.equal(f.context.finished, true);
+
+  holdActive = true;
+  vm.runInContext('cancelSpeechOutput()', f.context);
+  assert.equal(holdActive, false);
+});

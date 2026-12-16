@@ -232,8 +232,17 @@
                       <option value="" data-linux="System default">Windows default</option>
                     </select>
                   </div>
+                  <button id="refresh-speakers" class="settings-button" type="button">Refresh speakers</button>
                   <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
                   <p id="speaker-status" class="setting-hint" role="status" hidden></p>
+                  <div class="setting-item">
+                    <label for="listening-speaker-select">Speaker while listening</label>
+                    <select id="listening-speaker-select" aria-describedby="listening-speaker-hint listening-speaker-status">
+                      <option value="">Automatic (match speaker)</option>
+                    </select>
+                  </div>
+                  <p id="listening-speaker-hint" class="setting-hint">Optional output while the microphone is open. Helpful when a Bluetooth headset switches from Stereo to Hands-Free audio.</p>
+                  <p id="listening-speaker-status" class="setting-hint" role="status" hidden></p>
                   <div class="setting-item" id="edge-voice-container" style="display:none">
                     <label for="edge-voice-select">Edge voice</label>
                     <select id="edge-voice-select"></select>
@@ -399,6 +408,33 @@
                   </div>
                   <p id="hey-cortana-status" class="setting-hint" role="status">Wake listening is off.</p>
                   <p class="setting-hint">Wake listening keeps the microphone open while enabled. A Bluetooth headset may stay in hands-free audio mode. Leave it off to listen only after pressing the microphone button or shortcut.</p>
+                  <div class="setting-item">
+                    <label for="headset-button-toggle">Headset assistant button</label>
+                    <label class="toggle-switch"><input type="checkbox" id="headset-button-toggle" /><span class="slider"></span></label>
+                  </div>
+                  <div class="setting-item">
+                    <label for="headset-fallback-select">Headset fallback button</label>
+                    <select id="headset-fallback-select" aria-describedby="headset-button-status">
+                      <option value="">Off (use Assistant shortcut)</option>
+                      <option value="MediaStop">Media Stop</option>
+                      <option value="MediaPlayPause">Media Play/Pause</option>
+                      <option value="MediaNextTrack">Next Track</option>
+                      <option value="MediaPreviousTrack">Previous Track</option>
+                      <option value="F13">F13</option>
+                      <option value="F14">F14</option>
+                      <option value="F15">F15</option>
+                      <option value="F16">F16</option>
+                    </select>
+                  </div>
+                  <div id="headset-rfcomm-container">
+                    <div class="setting-item">
+                      <label for="headset-rfcomm-toggle">Direct Bluetooth RFCOMM listener</label>
+                      <label class="toggle-switch"><input type="checkbox" id="headset-rfcomm-toggle" /><span class="slider"></span></label>
+                    </div>
+                    <p class="setting-hint" data-linux="Optional Linux BlueZ HFP Audio Gateway listener (requires python3 and disabling hfp_ag in WirePlumber). Lets the headset voice button trigger Cortana while keeping Stereo audio (requires a separate microphone).">Optional Windows HFP listener for Bluetooth headsets whose Handsfree Telephony service is unchecked in Windows. Lets the headset voice button trigger Cortana while keeping Stereo audio (requires a separate microphone).</p>
+                  </div>
+                  <p id="headset-button-status" class="setting-hint" role="status"></p>
+                  <p class="setting-hint" data-linux="Listens for OS assistant keys, oFono HFP triggers, and the optional direct BlueZ RFCOMM listener (when WirePlumber hfp_ag is disabled). With PipeWire headset mic active, use a fallback button or bind cortana-electron --listen in your desktop/Wayland shortcuts.">Listens for Windows voice-command events when forwarded. Many Bluetooth headsets send HFP AT+BVRA directly to Windows instead of apps; use a fallback button, Assistant shortcut, or cortana-electron --listen if needed.</p>
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>

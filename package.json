@@ -147,6 +147,10 @@
         {
           "from": "synthesize-speech.ps1",
           "to": "synthesize-speech.ps1"
+        },
+        {
+          "from": "hfp-rfcomm.ps1",
+          "to": "hfp-rfcomm.ps1"
         }
       ]
     },
@@ -193,6 +197,10 @@
         {
           "from": "build/appimage-notices",
           "to": "appimage-notices"
+        },
+        {
+          "from": "hfp-rfcomm-linux.py",
+          "to": "hfp-rfcomm-linux.py"
         }
       ]
     },
