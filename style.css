@@ -1876,4 +1876,77 @@ body.first-run-visible #close-btn { z-index:40; }
 .first-run-actions button:disabled { opacity:.5; cursor:default; }
 #first-run-error { padding:8px 16px; color:#ffb4b4; font-size:13px; line-height:1.4; }
 #first-run-continue { align-self:flex-start; margin:0 16px 8px; background:transparent; border:0; color:var(--text-color); font-size:13px; text-decoration:underline; cursor:pointer; }
+.now-playing-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 14px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border-left: 3px solid var(--primary-color);
+    border-radius: 0;
+    box-sizing: border-box;
+    text-align: left;
+}
+.now-playing-art-wrap {
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+    background: #171717;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.now-playing-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.now-playing-art-placeholder {
+    font-size: 26px;
+    color: var(--primary-color);
+    line-height: 1;
+    user-select: none;
+}
+.now-playing-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.now-playing-status {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--primary-color);
+    font-weight: 600;
+}
+.now-playing-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.now-playing-artist {
+    font-size: 13px;
+    color: #d4d4d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.now-playing-album {
+    font-size: 12px;
+    color: #a4a4a4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 @media(prefers-reduced-motion:reduce) {.search-panel,.search-panel.visible {transition:none;}}

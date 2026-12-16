@@ -2495,9 +2495,52 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
         try{resolve(JSON.parse(stdout));}catch{resolve({success:false,error:'Windows could not access the default playback device.'});}
       });
     }),
+    readThumbnail:isLinux?null:async thumbnail=>{
+      const bindings=require(app.isPackaged?path.join(__dirname,'.winapp','bindings'):'#winapp/bindings');
+      const {DataReader,CryptographicBuffer,IRandomAccessStream,IContentTypeProvider}=bindings;
+      const release=value=>{if(value)try{require(app.isPackaged?path.join(__dirname,'.winapp','bindings','lifetime'):'#winapp/bindings/lifetime').releaseProjected(value);}catch{}};
+      let stream=null,ras=null,ctp=null,inputStream=null,reader=null;
+      try {
+        stream=await thumbnail.openReadAsync(AbortSignal.timeout(5000));
+        if(!stream)return null;
+        const rawStream=stream._obj??stream;
+        ras=IRandomAccessStream.from(rawStream);
+        const size=Number(ras.size||0);
+        if(!Number.isFinite(size)||size<=0||size>2*1024*1024)return null;
+        ctp=IContentTypeProvider.from(rawStream);
+        inputStream=ras.getInputStreamAt(0n);
+        reader=DataReader.createDataReader(inputStream);
+        const chunks=[];
+        let total=0;
+        while(total<size) {
+          const loaded=Number(await reader.loadAsync(Math.min(65536,size-total),AbortSignal.timeout(5000)));
+          if(!Number.isFinite(loaded)||loaded<=0)break;
+          const chunkBuffer=reader.readBuffer(loaded);
+          try {
+            const bytes=CryptographicBuffer.copyToByteArray(chunkBuffer);
+            if(bytes&&bytes.length) { chunks.push(bytes); total+=bytes.length; }
+          } finally { release(chunkBuffer); }
+        }
+        if(!chunks.length)return null;
+        const data=Buffer.concat(chunks);
+        let mime=typeof ctp.contentType==='string'&&/^image\/[a-z0-9.+-]+$/i.test(ctp.contentType)?ctp.contentType.toLowerCase():'';
+        if(!mime) {
+          if(data.length>=4&&data[0]===0x89&&data[1]===0x50&&data[2]===0x4e&&data[3]===0x47)mime='image/png';
+          else if(data.length>=3&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff)mime='image/jpeg';
+          else if(data.length>=4&&data[0]===0x47&&data[1]===0x49&&data[2]===0x46&&data[3]===0x38)mime='image/gif';
+          else if(data.length>=12&&data.subarray(0,4).toString('ascii')==='RIFF'&&data.subarray(8,12).toString('ascii')==='WEBP')mime='image/webp';
+          else mime='image/jpeg';
+        }
+        return `data:${mime};base64,${data.toString('base64')}`;
+      }finally{
+        try{reader?.close?.();}catch{}
+        release(reader);release(inputStream);release(ctp);release(ras);release(stream);
+      }
+    },
   });
   ipcMain.handle('media-control',(_event,payload)=>media.control(payload));
   ipcMain.handle('media-state',()=>media.state());
+  ipcMain.handle('media-now-playing',()=>media.nowPlaying());
 
   ipcMain.handle("wikipedia-lookup", async (event, query) => {
     try {

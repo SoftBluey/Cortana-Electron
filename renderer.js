@@ -4849,12 +4849,143 @@ const priorityCommands = [
     },
 ];
 
+function safeArtworkUrl(url) {
+    if (typeof url !== 'string') return null;
+    const trimmed = url.trim();
+    if (/^https:\/\//i.test(trimmed)) return trimmed;
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) return trimmed;
+    return null;
+}
+
+function formatPlayerName(player) {
+    if (typeof player !== 'string' || !player.trim()) return '';
+    const cleaned = player.trim().split('!').pop().replace(/\.exe$/i, '').split('.').pop();
+    if (!cleaned) return '';
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function formatNowPlayingSpeech(state, mode = 'status', fallback = '') {
+    const track = state?.track;
+    const title = track?.title || '';
+    const artist = track?.artist || '';
+    const paused = state?.playbackStatus === 5;
+    const stopped = state?.playbackStatus === 3;
+    if (!title) {
+        if (artist) return mode === 'next' ? `Skipped to ${artist}.` : mode === 'prev' ? `Went back to ${artist}.` : mode === 'play' ? `Playing ${artist}.` : `Now playing ${artist}.`;
+        return fallback || (paused ? 'Playback is paused.' : 'Media is playing.');
+    }
+    const label = artist ? `"${title}" by ${artist}` : `"${title}"`;
+    if (mode === 'next') return `Skipped to ${label}.`;
+    if (mode === 'prev') return `Went back to ${label}.`;
+    if (mode === 'play') return `Playing ${label}.`;
+    if (paused) return `${label} is paused.`;
+    if (stopped) return `${label} is stopped.`;
+    return `Now playing ${label}.`;
+}
+
+function renderNowPlayingCard(state) {
+    const track = state?.track || {};
+    const card = document.createElement('div');
+    card.className = 'now-playing-card fade-in-item';
+
+    const artWrap = document.createElement('div');
+    artWrap.className = 'now-playing-art-wrap';
+    const makePlaceholder = () => {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'now-playing-art-placeholder';
+        placeholder.setAttribute('aria-hidden', 'true');
+        placeholder.textContent = '♪';
+        return placeholder;
+    };
+    const artworkUrl = safeArtworkUrl(track.artwork);
+    if (artworkUrl) {
+        const img = document.createElement('img');
+        img.className = 'now-playing-art';
+        img.alt = track.title ? `${track.title} album art` : 'Album art';
+        img.src = artworkUrl;
+        img.onerror = () => artWrap.replaceChildren(makePlaceholder());
+        artWrap.appendChild(img);
+    } else {
+        artWrap.appendChild(makePlaceholder());
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'now-playing-meta';
+
+    const status = document.createElement('div');
+    status.className = 'now-playing-status';
+    const stateLabel = state?.playbackStatus === 5 ? 'Paused' : state?.playbackStatus === 3 ? 'Stopped' : 'Now playing';
+    const playerName = formatPlayerName(state?.player);
+    status.textContent = playerName ? `${stateLabel} · ${playerName}` : stateLabel;
+    meta.appendChild(status);
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'now-playing-title';
+    titleEl.textContent = track.title || 'Unknown track';
+    meta.appendChild(titleEl);
+
+    if (track.artist) {
+        const artistEl = document.createElement('div');
+        artistEl.className = 'now-playing-artist';
+        artistEl.textContent = track.artist;
+        meta.appendChild(artistEl);
+    }
+    if (track.album && track.album !== track.title) {
+        const albumEl = document.createElement('div');
+        albumEl.className = 'now-playing-album';
+        albumEl.textContent = track.album;
+        meta.appendChild(albumEl);
+    }
+
+    card.append(artWrap, meta);
+    return card;
+}
+
+async function showNowPlaying() {
+    const generation = assistantRequestGeneration;
+    anim.goToState(AnimationState.WORKING);
+    try {
+        const state = await ipcRenderer.invoke('media-now-playing');
+        if (generation !== assistantRequestGeneration) return;
+        if (!state || !state.success) {
+            displayAndSpeak(state?.error || "I couldn't check what's playing right now.", onActionFinished, {}, true);
+            return;
+        }
+        if (!state.hasSession) {
+            displayAndSpeak('Nothing is playing right now. Start a song or video in a supported player first.', onActionFinished, {}, false);
+            return;
+        }
+        const spoken = formatNowPlayingSpeech(state, 'status');
+        displayAndSpeak(spoken, onActionFinished, {}, false);
+        if (state.track?.title || state.track?.artist || state.track?.artwork) {
+            resultsDisplay.appendChild(renderNowPlayingCard(state));
+        }
+    } catch (_) {
+        if (generation !== assistantRequestGeneration) return;
+        displayAndSpeak("I couldn't check what's playing right now.", onActionFinished, {}, true);
+    }
+}
+
 async function controlMedia(action, confirmation, level) {
     anim.goToState(AnimationState.WORKING);
     const generation = assistantRequestGeneration;
     try {
         const result = await ipcRenderer.invoke('media-control', level===undefined?action:{action,level});
         if (generation !== assistantRequestGeneration) return;
+        if (result.success && ['play', 'next', 'prev'].includes(action)) {
+            if (action === 'next' || action === 'prev') {
+                await new Promise(resolve => setTimeout(resolve, 250));
+                if (generation !== assistantRequestGeneration) return;
+            }
+            const nowPlaying = await ipcRenderer.invoke('media-now-playing').catch(() => null);
+            if (generation !== assistantRequestGeneration) return;
+            if (nowPlaying?.success && nowPlaying.hasSession && (nowPlaying.track?.title || nowPlaying.track?.artist || nowPlaying.track?.artwork)) {
+                const spoken = formatNowPlayingSpeech(nowPlaying, action, confirmation);
+                displayAndSpeak(spoken, onActionFinished, {}, false);
+                resultsDisplay.appendChild(renderNowPlayingCard(nowPlaying));
+                return;
+            }
+        }
         displayAndSpeak(result.success ? confirmation : (result.error || "I couldn't control your media or volume. Try again."), onActionFinished, {}, !result.success);
     } catch (_) {
         if (generation !== assistantRequestGeneration) return;
@@ -5033,25 +5164,29 @@ const commands = [
         }
     },
     {
-        regex: /^(play|pause|unpause|resume)(?: music| media| audio| song| track)?$/i,
+        regex: /^(?:what(?:'s| is)(?: the)? (?:song|track) (?:that(?:'s| is) )?playing|what song is playing|now playing)[?!.]*$/i,
+        handler: () => showNowPlaying()
+    },
+    {
+        regex: /^(play|pause|unpause|resume)(?: music| media| audio| song| track)?[?!.]*$/i,
         handler: match => {
             const action=match[1].toLowerCase()==='pause'?'pause':'play';return controlMedia(action,action==='pause'?'Paused.':'Playing.');
         }
     },
     {
-        regex: /^(?:next|skip)(?: track| song| music)?$/i,
+        regex: /^(?:next|skip)(?: track| song| music)?[?!.]*$/i,
         handler: () => {
             return controlMedia('next', 'Skipping ahead.');
         }
     },
     {
-        regex: /^(?:previous|prev)(?: track| song| music)?$/i,
+        regex: /^(?:previous|prev)(?: track| song| music)?[?!.]*$/i,
         handler: () => {
             return controlMedia('prev', 'Going back.');
         }
     },
     {
-        regex: /^stop(?: media| music| audio| track| song)?$/i,
+        regex: /^stop(?: media| music| audio| track| song)?[?!.]*$/i,
         handler: () => {
             return controlMedia('stop', 'Stopped.');
         }

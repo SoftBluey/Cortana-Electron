@@ -298,7 +298,22 @@
             "GlobalSystemMediaTransportControlsSessionManager",
             "GlobalSystemMediaTransportControlsSession",
             "GlobalSystemMediaTransportControlsSessionPlaybackInfo",
-            "GlobalSystemMediaTransportControlsSessionPlaybackControls"
+            "GlobalSystemMediaTransportControlsSessionPlaybackControls",
+            "GlobalSystemMediaTransportControlsSessionMediaProperties"
+          ]
+        },
+        {
+          "namespace": "Windows.Storage.Streams",
+          "classes": [
+            "IRandomAccessStreamReference",
+            "IRandomAccessStreamWithContentType",
+            "DataReader"
+          ]
+        },
+        {
+          "namespace": "Windows.Security.Cryptography",
+          "classes": [
+            "CryptographicBuffer"
           ]
         }
       ],

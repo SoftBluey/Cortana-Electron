@@ -109,6 +109,7 @@ api.searchSuggestions = (...args) => ipcRenderer.invoke('search-suggestions',...
 api.releaseTtsFile = (...args) => ipcRenderer.invoke('release-tts-file',...args);
 api.getTimers = (...args) => ipcRenderer.invoke('get-timers',...args);
 api.mediaState = (...args) => ipcRenderer.invoke('media-state',...args);
+api.mediaNowPlaying = (...args) => ipcRenderer.invoke('media-now-playing',...args);
 api.getActiveTimer = (...args) => ipcRenderer.invoke('get-active-timer',...args);
 api.getSpeechCapabilities = (...args) => ipcRenderer.invoke('get-speech-capabilities',...args);
 api.setSetting = (...args) => ipcRenderer.invoke('set-setting',...args);
