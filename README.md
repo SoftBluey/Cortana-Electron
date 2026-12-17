@@ -71,6 +71,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Shortcuts.** Record an **Assistant keyboard shortcut** in Settings to bring Cortana up from another app. Turn on **Shortcut starts listening** to speak as soon as you press it.
 
+**Bluetooth headsets.** Try the assistant button on your headset. If nothing happens, open **Settings → Voice** and choose a fallback button. That button takes over the usual media action until you turn it off. On Linux you can also assign `cortana-electron --listen` to a desktop shortcut. If you lose sound when the microphone turns on, try **Settings → Personalisation → Speaker while listening**.
+
 **Keeping Cortana running.** Turn on **Start with Windows** in the installed app to have her ready when you sign in. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
 
 **Search and optional AI.** DuckDuckGo results appear inside Cortana. The browser search engine setting applies when you send a search to your browser. Built-in commands work without an AI account. If you want AI replies for other questions, connect an OpenAI-compatible provider in Settings or choose a local server such as Ollama or LM Studio. Questions handled by AI go to the provider you select. Search suggestions can send what you type to Google before you submit it. See the [privacy notes](PRIVACY.md) for details on speech, search, weather and other online features.
@@ -97,7 +99,8 @@ Want to help Cortana speak another language? [Here’s how to contribute a trans
 - **Speaking a command** — Wait for “Listening...” and start speaking. When the words appear, select the arrow to send them immediately or wait for Cortana to finish listening. Press Esc to cancel.
 - **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local speech on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
 - **Speaking in another language?** Local speech follows the app language. English is included; Spanish, German, French, Dutch and Polish need the one-time speech model download in Voice settings, and Dutch and Polish are recognized less accurately than the others. Say “Hey Cortana” or “Cortana” to wake her in any language. Windows recognition uses the Windows speech language instead, and its **Built-in commands** mode is English only. Typed commands work in every language without a download.
-- **Bluetooth audio sounds different?** Wake listening keeps the microphone open, which can put a headset in hands-free mode. Switch wake off and use the microphone button or shortcut for individual requests. Some systems also have an unresolved speaker pop when listening starts.
+- **Bluetooth audio sounds different?** A headset can switch to hands-free audio when its microphone opens. Cortana may keep it in that mode through her reply to avoid cutting off the sound. For stereo playback, try a separate microphone and turn off wake listening. Some systems still make a pop when listening starts.
+- **Headset button still not working?** Some systems keep button presses for themselves. The optional **Direct Bluetooth RFCOMM listener** is for a separate microphone. It needs Handsfree Telephony disabled for that headset on Windows, or Python 3 and a free BlueZ hands-free profile on Linux. Leave it off if you need the headset microphone.
 - **Missing a spoken reply?** Check your sound output. If an Edge voice is unavailable, Cortana tries an installed system voice. On Windows, check your installed speech voices. On Linux, check for Speech Dispatcher and a local voice such as eSpeak NG.
 
 ## Built with
@@ -206,7 +209,7 @@ for details.
 
 ## Community and license
 
-Thanks to [Bernd the Dev](https://github.com/berndthedev) for the language, voice and speech recognition work and [Zeni](https://github.com/zeniweni) for Now Playing, artwork and more ways to ask Cortana to skip a song.
+Thanks to [Bernd the Dev](https://github.com/berndthedev) for the translations, commands, voices and speech recognition in five more languages. Thanks to [Zeni](https://github.com/zeniweni) for Now Playing, artwork, more ways to skip a song, Bluetooth headset support and the Linux window placement fix.
 
 Come say hi to BlueySoft in [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). For bugs and feature requests, please use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues).
 

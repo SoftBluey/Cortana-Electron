@@ -126,7 +126,8 @@ const { validRecurrence, nextOccurrence, validRecurrenceClock } = require('./lib
 const { createMedia } = require('./lib/media');
 const { createTimers } = require('./lib/timers');
 const { createStartup } = require('./lib/startup');
-const { validSpeakerId } = require('./lib/audio-device-policy');
+const { validSpeakerId, parseWasapiEndpointGuid, isBluetoothHandsFreeInput } = require('./lib/audio-device-policy');
+const { createHeadsetButtonController, validHeadsetFallbackKey, parseActivateArgs } = require('./lib/headset-button');
 const { createAlerts } = require('./lib/alerts');
 const linux = isLinux ? require('./lib/linux') : null;
 const APP_ID = 'com.blueysoft.cortana-electron';
@@ -136,8 +137,44 @@ const MAX_TTS_TEXT_LENGTH = 4096;
 let windowsSynthesis = null;
 const mutateReminders = createMutationQueue();
 let speech = null;
+let headsetButton = null;
 let appScanInterval = null;
 let registeredHotkey = '';
+const bluetoothInputCache = new Map();
+
+async function detectBluetoothHfpInput({ inputDeviceId = '', inputLabel = '', inputInterfaceType = '' } = {}) {
+  if (inputInterfaceType === 'bluetooth') return true;
+  if (inputInterfaceType === 'usb' || inputInterfaceType === 'built-in') return false;
+  if (/\bbluez\b|bluez_(?:input|source)/i.test(inputDeviceId)) return true;
+  if (process.platform === 'win32') {
+    const guid = parseWasapiEndpointGuid(inputDeviceId);
+    if (guid) {
+      if (bluetoothInputCache.has(guid)) return bluetoothInputCache.get(guid);
+      const result = await new Promise(resolve => {
+        execFile(
+          'reg.exe',
+          [
+            'query',
+            `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture\\${guid}\\Properties`,
+            '/v',
+            '{a45c254e-df1c-4efd-8020-67d146a850e0},24',
+          ],
+          { windowsHide: true, timeout: 1500, maxBuffer: 4096 },
+          (error, stdout) => {
+            if (error) { resolve(null); return; }
+            const match = String(stdout || '').match(/REG_SZ\s+(\S+)/i);
+            resolve(match ? /^BTH/i.test(match[1]) : null);
+          },
+        );
+      });
+      if (typeof result === 'boolean') {
+        bluetoothInputCache.set(guid, result);
+        return result;
+      }
+    }
+  }
+  return isBluetoothHandsFreeInput(inputLabel, inputDeviceId, inputInterfaceType);
+}
 let recordingAssistantShortcut = false;
 let notebook = { notes: '', todos: [], introduced: false };
 let NOTEBOOK_FILE;
@@ -193,12 +230,27 @@ function cancelManualSpeech(reason = 'manual-cancel') {
     .catch(error => logSpeech('stop-failed', errorDetails(error)));
 }
 
+function activateAssistant({ startListening = true, toggle = false, source = 'hotkey' } = {}) {
+  if (!mainWindow || mainWindow.isDestroyed() || isClosing) return;
+  if (alerts.dismissRinging()) return;
+  if (toggle && startListening && speech?.active?.kind === 'manual') {
+    cancelManualSpeech('headset-toggle-stop');
+    mainWindow.webContents.send('speech-force-stop', 'headset-toggle');
+    return;
+  }
+  showWindow();
+  if (startListening) mainWindow.webContents.send('activate-assistant', { source, toggle });
+}
+
 function registerAssistantHotkey(accelerator) {
   if (accelerator === registeredHotkey) return { success: true, accelerator };
   if (!accelerator) {
     if (registeredHotkey) globalShortcut.unregister(registeredHotkey);
     registeredHotkey = '';
     return { success: true, accelerator: '' };
+  }
+  if (headsetButton?.status().fallbackKey && accelerator.toLowerCase() === headsetButton.status().fallbackKey.toLowerCase()) {
+    return { success: false, error: 'This shortcut is already used as your headset fallback button. Choose a different combination.' };
   }
   try {
     const registered = globalShortcut.register(accelerator, () => {
@@ -207,9 +259,7 @@ function registerAssistantHotkey(accelerator) {
         mainWindow.webContents.send('assistant-shortcut-reused');
         return;
       }
-      if (alerts.dismissRinging()) return;
-      showWindow();
-      if (settings.hotkeyStartsListening) mainWindow.webContents.send('activate-assistant');
+      activateAssistant({ startListening: settings.hotkeyStartsListening, toggle: false, source: 'hotkey' });
     });
     if (!registered) return { success: false, error: isLinux ? localize('This shortcut is already in use. Choose a different combination.') : localize('This shortcut is already in use by Windows or another app. Choose a different combination.') };
     if (registeredHotkey) globalShortcut.unregister(registeredHotkey);
@@ -256,7 +306,7 @@ function offerAlert(kind, label, sound, collectionItem) {
       title,
       body: message,
       icon: isLinux ? iconPath : path.join(assetsPath, 'cortana.png'),
-      silent: loop || Boolean(settings.speakerDeviceId),
+      silent: loop || Boolean(settings.speakerDeviceId || settings.listeningSpeakerDeviceId),
     });
     notification.on('click', showWindow);
     notification.show();
@@ -305,6 +355,9 @@ const DEFAULT_SETTINGS = {
   openAtLogin: true,
   preferredVoice: "Microsoft Zira",
   speakerDeviceId: "",
+  speakerDeviceLabel: "",
+  listeningSpeakerDeviceId: "",
+  listeningSpeakerDeviceLabel: "",
   searchEngine: "bing",
   themeColor: "#0078d7",
   orbSkin: 'cortana',
@@ -334,12 +387,16 @@ const DEFAULT_SETTINGS = {
   recognitionEngineSelected: false,
   recognitionMode: 'dictation',
   speechInputDeviceId: '',
+  speechInputDeviceLabel: '',
   listeningSounds: true,
   everythingPort: 80,
   closeToTray: true,
   assistantHotkey: "",
   hotkeyStartsListening: false,
   language: 'auto',
+  headsetAssistantButton: true,
+  headsetFallbackTrigger: "",
+  headsetRfcommHfp: false,
 };
 
 let settings = {
@@ -427,6 +484,7 @@ function readLogRetry(logPath, done) {
 }
 
 const isSilentStart = process.argv.includes("--hidden");
+const activateOnStart = parseActivateArgs(process.argv);
 
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -435,7 +493,8 @@ if (!gotTheLock) {
 } else {
   app.on("second-instance", (event, commandLine, workingDirectory) => {
     if (mainWindow) {
-      showWindow();
+      if (parseActivateArgs(commandLine)) activateAssistant({ startListening: true, toggle: true, source: 'cli-trigger' });
+      else showWindow();
     }
   });
 }
@@ -743,8 +802,12 @@ function validateSettingValue(key, value) {
     }
   }
 
-  if (key === 'speakerDeviceId') return validSpeakerId(value);
+  if (key === 'speakerDeviceId' || key === 'listeningSpeakerDeviceId') return validSpeakerId(value);
+  if (key === 'speakerDeviceLabel' || key === 'listeningSpeakerDeviceLabel' || key === 'speechInputDeviceLabel') {
+    return typeof value === 'string' && value.length <= 256 && !/[\x00-\x1f\x7f]/.test(value);
+  }
   if (key === 'speechInputDeviceId') return validSpeechInputId(value);
+  if (key === 'headsetFallbackTrigger') return validHeadsetFallbackKey(value);
   if (key === 'preferredVoice' || key === 'edgeVoice') {
     if (typeof value !== 'string') return false;
   }
@@ -1018,6 +1081,11 @@ if (gotTheLock) {
       visible: mainWindow.isVisible(), focused: mainWindow.isFocused(), minimized: mainWindow.isMinimized(),
     } : null,
     log: logSpeech,
+    isBluetoothInput: detectBluetoothHfpInput,
+    waitForInputReady: isLinux ? details => linux.waitForBluetoothCaptureReady(details) : null,
+    onCaptureChange: state => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-capture-state', state);
+    },
     send: (channel, data) => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
       if (channel === 'wake-activate') {
@@ -1089,6 +1157,10 @@ if (gotTheLock) {
     speech.setSpeaking(false).catch(error => logSpeech('tts-end-failed', errorDetails(error)));
   });
   ipcMain.on('speech-device-changed', () => {
+    if (settings.recognitionEngine === 'sherpa-onnx' && (speech?.active?.kind === 'manual' || speech?.hasActiveBluetoothHold?.())) {
+      logSpeech('default-input-change-ignored-during-manual', {});
+      return;
+    }
     logSpeech('default-input-change', {});
     speech.engineChanged().catch(error => logSpeech('device-reset-failed', errorDetails(error)));
     mainWindow?.webContents.send('speech-force-stop');
@@ -1102,6 +1174,7 @@ if (gotTheLock) {
   });
   app.on('before-quit', event => {
     app.isQuitting = true;
+    headsetButton?.dispose();
     globalShortcut.unregisterAll();
     windowsSynthesis?.abort();
     clearInterval(appScanInterval);
@@ -1120,11 +1193,36 @@ if (gotTheLock) {
     }
   });
 
+  headsetButton = createHeadsetButtonController({
+    platform: process.platform,
+    globalShortcut,
+    onTrigger: ({ source, toggle }) => activateAssistant({ startListening: true, toggle, source }),
+    onStop: reason => {
+      cancelManualSpeech(reason);
+      mainWindow?.webContents.send('speech-force-stop', reason);
+    },
+    onStatusChange: status => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('headset-button-status', status);
+    },
+    isRecordingShortcut: () => Boolean(recordingAssistantShortcut && mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()),
+    onShortcutCaptured: key => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('assistant-shortcut-captured', key);
+    },
+    debug: process.argv.includes('--speech-debug'),
+    win32HfpScript: diagnosticSmoke ? '' : path.join(app.isPackaged ? process.resourcesPath : __dirname, 'hfp-rfcomm.ps1'),
+    linuxHfpScript: diagnosticSmoke ? '' : path.join(app.isPackaged ? process.resourcesPath : __dirname, 'hfp-rfcomm-linux.py'),
+    log: logSpeech,
+  });
   createWindow();
   if (diagnosticSmoke) require('./lib/diagnostic-smoke').run({ app, window: mainWindow, speech });
 
   const hotkeyResult = registerAssistantHotkey(settings.assistantHotkey);
   if (!hotkeyResult.success) logSpeech('hotkey-registration-failed', { message: hotkeyResult.error });
+
+  headsetButton.setEnabled(settings.headsetAssistantButton);
+  headsetButton.setRfcomm(!diagnosticSmoke && settings.headsetRfcommHfp === true);
+  const fallbackResult = headsetButton.registerFallback(settings.headsetFallbackTrigger, { conflictWith: registeredHotkey });
+  if (!fallbackResult.success) logSpeech('headset-fallback-registration-failed', { message: fallbackResult.error });
 
   updater.start();
   powerMonitor.on('resume', updater.resume);
@@ -1666,6 +1764,38 @@ function registerIpcHandlers() {
     return result;
   });
   ipcMain.handle('get-hotkey-status', () => ({ accelerator: registeredHotkey, configured: settings.assistantHotkey }));
+  ipcMain.handle('get-headset-button-status', () => headsetButton ? headsetButton.status() : {
+    enabled: settings.headsetAssistantButton,
+    fallbackKey: settings.headsetFallbackTrigger,
+    fallbackActive: false,
+    fallbackError: '',
+    ofonoActive: false,
+    rfcommEnabled: settings.headsetRfcommHfp,
+    rfcommActive: false,
+    rfcommState: '',
+    rfcommError: '',
+    rfcommDevices: [],
+    platform: process.platform,
+    waylandSession: isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY)),
+    lastTrigger: null,
+  });
+  ipcMain.handle('set-headset-fallback-trigger', async (_event, key) => {
+    if (!validHeadsetFallbackKey(key)) return { success: false, error: 'Unsupported headset fallback button.' };
+    if (!headsetButton) return { success: false, error: 'Headset button controller is unavailable.' };
+    const previous = headsetButton.status().fallbackKey;
+    const result = headsetButton.registerFallback(key, { conflictWith: registeredHotkey });
+    if (!result.success) return { ...result, status: headsetButton.status() };
+    const saved = await saveSettings({ headsetFallbackTrigger: key });
+    if (!saved.success) {
+      const restored = headsetButton.registerFallback(previous, { conflictWith: registeredHotkey });
+      return {
+        ...saved,
+        status: headsetButton.status(),
+        error: restored.success ? saved.error : saved.error + ' The previous fallback button could not be restored; select it again.',
+      };
+    }
+    return { ...result, status: headsetButton.status() };
+  });
   ipcMain.handle('search-suggestions', async (_event, query) => {
     if (typeof query !== 'string' || query.length > 512 || !query.trim()) return [];
     return new Promise(resolve => {
@@ -1693,11 +1823,11 @@ function registerIpcHandlers() {
     audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
       execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
-      { windowsHide: true, timeout: 5000, maxBuffer: 32768 }, (error, stdout) => {
+      { windowsHide: true, timeout: 15000, maxBuffer: 32768 }, (error, stdout) => {
         try { resolve(error ? { error: error.message } : JSON.parse(stdout)); }
         catch (_) { resolve({ error: 'Audio defaults could not be read.' }); }
       });
-    }), capabilities: speech?.capabilities(), events: diagnosticEvents, logPath: diagnosticsFile }));
+    }), capabilities: speech?.capabilities(), headsetButton: headsetButton?.status() ?? null, events: diagnosticEvents, logPath: diagnosticsFile }));
   ipcMain.handle('open-local-folder', async (_event, name) => {
     if (!['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'home'].includes(name)) return { success: false, error: localize('Unknown local folder.') };
     const error = await shell.openPath(app.getPath(name));
@@ -1721,7 +1851,7 @@ function registerIpcHandlers() {
   function validSettingsPatch(patch) {
     return patch && !Array.isArray(patch) && typeof patch === 'object' && Object.keys(patch).length > 0 &&
       Object.entries(patch).every(([key, value]) => Object.hasOwn(DEFAULT_SETTINGS, key) &&
-        !['assistantHotkey', 'customActions', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected'].includes(key) &&
+        !['assistantHotkey', 'customActions', 'headsetFallbackTrigger', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected'].includes(key) &&
         typeof value === typeof DEFAULT_SETTINGS[key] && validateSettingValue(key, value));
   }
   async function setSettings(patch) {
@@ -1739,6 +1869,8 @@ function registerIpcHandlers() {
       mainWindow?.webContents.send('speech-force-stop');
     }
     if (Object.hasOwn(patch, 'heyCortana')) await speech.setWake(patch.heyCortana).catch(error => logSpeech('wake-toggle-failed', errorDetails(error)));
+    if (Object.hasOwn(patch, 'headsetAssistantButton')) headsetButton?.setEnabled(patch.headsetAssistantButton);
+    if (Object.hasOwn(patch, 'headsetRfcommHfp')) headsetButton?.setRfcomm(!diagnosticSmoke && patch.headsetRfcommHfp);
     if (Object.hasOwn(patch, 'language')) loadTranslations();
     if (Object.hasOwn(patch, 'isMovable') || Object.hasOwn(patch, 'language')) {
       relaunch();
@@ -1848,6 +1980,9 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     previousReminders.forEach(clearReminderTimeout);
     await speech.setWake(false).catch(error => logSpeech('reset-wake-stop-failed', errorDetails(error)));
     registerAssistantHotkey('');
+    headsetButton?.setEnabled(DEFAULT_SETTINGS.headsetAssistantButton);
+    headsetButton?.setRfcomm(false);
+    headsetButton?.registerFallback('');
     relaunch();
     app.quit();
     return { success: true };
@@ -2538,9 +2673,9 @@ const VALID_TTS_VOICES = [
 
 ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   if (isLinux) return { success: false };
-  const { text, voice, language, pitch, rate } = request || {};
+  const { text, voice, language, pitch, rate, routed } = request || {};
   const valid = event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame &&
-    settings.speakerDeviceId && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
+    (settings.speakerDeviceId || settings.listeningSpeakerDeviceId || routed === true) && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
     typeof voice === 'string' && voice.length > 0 && voice.length <= 256 &&
     typeof language === 'string' && /^[a-z0-9-]{1,64}$/i.test(language) &&
     [pitch, rate].every(value => Number.isFinite(value) && value >= 0.1 && value <= 2);
@@ -2833,6 +2968,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     ...winOptions,
   });
+  headsetButton?.attachWindow(mainWindow);
   if (settings.isMovable) {
     mainWindow.setMenu(null);
   }
@@ -2966,6 +3102,7 @@ function createWindow() {
         if (app.isQuitting) return;
         speech.initialize();
         speech.setWake(settings.heyCortana).catch(error => logSpeech('wake-startup-failed', errorDetails(error)));
+        if (activateOnStart) activateAssistant({ startListening: true, toggle: false, source: 'cli-trigger' });
       }, 500);
     }
     rendererReadyForAlerts = true;

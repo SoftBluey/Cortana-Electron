@@ -261,6 +261,23 @@ app.whenReady().then(async () => {
   await shot('accent');
   await js(`
     await showSettingsUI();
+    id('headset-button-toggle').closest('.setting-item').scrollIntoView({block:'start'});
+  `);
+  await shot('headset');
+  assert.equal(await js(`
+    const toggle = id('headset-button-toggle');
+    const direct = id('headset-rfcomm-toggle');
+    const output = id('listening-speaker-select');
+    if (!toggle.checked || direct.checked || !output.options.length || output.value) return false;
+    for (const enabled of [false, true]) {
+      toggle.click();
+      for (let i = 0; i < 50 && (await cortana.getHeadsetButtonStatus()).enabled !== enabled; ++i) await pauseTest(40);
+      if ((await cortana.getSettings()).headsetAssistantButton !== enabled ||
+          (await cortana.getHeadsetButtonStatus()).enabled !== enabled) return false;
+    }
+    return !(await cortana.getHeadsetButtonStatus()).rfcommActive;
+  `), true, 'Voice settings persist headset controls and leave direct Bluetooth off');
+  await js(`
     id('home-suggestions').closest('.setting-item').scrollIntoView({ block: 'start' });
     id('home-suggestions').focus({preventScroll:true});
   `);

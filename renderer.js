@@ -1383,7 +1383,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (animationContainer.className === 'idle' && !searchFilter) searchBar.placeholder = localize('Type here to search');
     });
 
-    let speechActive = false;
     let speechUiGeneration = 0;
     let speechReady = true;
     searchBar.addEventListener('pointerdown', () => { if (speechActive) stopSpeechRecognition(); });
@@ -1471,12 +1470,14 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     function startSpeechRecognition() {
         startSpeechUI();
+        syncSpeakerCaptureState();
         ipcRenderer.send('speech-start');
     }
 
     function resetSpeechUI({ keepPresentation = false } = {}) {
         ++speechUiGeneration;
         speechActive = false;
+        syncSpeakerCaptureState();
         setAlertListening(false);
         setSpeechDiagnosticStatus('Idle');
         stopSpeechVisualizer();
@@ -1488,8 +1489,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     function stopSpeechRecognition() {
-        resetSpeechUI();
         playListeningSound(offSound);
+        resetSpeechUI();
         if (document.body.classList.contains('slim-mode') || wakeExpansion) {
             ipcRenderer.send('close-app');
             return;
@@ -1506,6 +1507,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const generation = speechUiGeneration;
         const requestGeneration = assistantRequestGeneration;
         speechActive = false;
+        syncSpeakerCaptureState();
         setSpeechDiagnosticStatus('Idle');
         stopSpeechVisualizer();
         micBtn.classList.remove('listening');
@@ -1667,13 +1669,17 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    ipcRenderer.on('activate-assistant', () => { if (!speechActive) startSpeechRecognition(); });
+    ipcRenderer.on('activate-assistant', (_event, details) => {
+        if (speechActive && details?.toggle) _stopSpeechFromOutside?.();
+        else if (!speechActive) startSpeechRecognition();
+    });
 
     ipcRenderer.on('wake-slim', () => {
         if (settingsContainer.classList.contains('visible')) return;
         document.body.classList.add('slim-mode');
         revealAppContainer();
         startSpeechUI();
+        syncSpeakerCaptureState();
     });
 
     ipcRenderer.on('wake-listen', () => {
@@ -1682,6 +1688,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             document.body.classList.remove('slim-mode');
         }
         startSpeechUI();
+        syncSpeakerCaptureState();
     });
 
     ipcRenderer.on('speech-force-stop', (_event, reason) => {
@@ -1771,6 +1778,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     pitchSlider.addEventListener('input', onPitchChanged);
     rateSlider.addEventListener('input', onRateChanged);
     document.getElementById('speaker-select').addEventListener('change', onSpeakerChanged);
+    document.getElementById('listening-speaker-select').addEventListener('change', onListeningSpeakerChanged);
+    document.getElementById('refresh-speakers').addEventListener('click', refreshSpeakerDevices);
     ttsEngineSelect.addEventListener('change', onTtsEngineChanged);
     edgeVoiceSelect.addEventListener('change', onEdgeVoiceChanged);
     timeFormatSelect.addEventListener('change', onTimeFormatChanged);
@@ -2514,14 +2523,76 @@ function recordSpeechError(message) {
     renderSpeechErrors();
 }
 
-let recognitionEngine = 'sherpa-onnx', recognitionMode = 'dictation', speechInputDeviceId = '';
+let recognitionEngine = 'sherpa-onnx', recognitionMode = 'dictation', speechInputDeviceId = '', speechInputDeviceLabel = '';
 let onlineSpeechConsent = false, lastSpeechInputLabel = '';
 let localSpeechDevices = [], localSpeechInputRefresh = 0, speechSettingsRevision = 0;
+let speechActive = false;
+let speechCaptureState = { active: false, kind: 'idle', inputLabel: '' };
+let voiceReplyRoutingHold = false;
+let voiceReplyHoldInput = '';
+let voiceReplyHoldTimer = null;
+
+function clearVoiceReplyHoldTimer() {
+    clearTimeout(voiceReplyHoldTimer);
+    voiceReplyHoldTimer = null;
+}
+
+function releaseVoiceReplyHold() {
+    clearVoiceReplyHoldTimer();
+    if (!voiceReplyRoutingHold && !voiceReplyHoldInput) return;
+    voiceReplyRoutingHold = false;
+    voiceReplyHoldInput = '';
+    syncSpeakerCaptureState();
+}
+
+function syncSpeakerCaptureState() {
+    const active = speechCaptureState.active || voiceReplyRoutingHold;
+    const inputLabel = speechCaptureState.inputLabel || voiceReplyHoldInput || (recognitionEngine === 'sherpa-onnx' ? speechInputDeviceLabel : '');
+    speakerOutput.setActiveInput(inputLabel);
+    speakerOutput.setMicActive(active);
+    if (settingsContainer?.classList?.contains('visible')) renderSpeakerOptions();
+}
+
+function resetCaptureRouting({ keepReplyHold = false } = {}) {
+    speechCaptureState = { active: false, kind: 'idle', inputLabel: '' };
+    if (!keepReplyHold) {
+        clearVoiceReplyHoldTimer();
+        voiceReplyRoutingHold = false;
+        voiceReplyHoldInput = '';
+    }
+    syncSpeakerCaptureState();
+}
+
+ipcRenderer.on('speech-capture-state', (_event, state) => {
+    const wasActive = speechCaptureState.active;
+    const prevInputLabel = speechCaptureState.inputLabel;
+    const currentMatch = speakerOutput.resolution().match;
+    const wasHandsFreeRouted = wasActive && (currentMatch === 'companion-handsfree' || currentMatch.startsWith('listening-'));
+    const nextActive = state?.active === true;
+    speechCaptureState = {
+        active: nextActive,
+        kind: typeof state?.kind === 'string' ? state.kind : 'idle',
+        inputLabel: typeof state?.inputLabel === 'string' ? state.inputLabel : '',
+    };
+    if (nextActive) {
+        clearVoiceReplyHoldTimer();
+        voiceReplyRoutingHold = false;
+        voiceReplyHoldInput = '';
+    } else if (wasHandsFreeRouted && speechActive) {
+        voiceReplyRoutingHold = true;
+        voiceReplyHoldInput = prevInputLabel;
+        clearVoiceReplyHoldTimer();
+        voiceReplyHoldTimer = setTimeout(releaseVoiceReplyHold, 15000);
+    }
+    syncSpeakerCaptureState();
+});
 
 function applySavedSpeechPreferences(settings) {
     recognitionEngine = settings.recognitionEngine === 'winrt' ? 'winrt' : 'sherpa-onnx';
     recognitionMode = settings.recognitionMode || 'dictation';
     speechInputDeviceId = settings.speechInputDeviceId || '';
+    speechInputDeviceLabel = settings.speechInputDeviceLabel || '';
+    syncSpeakerCaptureState();
 }
 
 async function refreshSavedSpeechPreferences(result, revision) {
@@ -2626,7 +2697,7 @@ async function refreshLocalSpeechInputs() {
             select.add(new Option(device.label || localize('Microphone {number}', { number: index + 1 }), device.id));
         }
         const missing = speechInputDeviceId && !localSpeechDevices.some(device => device.id === speechInputDeviceId);
-        if (missing) select.add(new Option(localize('Saved microphone (unavailable)'), speechInputDeviceId));
+        if (missing) select.add(new Option(speechInputDeviceLabel ? localize('{device} (unavailable)', { device: speechInputDeviceLabel }) : localize('Saved microphone (unavailable)'), speechInputDeviceId));
         select.value = speechInputDeviceId;
         status.textContent = missing ? localize('Your saved microphone is unavailable. Choose another input or reconnect it.') :
             localSpeechDevices.length ? localize('Microphone selection applies to local speech only.') : isLinux ? localize('No microphones are available. Check your system sound settings.') : localize('No microphones are available. Check Windows Sound settings.');
@@ -2640,6 +2711,8 @@ async function refreshLocalSpeechInputs() {
         if (generation !== localSpeechInputRefresh) return;
         status.textContent = localize('Could not list microphones. Try Refresh microphones again.');
         console.error('[speech] Input inventory failed:', error.message);
+    } finally {
+        if (generation === localSpeechInputRefresh && recognitionEngine === 'sherpa-onnx') select.disabled = false;
     }
 }
 
@@ -2668,10 +2741,13 @@ async function refreshSpeechDiagnostics() {
 
 let speakerDevices = null;
 let speakerRefresh = 0;
+let listeningSpeakerDeviceLabel = '';
 
 function renderSpeakerOptions() {
     const select = document.getElementById('speaker-select');
     const status = document.getElementById('speaker-status');
+    const listeningSelect = document.getElementById('listening-speaker-select');
+    const listeningStatus = document.getElementById('listening-speaker-status');
     const devices = speakerDevices || [];
     const selected = speakerOutput.selected;
     const missing = selected && !devices.some(device => device.deviceId === selected);
@@ -2679,16 +2755,33 @@ function renderSpeakerOptions() {
     for (const [index, device] of devices.entries()) {
         select.add(new Option(device.label || localize('Speaker {number}', { number: index + 1 }), device.deviceId));
     }
-    if (missing) select.add(new Option(localize('Saved speaker'), selected));
+    if (missing) select.add(new Option(localize('{device} (unavailable)', { device: speakerOutput.selectedLabel || localize('Saved speaker') }), selected));
     select.value = selected;
+    const resolved = speakerOutput.resolution();
     status.textContent = speakerDevices === null ? '' :
-        missing ? isLinux ? localize('Saved speaker is unavailable. Cortana is using System default.') : localize('Saved speaker is unavailable. Cortana is using Windows default.') : '';
+        resolved.match === 'fallback' ? isLinux ? localize('Saved speaker is unavailable. Cortana is using System default.') : localize('Saved speaker is unavailable. Cortana is using Windows default.') :
+        resolved.match === 'companion-handsfree' && resolved.device?.label ? localize('Using headset hands-free output ({device}) while listening.').replace('{device}', resolved.device.label) :
+        resolved.match === 'companion' && resolved.device?.label ? localize('Using matching headset output ({device}).').replace('{device}', resolved.device.label) : '';
     status.hidden = !status.textContent;
+
+    if (listeningSelect) {
+        const listeningSelected = speakerOutput.listeningSelected;
+        const listeningMissing = listeningSelected && !devices.some(device => device.deviceId === listeningSelected);
+        listeningSelect.replaceChildren(new Option(localize('Automatic (match speaker)'), ''));
+        for (const [index, device] of devices.entries()) {
+            listeningSelect.add(new Option(device.label || localize('Speaker {number}', { number: index + 1 }), device.deviceId));
+        }
+        if (listeningMissing) listeningSelect.add(new Option(localize('{device} (unavailable)').replace('{device}', listeningSpeakerDeviceLabel || localize('Saved listening speaker')), listeningSelected));
+        listeningSelect.value = listeningSelected;
+        listeningStatus.textContent = speakerDevices === null ? '' :
+            listeningMissing ? localize('Saved listening speaker is unavailable. Falling back to your primary speaker.') : '';
+        listeningStatus.hidden = !listeningStatus.textContent;
+    }
 }
 
 function applySpeakerDevices(devices) {
     speakerDevices = CortanaAudioDevicePolicy.speakersFrom(devices);
-    speakerOutput.updateDevices(speakerDevices);
+    speakerOutput.updateDevices(devices);
     if (settingsContainer.classList.contains('visible')) renderSpeakerOptions();
 }
 
@@ -2708,15 +2801,58 @@ async function refreshSpeakerDevices() {
 async function onSpeakerChanged(event) {
     const select = event.target;
     const id = select.value;
+    const label = id ? (speakerDevices?.find(device => device.deviceId === id)?.label || '') : '';
     const hadFocus = document.activeElement === select;
     select.disabled = true;
-    const result = await saveSetting('speakerDeviceId', id);
-    if (result.success) speakerOutput.select(id);
+    const result = await saveSettingsPatch({ speakerDeviceId: id, speakerDeviceLabel: label });
+    if (result.success) speakerOutput.select(id, label);
     select.disabled = false;
     renderSpeakerOptions();
     if (hadFocus && document.activeElement === document.body && select.getClientRects().length) {
         select.focus({ preventScroll: true });
     }
+}
+
+async function onListeningSpeakerChanged(event) {
+    const select = event.target;
+    const id = select.value;
+    const label = id ? (speakerDevices?.find(device => device.deviceId === id)?.label || '') : '';
+    const hadFocus = document.activeElement === select;
+    select.disabled = true;
+    const result = await saveSettingsPatch({ listeningSpeakerDeviceId: id, listeningSpeakerDeviceLabel: label });
+    if (result.success) {
+        listeningSpeakerDeviceLabel = label;
+        speakerOutput.selectListening(id, label);
+    }
+    select.disabled = false;
+    renderSpeakerOptions();
+    if (hadFocus && document.activeElement === document.body && select.getClientRects().length) {
+        select.focus({ preventScroll: true });
+    }
+}
+
+function renderHeadsetButtonStatus(status) {
+    const el = document.getElementById('headset-button-status');
+    if (!el || !status) return;
+    if (!status.enabled) {
+        el.textContent = status.fallbackKey ?
+            localize('Headset button listening is off. Fallback key ({key}) is paused.', { key: formatShortcut(status.fallbackKey) }) :
+            localize('Headset assistant button listening is off.');
+        return;
+    }
+    const parts = [];
+    if (status.fallbackError) parts.push(status.fallbackError);
+    else if (status.fallbackActive) parts.push(localize('Fallback active: {key}', { key: formatShortcut(status.fallbackKey) }));
+    if (status.ofonoActive) parts.push(localize('oFono Bluetooth HFP listener active'));
+    else parts.push(localize('Listening for the assistant button'));
+    if (status.rfcommEnabled) {
+        if (status.rfcommDevices?.length) parts.push(localize('Connected to {device}', { device: status.rfcommDevices.join(', ') }));
+        else if (status.rfcommState === 'in-use') parts.push(localize('The hands-free profile is in use.'));
+        else if (status.rfcommError) parts.push(localize(status.rfcommError));
+        else if (status.rfcommActive) parts.push(localize('Waiting for a Bluetooth headset'));
+        else parts.push(localize('Bluetooth listener unavailable'));
+    }
+    el.textContent = parts.join(' • ');
 }
 
 async function showSettingsUI() {
@@ -2747,7 +2883,12 @@ async function showSettingsUI() {
     // Rebuilding them on navigation changed layout during the entrance.
     const startupRevision = startupChangeRevision;
     renderSpeakerOptions();
-    await Promise.all([refreshSpeechDiagnostics(), refreshSpeakerDevices(), refreshLocalSpeechInputs()]);
+    await Promise.all([
+        refreshSpeechDiagnostics(),
+        refreshSpeakerDevices(),
+        refreshLocalSpeechInputs(),
+        ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {}),
+    ]);
     if (!startupToggle.disabled && startupRevision === startupChangeRevision) {
         try { const state = await ipcRenderer.invoke('get-settings');
             if (!startupToggle.disabled && startupRevision === startupChangeRevision) { startupToggle.checked = state.openAtLogin; startupWarning.textContent = state.startupStatus?.error || localize('Open Cortana yourself to receive reminders when startup is off.'); startupWarning.style.display = state.openAtLogin && !state.startupStatus?.error ? 'none' : 'block'; }
@@ -2864,6 +3005,10 @@ function setupAssistantShortcutCapture() {
     };
     button.onblur = stopRecording;
     window.addEventListener('blur', stopRecording);
+    ipcRenderer.on('assistant-shortcut-captured', (_event, accelerator) => {
+        if (!recording || !accelerator) return;
+        void applyShortcut(accelerator);
+    });
     ipcRenderer.on('assistant-shortcut-reused', () => {
         if (!recording) return;
         stopRecording();
@@ -2902,7 +3047,24 @@ async function loadAndApplySettings() {
     const hotkey = await ipcRenderer.invoke('get-hotkey-status');
     document.getElementById('assistant-hotkey-status').textContent = hotkey.accelerator ? localize('Active: {shortcut}', { shortcut: formatShortcut(hotkey.accelerator) }) : hotkey.configured ? localize('Configured shortcut could not be registered; choose another.') : localize('Shortcut disabled');
     preferredVoiceName = settings.preferredVoice;
-    speakerOutput.select(settings.speakerDeviceId || '');
+    listeningSpeakerDeviceLabel = settings.listeningSpeakerDeviceLabel || '';
+    speakerOutput.select(settings.speakerDeviceId || '', settings.speakerDeviceLabel || '');
+    speakerOutput.selectListening(settings.listeningSpeakerDeviceId || '', listeningSpeakerDeviceLabel);
+    ipcRenderer.invoke('get-speech-capabilities').then(capabilities => {
+        if (!capabilities || speechCaptureState.active) return;
+        if (capabilities.captureActive) {
+            speechCaptureState = {
+                active: true,
+                kind: capabilities.state || 'wake',
+                inputLabel: capabilities.captureInputLabel || '',
+            };
+        }
+        syncSpeakerCaptureState();
+    }).catch(() => {});
+    document.getElementById('headset-button-toggle').checked = settings.headsetAssistantButton !== false;
+    document.getElementById('headset-rfcomm-toggle').checked = settings.headsetRfcommHfp === true;
+    document.getElementById('headset-fallback-select').value = settings.headsetFallbackTrigger || '';
+    ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {});
     document.getElementById('ring-until-dismissed').checked = settings.ringUntilDismissed === true;
 
     startupToggle.checked = settings.openAtLogin;
@@ -3657,7 +3819,7 @@ let outputAbort = new AbortController();
 function removeSpeechFile(filename) {
     if (filename) ipcRenderer.invoke('release-tts-file', filename).catch(() => {});
 }
-function cancelSpeechOutput() {
+function cancelSpeechOutput({ keepReplyHold = false } = {}) {
     ++outputGeneration;
     outputAbort.abort();
     outputAbort = new AbortController();
@@ -3670,11 +3832,12 @@ function cancelSpeechOutput() {
     }
     removeSpeechFile(currentSpeechFilePath);
     currentSpeechFilePath = null;
+    if (!keepReplyHold && typeof releaseVoiceReplyHold === 'function') releaseVoiceReplyHold();
     ipcRenderer.send('tts-end');
 }
 
 async function speak(text, onSpeechEndCallback) {
-    cancelSpeechOutput();
+    cancelSpeechOutput({ keepReplyHold: true });
     const feedback = document.getElementById('speech-feedback');
     if (feedback.dataset.settingsTarget === 'tts-engine-select') feedback.hidden = true;
     const generation = outputGeneration;
@@ -3682,6 +3845,7 @@ async function speak(text, onSpeechEndCallback) {
     const finish = () => {
         if (completed || generation !== outputGeneration) return;
         completed = true;
+        if (typeof releaseVoiceReplyHold === 'function') releaseVoiceReplyHold();
         ipcRenderer.send('tts-end');
         if (onSpeechEndCallback) onSpeechEndCallback();
     };
@@ -3689,6 +3853,9 @@ async function speak(text, onSpeechEndCallback) {
     try {
         // Await microphone teardown before synthesis or playback, including Bluetooth devices.
         await ipcRenderer.invoke('tts-begin');
+        if (typeof clearVoiceReplyHoldTimer === 'function') clearVoiceReplyHoldTimer();
+        if (typeof resetCaptureRouting === 'function') resetCaptureRouting({ keepReplyHold: true });
+        else speakerOutput.setMicActive(false);
         if (generation !== outputGeneration) return;
         if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
         else await speakSystem(text, finish, generation);
@@ -3766,13 +3933,14 @@ async function speakSystem(text, finish, generation = outputGeneration) {
         }
         const voice = currentVoice;
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
-        if (window.cortana?.platform !== 'linux' && speakerOutput.selected) {
+        const needsRoutedOutput = Boolean(speakerOutput.resolution?.().sinkId || speakerOutput.selected || speakerOutput.listeningSelected);
+        if (window.cortana?.platform !== 'linux' && needsRoutedOutput) {
             const fallback = () => {
                 showSpeechOutputError(localize('The Windows voice could not play through the selected speaker. Using Windows default for this reply.'));
                 useDefault();
             };
             const result = await ipcRenderer.invoke('synthesize-windows-tts', {
-                text, voice: voice.name, language: voice.lang, pitch, rate,
+                text, voice: voice.name, language: voice.lang, pitch, rate, routed: true,
             }).catch(() => ({ success: false }));
             if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
             if (result.success) playGeneratedSpeech(result.filePath, finish, generation, fallback);
@@ -7244,9 +7412,39 @@ async function setupNotebookAndSystemControls() {
         const generation = ++speechSettingsRevision;
         ++localSpeechInputRefresh;
         const value = event.target.value;
-        const result = await saveSetting('speechInputDeviceId', value);
+        const label = value ? (localSpeechDevices.find(device => device.id === value)?.label || '') : '';
+        const result = await saveSettingsPatch({ speechInputDeviceId: value, speechInputDeviceLabel: label });
         await refreshSavedSpeechPreferences(result, generation);
     };
+    for (const [id, key] of [['headset-button-toggle', 'headsetAssistantButton'], ['headset-rfcomm-toggle', 'headsetRfcommHfp']]) {
+        document.getElementById(id).onchange = async ({ target }) => {
+            const checked = target.checked;
+            const result = await saveSetting(key, checked);
+            if (!result.success && target.checked === checked) target.checked = !checked;
+            ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {});
+        };
+    }
+    document.getElementById('headset-fallback-select').onchange = async event => {
+        const select = event.target;
+        const key = select.value;
+        select.disabled = true;
+        try {
+            const result = await ipcRenderer.invoke('set-headset-fallback-trigger', key);
+            if (!result.success) {
+                select.value = result.status?.fallbackKey || '';
+                renderHeadsetButtonStatus({ ...(result.status || {}), fallbackError: result.error });
+                showSavedToast(result.error || localize('Could not set fallback button'), true);
+            } else {
+                renderHeadsetButtonStatus(result.status);
+                showSavedToast();
+            }
+        } catch (_) {
+            showSavedToast(localize('Could not set fallback button'), true);
+        } finally {
+            select.disabled = false;
+        }
+    };
+    ipcRenderer.on('headset-button-status', (_event, status) => renderHeadsetButtonStatus(status));
     document.getElementById('listening-sounds-toggle').onchange = event => {
         listeningSounds = event.target.checked;
         saveSetting('listeningSounds', listeningSounds);
