@@ -183,6 +183,32 @@ Mint editions sharing an Ubuntu base and Pop!_OS can benefit from the correspond
 
 The workflow uses standard GitHub-hosted Linux runners with read-only repository access and pinned actions. GitHub provides standard runner compute free for public repositories. Artifact storage and cache limits depend on the account plan. Retention is short and the only shared application cache contains speech models rechecked against the source manifest. See [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [Actions limits](https://docs.github.com/en/actions/reference/limits).
 
+## Windows 10 version 1607 reference fonts
+
+Source runs look for the ignored Cortana-1607 folder in the checkout. The
+files are SegoeUISoundlines.ttf, CortMDL2.ttf, segmdl2.ttf, CortanaSearch.woff, segoeui.ttf,
+segoeuil.ttf, segoeuisl.ttf, seguisb.ttf and segoeuib.ttf. They supply the
+speech meter, navigation, system and search icons and five text weights. No system font
+installation is needed.
+
+On both platforms scripts/package-fonts.cjs copies verified fonts from that
+folder to resources/Cortana-1607 during packaging. Check the build log for
+the count and the packaged diagnostic report for referenceFonts. A clean
+checkout uses the bundled Fluent icon subset and system text fallbacks.
+Keep the source files out of Git. Check the actual build contents before
+sharing a package with anyone else.
+
+The same hook includes the verified TraySearchBox.png taskbar ring when
+available. This is the 24-pixel image from Explorer resource 251.
+The optional Folder.ico and MusicRecoPlaceholder.png are local overrides.
+Installed builds look for the pack under Electron’s user data directory.
+Set CORTANA_1607_ASSETS to an absolute folder path for another location.
+Packaged fonts take precedence. The loader in lib/classic-assets.js checks
+sizes and hashes for build 14393.2189 and falls back individually. Run the
+Electron helper scripts/desktop-smoke.cjs with --original-assets to test
+the complete pack or --bundled-icons for the fallback. Add --classic for
+the taskbar panel.
+
 ## Validating on a Linux VM
 
 From the Windows checkout you want to test, run:

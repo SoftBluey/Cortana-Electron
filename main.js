@@ -271,6 +271,7 @@ function sendRendererAlert(channel, details) {
   }
 }
 // Windows 10 1607 at 100% scale, 48 for Start and 344 for the search box.
+const { classicWindowBounds } = require('./lib/classic-bounds');
 const winWidth = 392;
 const winHeight = 640;
 let isSettingsVisible = false;
@@ -295,6 +296,7 @@ const DEFAULT_SETTINGS = {
   firstRunComplete: false,
   firstRunRelease: '',
   showHomeSuggestions: true,
+  useSidebarAccent: false,
   openAtLogin: true,
   preferredVoice: "Microsoft Zira",
   speakerDeviceId: "",
@@ -1134,29 +1136,37 @@ function restoreWakeWindowSize() {
   const { width, height } = fullWakeSize;
   fullWakeSize = null;
   const bounds = mainWindow.getBounds();
-  const workArea = screen.getDisplayMatching(bounds).workArea;
+  const workArea = displayWorkArea(screen.getDisplayMatching(bounds));
   const x = Math.max(workArea.x, Math.min(bounds.x, workArea.x + workArea.width - width));
   const y = Math.max(workArea.y, bounds.y + bounds.height - height);
   mainWindow.setBounds({ x, y, width, height });
 }
 
-function classicWindowBounds(area) {
-  const width = isLinux ? Math.min(winWidth, area.width) : winWidth;
-  const height = isLinux ? Math.min(winHeight, area.height) : winHeight;
-  return { x: area.x, y: area.y + area.height - height, width, height };
+function classicDisplay() {
+  return isLinux ? linux.classicDisplay(screen) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+}
+
+function displayWorkArea(display) {
+  if (!isLinux) return display.workArea;
+  return linux.effectiveWorkArea(display, {
+    backend: app.commandLine.getSwitchValue('ozone-platform'),
+    isPrimary: display.id === screen.getPrimaryDisplay().id,
+  });
+}
+
+function classicPanelBounds() {
+  const display = classicDisplay();
+  return classicWindowBounds({ bounds: display.bounds, workArea: displayWorkArea(display) });
 }
 
 function showWindow({ wake = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const opening = !mainWindow.isVisible();
     if (opening && !settings.isMovable) {
-      const point = screen.getCursorScreenPoint();
-      const display = screen.getDisplayNearestPoint(point);
-      const bounds = classicWindowBounds(display.workArea);
+      const bounds = classicPanelBounds();
       // X11 can round-trip a fractional-scale size upward on each setPosition.
       // Supply the intended dimensions on every reveal to keep the panel anchored.
-      if (isLinux) mainWindow.setBounds(bounds);
-      else mainWindow.setPosition(bounds.x, bounds.y);
+      mainWindow.setBounds(bounds);
     }
     clearTimeout(dismissTimer);
     isClosing = false;
@@ -1177,7 +1187,7 @@ function showWindow({ wake = false } = {}) {
       compactWake = true;
       if (settings.isMovable && !mainWindow.isMaximized() && !mainWindow.isFullScreen() && !fullWakeSize) {
         const bounds = mainWindow.getBounds();
-        const shrink = mainWindow.getContentBounds().height - 220;
+        const shrink = mainWindow.getContentBounds().height - 175;
         if (shrink > 0) {
           fullWakeSize = { width: bounds.width, height: bounds.height };
           mainWindow.setBounds({ ...bounds, y: bounds.y + shrink, height: bounds.height - shrink });
@@ -1865,25 +1875,27 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   });
 
   let fileQuery = 0;
-  ipcMain.handle("search-files", async (event, query) => {
+  ipcMain.handle("search-files", async (event, query, filter = '') => {
+    if (!['', 'file', 'folder', 'photo', 'video', 'music'].includes(filter)) return [];
+    const { searchFiles, matchesFilter } = require('./lib/file-search');
     const generation = ++fileQuery;
     if (typeof query !== 'string' || !query.trim() || query.length > 256) return [];
     if (!isLinux && settings.useEverythingSearch) {
       try {
         const port = settings.everythingPort || 80;
-        const results = await queryEverything(query, port);
+        const results = await queryEverything(query, port, filter);
         if (results && results.results) {
           return results.results.filter(r => r && typeof r.name === 'string' && typeof r.path === 'string' &&
             path.isAbsolute(r.path) && path.basename(r.name) === r.name && !['.', '..'].includes(r.name)).map(r => ({
             folder: r.type === 'folder',
             name: r.name,
             path: r.path ? path.join(r.path, r.name) : r.name,
-          }));
+          })).filter(item => matchesFilter(item, filter)).slice(0, 10);
         }
       } catch (_) {}
     }
     const roots = ['documents', 'desktop', 'downloads', 'pictures', 'music', 'videos'].map(key => app.getPath(key));
-    return require('./lib/file-search').searchFiles(query, roots, () => generation === fileQuery);
+    return searchFiles(query, roots, () => generation === fileQuery, filter);
   });
 
   ipcMain.handle("check-everything", async () => {
@@ -1897,7 +1909,7 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     }
   });
 
-  function queryEverything(query, port) {
+  function queryEverything(query, port, filter = '') {
     return new Promise((resolve, reject) => {
       // Validate port - must be a valid port number
       const effectivePort = port && Number.isInteger(port) && port > 0 && port <= 65535 ? port : 80;
@@ -1906,7 +1918,8 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
         typeof query === 'string'
           ? query.slice(0, 256)
           : '';
-      const encodedQuery = encodeURIComponent(safeQuery);
+      const prefix = { photo: 'pic:', video: 'video:', music: 'audio:', folder: 'folder:', file: 'file:' }[filter] || '';
+      const encodedQuery = encodeURIComponent(prefix + safeQuery);
       const urlPath = `/?search=${encodedQuery}&json=1&count=10&path_column=1&sort=date_modified&ascending=0`;
       // Everything Search must remain limited to loopback hosts
       const options = {
@@ -2775,7 +2788,7 @@ function createWindow() {
   if (!isLinux && settings.useWindowsAccent) {
     try { initialColor = normalizeAccentColor(systemPreferences.getAccentColor()) || initialColor; } catch (_) {}
   }
-  const presentation = { orbSkin: settings.orbSkin, themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
+  const presentation = { useSidebarAccent: settings.useSidebarAccent, orbSkin: settings.orbSkin, themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
     firstRunComplete: settings.firstRunComplete,
     isMovable: settings.isMovable, idleGreetingMode: settings.idleGreetingMode,
     specificIdleGreeting: settings.specificIdleGreeting, customIdleGreeting: settings.customIdleGreeting,
@@ -2797,14 +2810,15 @@ function createWindow() {
       contextIsolation: true,
       sandbox: false,
       backgroundThrottling: true,
-      additionalArguments: ['--cortana-presentation=' + JSON.stringify(presentation)],
+      additionalArguments: [
+        '--cortana-presentation=' + JSON.stringify(presentation),
+        '--cortana-resources=' + path.join(app.isPackaged ? app.getPath('userData') : __dirname, 'Cortana-1607'),
+      ],
     },
   };
 
   if (!settings.isMovable) {
-    const point = screen.getCursorScreenPoint();
-    const display = screen.getDisplayNearestPoint(point);
-    Object.assign(winOptions, classicWindowBounds(display.workArea));
+    Object.assign(winOptions, classicPanelBounds());
   }
 
   mainWindow = new BrowserWindow({

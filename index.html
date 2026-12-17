@@ -196,6 +196,7 @@
           <div id="animation-container">
             <button id="music-note" type="button" title="What song is playing?" aria-label="What song is playing?"><span aria-hidden="true">&#xE8D6;</span></button>
             <canvas id="circle-canvas"></canvas>
+            <p id="listening-greeting"></p>
             <div id="content-wrapper">
               <div id="results-display"></div>
               <button id="home-example" type="button">“What can you do?”</button>
@@ -341,6 +342,13 @@
                     <label for="use-accent-toggle">Use Windows accent colour</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="use-accent-toggle" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="setting-item">
+                    <label for="sidebar-accent">Use accent colour on the sidebar</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="sidebar-accent" />
                       <span class="slider"></span>
                     </label>
                   </div>
@@ -706,15 +714,16 @@
           </div>
         </div>
       </div>
-      <div id="search-panel-viewport">
+      <div id="search-panel-viewport" inert>
         <div id="search-filters" role="group" aria-label="Search filters">
-          <button type="button" data-filter="app" aria-label="Apps" title="Apps"><svg viewBox="0 0 20 20"><path d="M1 3h18v14H1zM1 7h18M4 10h4v4H4zM10 10h6m-6 3h4"/></svg></button>
-          <button type="button" data-filter="file" aria-label="Documents" title="Documents"><svg viewBox="0 0 20 20"><path d="M4 1h7l5 5v13H4zM11 1v5h5"/></svg></button>
-          <button type="button" data-filter="web" aria-label="Web" title="Web"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M1 10h18"/></svg></button>
-          <select id="search-kind" aria-label="Filters">
-            <option value="">More</option><option value="app">Apps</option><option value="file">Documents</option>
-            <option value="folder">Folders</option><option value="setting">Settings</option><option value="web">Web</option>
-          </select>
+          <button type="button" data-filter="app" aria-label="Apps" title="Apps" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M1 3h18v14H1zM1 7h18M4 10h4v4H4zM10 10h6m-6 3h4"/></svg></span><span aria-hidden="true">&#xEB3B;</span></button>
+          <button type="button" data-filter="setting" aria-label="Settings" title="Settings" aria-pressed="false"><span aria-hidden="true">&#xE713;</span><span aria-hidden="true">&#xE713;</span></button>
+          <button type="button" data-filter="file" aria-label="Documents" title="Documents" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 1h7l5 5v13H4zM11 1v5h5"/></svg></span><span aria-hidden="true">&#xE7C3;</span></button>
+          <button type="button" data-filter="folder" aria-label="Folders" title="Folders" aria-pressed="false"><span aria-hidden="true">&#xE8D5;</span><span aria-hidden="true">&#xE8B7;</span></button>
+          <button type="button" data-filter="photo" aria-label="Photos" title="Photos" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M1 3h18v14H1zM1 14l6-7 5 5 3-3 4 4"/><circle cx="14" cy="6" r="1"/></svg></span><span aria-hidden="true">&#xEB9F;</span></button>
+          <button type="button" data-filter="video" aria-label="Videos" title="Videos" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M1 5h12v10H1zM13 9l6-4v10l-6-4"/></svg></span><span aria-hidden="true">&#xE714;</span></button>
+          <button type="button" data-filter="music" aria-label="Music" title="Music" aria-pressed="false"><span aria-hidden="true">&#xE8D6;</span><span aria-hidden="true">&#xE8D6;</span></button>
+          <button type="button" data-filter="web" aria-label="Web" title="Web" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M1 10h18"/></svg></span><span aria-hidden="true">&#xE774;</span></button>
         </div>
         <p id="search-empty" role="status" hidden>No results found.</p>
         <div id="search-panel" class="search-panel" role="listbox" aria-label="Search suggestions" inert></div></div>
@@ -772,9 +781,9 @@
             placeholder="Type here to search"
             autocomplete="off"
           ></textarea>
-          <div id="speech-text" aria-hidden="true" hidden><span id="speech-words"></span><span id="speech-gibberish"></span></div>
-          <button id="mic-btn" class="mic-btn" title="Voice search">
-            <img id="mic-icon" alt="Microphone" />
+          <div id="speech-text" aria-hidden="true" hidden><span id="speech-words"></span><span id="speech-soundlines"></span></div>
+          <button id="mic-btn" class="mic-btn" title="Voice search" aria-label="Voice search">
+            <span id="mic-icon" aria-hidden="true">&#xE720;</span>
           </button>
         </div>
       </div>

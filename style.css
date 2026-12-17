@@ -1,4 +1,4 @@
-/* Prefer native MDL2 where available. The bundled subset covers every private-use icon. */
+/* The bundled fallback remains available while the verified 1607 fonts load. */
 @font-face {
     font-family: 'Cortana Icons';
     src: url('fonts/cortana-icons.woff') format('woff');
@@ -14,7 +14,7 @@
 }
 
 :root {
-    --cortana-icon-font: 'Segoe MDL2 Assets', 'Cortana Icons';
+    --cortana-icon-font: 'Cortana Icons', 'Segoe MDL2 Assets';
     --cortana-text-font: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     --cortana-greeting-font: 'Segoe UI Light', var(--cortana-text-font);
     --primary-color: #0078d7;
@@ -69,12 +69,13 @@ body.movable-mode {
 }
 
 #app-container {
-    --panel-travel: 40px;
+    /* Chrome.xaml, IsolatedLaunchFromBottomBoxStoryboard. */
+    --panel-travel: 200px;
     position: absolute;
     bottom: 0;
     left: 0;
     width: 100vw;
-    height: 640px;
+    height: 100vh;
     opacity: 0;
     transform: translateY(var(--panel-travel));
     contain: paint;
@@ -91,13 +92,14 @@ body.movable-mode #app-container {
 #app-container.visible {
     opacity: 1;
     transform: none;
-    transition: transform var(--motion-enter) var(--motion-ease), opacity 210ms ease-out;
+    transition: transform 500ms cubic-bezier(.1,.9,.2,1), opacity 200ms cubic-bezier(.17,.17,.67,1);
 }
 
+body.slim-mode #app-container.visible { transition-duration: var(--motion-enter), 200ms; }
 body.slim-mode #app-container {
     --panel-travel: 24px;
     position: absolute;
-    height: min(220px, 100vh);
+    height: min(175px, 100vh);
 }
 body.slim-mode #drag-bar,
 body.slim-mode #settings-btn,
@@ -122,7 +124,7 @@ body.slim-mode #close-btn {
 }
 body.slim-mode #search-bar,
 body.slim-mode #speech-text {
-    max-height: 88px;
+    max-height: 92px;
 }
 body.slim-mode #search-bar {
     pointer-events: none;
@@ -172,6 +174,8 @@ body.slim-mode #search-panel {
 }
 
 #close-btn {
+    width: 48px;
+    height: 48px;
     right: 0;
 }
 
@@ -239,7 +243,7 @@ body.slim-mode #search-panel {
     max-width: 100%;
     object-fit: contain;
     transform-origin: center top;
-    transition: transform var(--motion-enter) var(--motion-ease);
+    transition: transform 200ms cubic-bezier(.333333,.666667,.666667,1);
 }
 
 #content-wrapper {
@@ -277,6 +281,20 @@ body.slim-mode #search-panel {
 #results-display p.fade-in-item, #results-display p.idle-greeting {
     font-family: var(--cortana-greeting-font);
     font-weight: 300;
+}
+
+/* GreetingsControl moves the opaque and clear gradient stops from
+   (-1, 0) to (1, 2). A three-width mask keeps the user's accent intact. */
+@keyframes greetingReveal {
+    from { mask-position:100% 0; }
+    to { mask-position:0 0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+    #app-container.visible .idle-greeting {
+        mask-image:linear-gradient(to right, black 33.333%, transparent 66.667%);
+        mask-size:300% 100%;
+        animation:greetingReveal 400ms linear;
+    }
 }
 
 @keyframes fadeIn {
@@ -354,7 +372,8 @@ body.slim-mode #search-panel {
     top: 157px;
     height: 200px;
     width: auto;
-    transform: translate(-50%, -153px) scale(.55);
+    /* StandardSmall uses a 34px ring in an 84px header. */
+    transform: translate(-50%, -161px) scale(.389);
 }
 
 /* Soften subpixel edges only on small orbs. The home canvas is filtered
@@ -368,16 +387,36 @@ body.slim-mode #animation-container #circle-canvas {
 }
 
 #animation-container.active #content-wrapper {
-    top: 110px;
-    height: calc(100% - 110px);
+    top: 84px;
+    height: calc(100% - 84px);
     overflow-y: auto;
     overflow-x: hidden;
     padding-bottom: 20px;
 }
 
 #animation-container.active #results-display {
-    font-size: 26px;
+    font-size: 20px;
 }
+
+/* Plain replies keep the medium header. Detailed cards use the small one. */
+#animation-container.active:has(#results-display > p:only-child) #circle-canvas {
+    transform:translate(-50%, -158px) scale(.551);
+}
+#animation-container.active:has(#results-display > p:only-child) #content-wrapper {
+    top:120px; height:calc(100% - 120px);
+}
+body:not(.slim-mode) #app-container:has(.mic-btn.listening) #animation-container #circle-canvas {
+    transform:translate(-50%, calc(min(36vh,245px) - 262px)) scale(.87);
+    filter:none;
+}
+#listening-greeting { display:none; }
+body:not(.slim-mode) #app-container:has(.mic-btn.listening) #animation-container #content-wrapper { visibility:hidden; }
+body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting {
+    display:block; position:absolute; top:calc(min(36vh, 245px) + 57px);
+    width:100%; margin:0; padding:0 12px; text-align:center;
+    color:var(--primary-color); font-size:20px; line-height:26px; overflow-wrap:anywhere;
+}
+body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { filter:blur(.8px); }
 
 #animation-container.active #content-wrapper::-webkit-scrollbar {
     width: 6px;
@@ -433,39 +472,33 @@ body.slim-mode #animation-container #circle-canvas {
    from the rest of the (dark) UI. The #content-wrapper:has() rule above
    already widens the parent to the true full width whenever this card is
    present, so this just needs to fill that (now full-width) parent. */
+/* PageRefreshStoryboard holds the new content until the 300ms exit ends. */
+@keyframes resultRefresh {
+    0%, 33.333% { transform:translateY(28px); opacity:0; }
+    100% { transform:none; opacity:1; }
+}
+.search-results-panel.fade-in-item, .now-playing-card.fade-in-item {
+    animation:resultRefresh 900ms cubic-bezier(.1,.9,.2,1) both;
+}
 .search-results-panel {
-    background: #FFFFFF;
-    color: #1a1a1a;
-    text-align: left;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 16px 20px;
+    background:#fff;
+    color:black;
+    text-align:left;
+    width:100%;
+    font-size:15px;
+    line-height:20px;
 }
-
-.search-result-item {
-    text-align: left;
-    padding: 12px 0;
-    border-bottom: 1px solid #e0e0e0;
-    overflow: hidden;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.search-result-item:last-child {
-    border-bottom: none;
-}
-
+.search-result-item { padding:12px; overflow:hidden; }
+.search-result-item + .search-result-item { border-top:1px solid #ededed; }
 .search-result-title {
-    color: var(--primary-color);
-    font-size: 16px;
-    text-decoration: none;
-    cursor: pointer;
-    display: block;
-    margin-bottom: 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color:black;
+    font-size:20px;
+    line-height:24px;
+    text-decoration:none;
+    display:block;
+    overflow-wrap:anywhere;
 }
+.search-results-panel .search-result-title:focus-visible { outline:2px solid #0067b8; }
 
 .search-result-title:hover {
     text-decoration: underline;
@@ -477,22 +510,24 @@ body.slim-mode #animation-container #circle-canvas {
 }
 
 .search-result-snippet {
-    color: #444;
-    font-size: 13px;
-    margin: 4px 0;
-    line-height: 1.4;
-    overflow-wrap: break-word;
-    word-break: break-word;
+    color:black;
+    font-size:15px;
+    line-height:20px;
+    overflow-wrap:anywhere;
+    display:-webkit-box;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
 }
-
 .search-result-url {
-    color: #767676;
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    display: block;
-    max-width: 100%;
+    color:#707070;
+    font-size:13px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    display:block;
+    max-width:100%;
+    margin:2px 0 4px;
 }
 
 .search-container {
@@ -500,7 +535,9 @@ body.slim-mode #animation-container #circle-canvas {
     bottom: 0;
     left: 0;
     right: 0;
-    min-height: 45px;
+    /* Explorer 14393 at 96 DPI, extended to the width of the standalone panel. */
+    --field-size: 40px;
+    min-height: var(--field-size);
     display: flex;
     flex-direction: column;
     background-color: #171717;
@@ -510,7 +547,7 @@ body.slim-mode #animation-container #circle-canvas {
 .search-input-wrapper {
     display: flex;
     align-items: flex-start;
-    min-height: 45px;
+    min-height: var(--field-size);
     position: relative;
 }
 
@@ -543,27 +580,36 @@ body.slim-mode #animation-container #circle-canvas {
 
 #search-icon {
     position: absolute;
-    left: 15px;
+    left: 8px;
     top: 50%;
     transform: translateY(-50%);
-    width: 25px;
-    height: 25px;
+    width: 24px;
+    height: 24px;
     pointer-events: none;
 }
+.classic-tray #search-icon[src$="cortana.png"] { content:var(--classic-tray); }
+#search-icon[src$="search.png"] { left:12px; width:16px; height:16px; }
+.classic-symbols .search-input-wrapper:has(#search-icon[src$="search.png"]):not(:has(.listening))::before {
+    content:'\E11A'; position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    font:16px/1 'Segoe 1607'; color:white; pointer-events:none;
+}
+.classic-symbols #search-icon[src$="search.png"] { visibility:hidden; }
+.classic-symbols #app-container.search-panel-open .search-input-wrapper::before,
+.classic-symbols #app-container .search-input-wrapper:has(#search-bar:focus)::before { color:#2b2b2b; }
 
 #search-bar {
     width: 100%;
-    min-height: 45px;
+    min-height: var(--field-size);
     background-color: #333333;
     color: white;
-    font-size: 16px;
-    padding: 12px 48px 12px 45px;
+    font-size: 15px;
+    padding: 10px 40px 7px 36px;
     border: none;
     outline: none;
     resize: none;
     overflow-y: auto;
     font-family: inherit;
-    line-height: 1.4;
+    line-height: 20px;
     max-height: 145px;
 }
 
@@ -574,6 +620,7 @@ body.slim-mode #animation-container #circle-canvas {
 #search-bar:focus,
 #app-container.search-panel-open .search-container #search-bar {
     background-color: #f3f3f3;
+    padding-left: 40px;
     color: black;
 }
 
@@ -583,17 +630,17 @@ body.slim-mode #animation-container #circle-canvas {
 }
 
 #search-bar::placeholder {
-    color: #a2a2a2;
+    color: #9b9b9b;
     opacity: 1;
 }
 
 #search-bar:focus::placeholder,
 #app-container.search-panel-open .search-container #search-bar::placeholder {
-    color: #6b6b6b;
+    color: #2b2b2b;
 }
 
-/* While listening, the field's text is drawn by #speech-text so recognized
-   words stay white or black and only the trailing visualizer word is gray. */
+/* The visualizer stays outside the editable transcript. The button
+   occupies its own column as lines wrap. */
 #search-bar.speech-rendering {
     color: transparent !important;
     caret-color: transparent;
@@ -625,16 +672,61 @@ body.slim-mode #animation-container #circle-canvas {
     color: black;
 }
 
-#speech-gibberish {
-    color: #888888;
+#speech-soundlines {
+    display:inline-block;
+    vertical-align:middle;
+    white-space:nowrap;
+    color:#808080;
+    font:16px/18px var(--cortana-text-font);
 }
+#speech-soundlines:empty { display:none; }
+:root:not(.classic-soundlines) #speech-soundlines {
+    width:24px; transform:scaleX(.14); transform-origin:left center;
+}
+.classic-soundlines #speech-soundlines { font-family:'Soundlines 1607'; }
+#app-container .search-input-wrapper:has(.mic-btn.listening) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 40px;
+    background:#f3f3f3;
+}
+#app-container .search-input-wrapper:has(.mic-btn.listening) #search-icon { display:none; }
+#app-container .search-input-wrapper:has(.mic-btn.listening) :is(#search-bar,#speech-text) {
+    grid-area:1/1;
+    padding:10px 12px 7px;
+    min-height:40px;
+    max-height:92px;
+    font-size:15px;
+    line-height:20px;
+    background:#f3f3f3;
+}
+#app-container .search-input-wrapper:has(.mic-btn.listening) #speech-text {
+    position:relative;
+    align-self:start;
+    color:var(--primary-color);
+}
+#app-container .search-input-wrapper:has(.mic-btn.listening) #speech-text:not(.has-words) {
+    white-space:nowrap; text-overflow:ellipsis;
+}
+#app-container .search-input-wrapper:has(.mic-btn.listening) #speech-text.has-words {
+    color:#111;
+}
+#app-container .search-input-wrapper .mic-btn.listening {
+    position:relative;
+    grid-area:1/2;
+    width:40px;
+    height:auto;
+    align-self:stretch;
+    background:transparent;
+}
+#app-container.search-panel-open .mic-btn:not(.listening) { display:none; }
+#app-container.search-panel-open .search-container #search-bar { padding-right:12px; }
 
 .mic-btn {
     position: absolute;
     right: 0;
     top: 0;
-    width: 45px;
-    height: 45px;
+    width: var(--field-size);
+    height: var(--field-size);
     background: #333333;
     border: none;
     cursor: pointer;
@@ -645,42 +737,19 @@ body.slim-mode #animation-container #circle-canvas {
     z-index: 10;
     border-radius: 0;
 }
+/* Explorer tray and SearchUI have different pointer states. */
+#mic-icon { font:16px/1 var(--cortana-icon-font); color:#999; }
 .mic-btn:hover {
-    background: #4c4c4c;
+    background:color-mix(in srgb, var(--primary-color) 10%, #333);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 20%, #333);
 }
-#search-bar:focus ~ .mic-btn {
-    background: #f3f3f3;
-}
-#search-bar:focus ~ .mic-btn:hover {
-    background: #e0e0e0;
-}
-.mic-btn:active {
-    background: var(--primary-color, #0078d7);
-}
-#mic-icon {
-    width: 22px;
-    height: 22px;
-    opacity: 1;
-    filter: brightness(0) invert(1);
-}
-#search-bar:focus ~ .mic-btn #mic-icon {
-    filter: none;
-}
-.mic-btn.listening {
-    background: var(--primary-color, #0078d7);
-}
-#search-bar:focus ~ .mic-btn.listening {
-    background: var(--primary-color, #0078d7);
-}
-.mic-btn.listening:active {
-    filter: brightness(0.85);
-}
-.mic-btn.listening #mic-icon {
-    filter: brightness(0) invert(1);
-}
-#search-bar:focus ~ .mic-btn.listening #mic-icon {
-    filter: brightness(0) invert(1);
-}
+#search-bar:focus ~ .mic-btn { background:#f3f3f3; }
+#search-bar:focus ~ .mic-btn #mic-icon { color:#616161; }
+#search-bar:focus ~ .mic-btn:hover, .mic-btn:active { background:var(--primary-color); box-shadow:none; }
+#search-bar:focus ~ .mic-btn:hover #mic-icon, .mic-btn:active #mic-icon { color:white; }
+#app-container .mic-btn.listening #mic-icon { color:#7f7f7f; }
+#app-container .search-input-wrapper .mic-btn.listening:hover { background:var(--primary-color); box-shadow:none; }
+#app-container .search-input-wrapper .mic-btn.listening:hover #mic-icon { color:white; }
 .mic-btn.error {
     animation: micErrorPulse 0.3s ease 3;
 }
@@ -689,25 +758,39 @@ body.slim-mode #animation-container #circle-canvas {
     50% { background: rgba(220, 50, 50, 0.25); }
 }
 
-/* UWP-inspired entrance: upward slide, 250ms deceleration; input stays fixed. */
+/* Query results move independently of the fixed input. */
 #search-panel-viewport { position:absolute; inset:0 0 var(--search-height,45px) 48px; overflow:hidden; z-index:25; pointer-events:none; }
+/* QueryFormulationOpen and Closed run for 300ms with quadratic ease-out.
+   The 1607 shell travels the entire window height behind the fixed input. */
 #search-panel-viewport {
-    background: white; visibility: hidden; transform: translateY(32px);
-    transition: transform 120ms ease-in, visibility 0s 120ms;
+    background:white; visibility:hidden; transform:translateY(calc(100% + var(--search-height,45px)));
+    transition:transform 300ms cubic-bezier(.333333,.666667,.666667,1), visibility 0s 300ms;
 }
 .search-panel-open #search-panel-viewport {
-    visibility: visible; pointer-events: auto; transform: none;
-    transition: transform 200ms cubic-bezier(.1,.9,.2,1);
+    visibility:visible; pointer-events:auto; transform:none;
+    transition-delay:0s;
 }
-#search-filters { display:flex; align-items:center; height:48px; padding:0 8px; border-bottom:1px solid #ddd; }
-#search-filters button, #search-kind { height:44px; color:#151515; border:none; background:white; cursor:pointer; }
-#search-filters button { width:40px; display:grid; place-items:center; }
-#search-filters button:hover, #search-kind:hover { background:#eee; }
+#search-filters {
+    position:absolute; inset:auto 0 0; display:flex; align-items:center;
+    height:48px; padding:7px 12px 8px; border-top:1px solid #e5e5e5;
+}
+#search-filters button {
+    height:32px; flex:1; min-width:0; display:grid; place-items:center; padding:0;
+    color:#151515; border:none; background:white; cursor:pointer; font:16px/1 'Cortana Icons';
+}
+#search-filters button:hover { background:rgba(0,0,0,.1); }
+#search-filters button:active { background:rgba(0,0,0,.2); }
 #search-filters button[aria-pressed=true] { box-shadow:inset 0 -3px var(--primary-color); }
-#search-filters svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.25; }
-#search-kind { margin-left:auto; max-width:45%; font:14px var(--cortana-text-font); }
+#search-filters button:focus-visible { outline:2px solid #111; outline-offset:-2px; }
+#search-filters span { display:flex; }
+#search-filters svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.25; }
+#search-filters span + span, .classic-search.classic-symbols #search-filters span:first-child { display:none; }
+.classic-search.classic-symbols #search-filters span + span { display:flex; font-family:'Search 1607', 'Segoe 1607'; }
+.classic-search .search-panel-item[data-type=app] .search-panel-item-icon { font-size:0; }
+.classic-search .search-panel-item[data-type=app] .search-panel-item-icon::before { content:'\EB3B'; font:16px 'Search 1607'; }
+.classic-search .search-panel-item[data-type=app][data-index="0"] .search-panel-item-icon::before { font-size:32px; }
 #search-empty { color:#555; padding:16px; font-size:15px; }
-.search-panel { position:absolute; inset:48px 0 0; overflow-y:auto; overscroll-behavior:contain; }
+.search-panel { position:absolute; inset:0 0 48px; overflow-y:auto; overscroll-behavior:contain; }
 .search-panel::-webkit-scrollbar {
     width: 5px;
 }
@@ -722,12 +805,11 @@ body.slim-mode #animation-container #circle-canvas {
 }
 
 .search-panel-category {
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 20px;
     font-weight: 600;
     color: #1a1a1a;
-    padding: 7px 12px;
-    margin-top: 4px;
-    margin-bottom: 2px;
+    padding: 8px 12px;
     font-family: var(--cortana-text-font);
 }
 
@@ -742,12 +824,13 @@ body.slim-mode #animation-container #circle-canvas {
     cursor: pointer;
     background: #FFFFFF;
     transition: none;
-    gap: 14px;
+    gap: 12px;
 }
 
-.search-panel-item[data-index="0"] { min-height:64px; }
-.search-panel-item[data-index="0"] .search-panel-item-title { font-weight:600; }
-.search-panel-item:not([data-index="0"]) .search-panel-item-icon { width:17px; height:19px; font-size:16px; }
+/* Desktop cache 3.css uses a 44px text inset for top results and 28px elsewhere. */
+.search-panel-item[data-index="0"] { min-height:60px; padding:12px; }
+.search-panel-item[data-index="0"] .search-panel-item-title { font-weight:400; }
+.search-panel-item:not([data-index="0"]) .search-panel-item-icon { width:16px; height:16px; font-size:16px; }
 .search-panel-item-icon img { max-width:100%; max-height:100%; object-fit:contain; }
 .search-panel-item:not([data-index="0"],[data-type="file"],[data-type="folder"]) .search-panel-item-subtitle { display:none; }
 .search-panel-item[data-type="folder"] .search-panel-item-icon {
@@ -762,6 +845,8 @@ body.slim-mode #animation-container #circle-canvas {
 .search-panel-item.selected {
     background: #B3D7F3;
 }
+.search-panel-item.selected:hover { background:color-mix(in srgb, var(--primary-color) 36%, white); }
+.search-panel-item:active { background:#ccc; }
 
 .search-panel-item-icon {
     width: 32px;
@@ -1653,7 +1738,7 @@ body:is(.slim-mode, .first-run-visible) #update-alert,
 }
 #cortana-alert-confirmation .alert-clock { padding: 0; font-size: 16px; }
 .alert-content p { margin: 0; }
-#update-title, #cortana-alert-title { color: var(--text-color); font: 20px/1.2 'Segoe UI Semilight', 'Segoe UI', sans-serif; }
+#update-title, #cortana-alert-title { color: var(--text-color); font: 350 20px/1.2 var(--cortana-text-font); }
 .linux #update-title, .linux #cortana-alert-title, .linux .alert-actions button { font-family: var(--cortana-text-font); }
 #update-label, #cortana-alert-label { margin-top: 4px; font-size: 14px; line-height: 1.3; }
 #cortana-alert-queue { margin-top: 4px; color: #bcbcbc; font-size: 12px; }
@@ -1664,7 +1749,7 @@ body:is(.slim-mode, .first-run-visible) #update-alert,
     border: 0;
     background: #343434;
     color: inherit;
-    font: 13px 'Segoe UI', sans-serif;
+    font: 13px var(--cortana-text-font);
     cursor: pointer;
     transition: background-color 120ms linear;
     -webkit-app-region: no-drag;
@@ -1736,14 +1821,24 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
     #settings-container, .search-panel { transition-duration: 0.01s; }
 }
 
+body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas {
+    transform:translate(-50%, calc(min(36vh, 245px) - 227px)) scale(.58);
+}
+body:not(.movable-mode,.slim-mode) #animation-container.idle #content-wrapper { top:calc(min(36vh, 245px) + 32px); }
+body:not(.movable-mode,.slim-mode) .idle-greeting { font-size:20px; }
+
 /* 1607-style persistent rail. Expanded labels overlay rather than rescale text. */
-#cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 208px; z-index: 30; background: color-mix(in srgb, var(--primary-color) 38%, black); overflow: hidden; clip-path: inset(0 160px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
+#cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 256px; z-index: 30; background:#101010; overflow: hidden; clip-path: inset(0 208px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
+.sidebar-accent #cortana-navigation { background:color-mix(in srgb, var(--primary-color) 31%, black); }
+.sidebar-accent #cortana-navigation button:hover { background:rgba(255,255,255,.12); }
 #cortana-navigation.expanded { clip-path: inset(0); transition-duration: var(--motion-enter); }
-#cortana-navigation button { position: relative; inset: auto; display: flex; align-items: center; width: 208px; height: 48px; border: 0; background: transparent; color: white; cursor: pointer; text-align: left; -webkit-app-region: no-drag; }
+#cortana-navigation button { position: relative; inset: auto; display: flex; align-items: center; width: 256px; height: 48px; border: 0; background: transparent; color: white; cursor: pointer; text-align: left; -webkit-app-region: no-drag; }
 #cortana-navigation #settings-btn { justify-content: flex-start; right: auto; padding: 0; }
 #cortana-navigation button { padding: 0; gap: 0; }
 #cortana-navigation button:hover { background: #292929; }
-#cortana-navigation button[aria-current="page"] { background: color-mix(in srgb, var(--primary-color) 78%, black); color: var(--primary-text-color); box-shadow: inset 3px 0 var(--primary-color); }
+#cortana-navigation button[aria-current="page"] { background:color-mix(in srgb, var(--primary-color) 60%, #101010); color:white; }
+.sidebar-accent #cortana-navigation button[aria-current="page"] { background:color-mix(in srgb, var(--primary-color) 60%, #101010); }
+#cortana-navigation button[aria-current="page"]:hover { box-shadow:inset 0 0 0 1px #ffffff88; }
 .rail-icon { font: 16px var(--cortana-icon-font); width: 48px; flex-shrink: 0; text-align: center; }
 .rail-label { font-size: 14px; white-space: nowrap; }
 .navigation-bottom { position: absolute; bottom: 0; width: 100%; }
@@ -1901,30 +1996,63 @@ body.first-run-visible #close-btn { z-index:40; }
 #first-run-error { padding:8px 16px; color:#ffb4b4; font-size:13px; line-height:1.4; }
 #first-run-continue { align-self:flex-start; margin:0 16px 8px; background:transparent; border:0; color:var(--text-color); font-size:13px; text-decoration:underline; cursor:pointer; }
 #music-note {
-    position: absolute; top: 0; right: 45px; z-index: 11; -webkit-app-region: no-drag;
+    position: absolute; top: 0; right: 48px; z-index: 11; -webkit-app-region: no-drag;
     width: 48px; height: 48px; background: transparent; color: #aaa; font: 20px/1 var(--cortana-icon-font);
     border: 0; cursor: pointer;
 }
 body.movable-mode #music-note { right: 0; }
 #music-note span { font: inherit; }
-#music-note:hover { color: white; background: #ffffff16; }
-#animation-container:not(.idle) #music-note, body.slim-mode #music-note { display:none; }
-#content-wrapper:has(.now-playing-card) { width:100%; left:0; }
-#results-display:has(.now-playing-card) > p { padding: 0 20px; font-size:20px; overflow-wrap:anywhere; }
-.now-playing-card {
-    display: grid; grid-template-columns: 88px minmax(0,1fr); align-items: center; gap: 14px;
-    width:100%; margin-top:20px; padding:20px 20px 0; background:#fff; text-align:left; color:#181818;
+/* HomeburgerMenuControl uses Cortana's own face. EB7F has a different
+   meaning in the system face, so only substitute it once the font loaded. */
+:root.classic-type {
+    --cortana-text-font:'UI 1607', 'Segoe UI', sans-serif;
+    --cortana-greeting-font:var(--cortana-text-font);
 }
-.now-playing-art-wrap { width:88px; height:88px; background:#ededed; display:grid; place-items:center; }
-.now-playing-art { width:88px; height:88px; object-fit:cover; }
-.now-playing-art-placeholder { font-size:36px; color:#555; }
+:root.classic-symbols { --cortana-icon-font: 'Segoe 1607', 'Cortana Icons'; }
+.classic-rail .rail-icon { font-family: 'Cortana 1607', var(--cortana-icon-font); }
+.classic-rail #notebook-btn .rail-icon { font-size:0; }
+.classic-rail #notebook-btn .rail-icon::before { content:'\EB7F'; font-size:16px; }
+.classic-symbols #close-btn img { display:none; }
+.classic-symbols #close-btn::before { content:'\E711'; color:#aaa; font:20px/1 'Segoe 1607'; }
+.classic-symbols #close-btn:hover::before { color:white; }
+.classic-folder .search-panel-item[data-type="folder"] .search-panel-item-icon {
+    background:var(--classic-folder) center/contain no-repeat; color:transparent;
+}
+.classic-music .now-playing-art-placeholder {
+    background:var(--classic-music) center/cover no-repeat; width:100%; height:100%; color:transparent;
+}
+#music-note:hover { color: white; background: #454545; }
+#app-container:not(:has(.mic-btn.listening)) #animation-container:not(.idle) #music-note,
+body.slim-mode #music-note { display:none; }
+#content-wrapper:has(.now-playing-card) { width:100%; left:0; }
+/* MusicRecoPage uses a centered status and a 114px art tile. The
+   spoken summary remains available to assistive technology. */
+#results-display:has(.now-playing-card) > p { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.now-playing-card {
+    display:grid; grid-template-columns:114px minmax(0,1fr); align-items:start; gap:8px;
+    width:100%; padding:0 12px; background:#171717; text-align:left; color:white;
+}
+.now-playing-status {
+    grid-column:1/-1; margin:0 -12px; padding:6px 8px; background:#171717;
+    color:var(--text-color); font-size:20px; text-align:center; overflow-wrap:anywhere;
+}
+.now-playing-art-wrap { width:114px; height:114px; background:#505050; display:grid; place-items:center; }
+.now-playing-art { width:100%; height:100%; object-fit:cover; }
+@media (prefers-reduced-motion:no-preference) {
+    .now-playing-art.loaded { animation:fadeIn 1s linear; }
+}
+.now-playing-art-placeholder { font-size:36px; color:#aaa; }
 .now-playing-meta > div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.now-playing-status, .now-playing-album { color:#595959; font-size:13px; }
-.now-playing-meta .now-playing-title { font-size:18px; line-height:1.2; margin:4px 0; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-.now-playing-artist { font-size:15px; }
-.track-controls { grid-column:1/-1; display:flex; justify-content:center; border-top:1px solid #ddd; }
-.track-controls button { background:transparent; color:#181818; width:64px; height:50px; font:18px var(--cortana-icon-font); border:none; cursor:pointer; }
-.track-controls button:hover { background:#eee; }
+.now-playing-meta .now-playing-title { font-size:24px; font-weight:350; line-height:1.2; margin-bottom:4px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.now-playing-artist, .now-playing-album { color:#ddd; font-size:15px; }
+.track-controls { grid-column:1/-1; display:flex; justify-content:center; margin-top:8px; }
+.track-controls button { background:transparent; color:white; width:64px; height:50px; font:18px var(--cortana-icon-font); border:none; cursor:pointer; }
+.track-controls button:hover, .music-action:hover { background:#333; }
+.music-action {
+    grid-column:1/-1; justify-self:center; margin-top:12px; padding:8px 12px;
+    font-size:15px; color:var(--text-color); background:transparent; border:0; cursor:pointer;
+}
+.music-action:focus-visible, .track-controls button:focus-visible { outline:2px solid white; outline-offset:-2px; }
 .track-controls button:disabled { opacity:.5; }
 @media(prefers-reduced-motion:reduce) {#app-container #search-panel-viewport {transition:none;}}
 

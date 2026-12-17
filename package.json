@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "9.1.0",
+  "version": "9.2.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "desktopName": "com.blueysoft.CortanaElectron.desktop",
@@ -51,6 +51,7 @@
     "productName": "Cortana Electron",
     "icon": "assets/icon.ico",
     "publish": null,
+    "afterPack": "./scripts/package-fonts.cjs",
     "files": [
       "main.js",
       "preload.js",
@@ -70,7 +71,8 @@
     "extraResources": [
       {
         "from": "assets",
-        "to": "assets"
+        "to": "assets",
+        "filter": ["**/*", "!Microphone.png"]
       },
       {
         "from": "LICENSE",

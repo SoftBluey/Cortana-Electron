@@ -9,6 +9,32 @@ const { searchFiles } = require('../lib/file-search');
 const { route } = require('./helpers/command-route.cjs');
 const { migrateFirstRunSettings } = require('../lib/preferences');
 
+test('classic panel follows the measured desktop sizes and stays in the work area', () => {
+  const { classicWindowBounds } = require('../lib/classic-bounds');
+  for (const [width, height, w, h] of [
+    [800, 600, 368, 480], [1024, 768, 368, 668], [1152, 864, 368, 680], [1280, 720, 392, 620],
+    [1366, 768, 392, 668], [1920, 1080, 392, 680], [320, 480, 320, 440],
+  ]) {
+    const area = { x: -width, y: 10, width, height: height - 40 };
+    assert.deepEqual(classicWindowBounds({ bounds: { width, height }, workArea: area }),
+      { x: -width, y: area.y + area.height - h, width: w, height: h });
+  }
+});
+
+test('media filters apply before the result cap and ignore folders with media extensions', async t => {
+  const dir = await scratch(t);
+  for (let i = 0; i < 14; i++) await fs.writeFile(path.join(dir, 'Trip' + i + '.txt'), '');
+  await fs.mkdir(path.join(dir, 'Trip.mp3'));
+  for (const [filter, name] of [['music', 'TripZ.flac'], ['video', 'TripZ.MP4'], ['photo', 'TripZ.jpeg']]) {
+    await fs.writeFile(path.join(dir, name), '');
+    const hits = await searchFiles('trip', [dir], undefined, filter);
+    assert.deepEqual(hits.map(item => item.name), [name]);
+  }
+  const docs = await searchFiles('trip', [dir], undefined, 'file');
+  assert.equal(docs.length, 10);
+  assert.ok(docs.every(item => item.name.endsWith('.txt')));
+});
+
 const name = 'Cortana-Electron-Setup-9.2.0.exe';
 const base = 'https://github.com/SoftBluey/Cortana-Electron/releases';
 const data = Buffer.from('fixture only');

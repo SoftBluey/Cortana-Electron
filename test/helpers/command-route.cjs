@@ -43,7 +43,7 @@ const context = vm.createContext({
   cancelNamedTimer: record('cancel-timer'), showTimersPanel: record('timers'), handleOpenApplication: record('open'),
   performWebSearch: record('web'), formatDateTimeOptions: () => ({}),
   navigator: { onLine: true }, anim: { goToState() {} }, AnimationState: {}, unclearPlaceReply: 'unclear-place',
-  resultsDisplay: { appendChild() {} }, document: { createElement: () => ({ style: {} }) },
+  resultsDisplay: { appendChild() {}, replaceChildren() {} }, document: { createElement: () => ({ style: {} }) },
 });
 vm.runInContext([
   between('function matchCalculation(', 'async function executeAssistantSkill('),

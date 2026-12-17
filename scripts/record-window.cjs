@@ -7,7 +7,7 @@ async function recordWindow(win, output, label) {
   if (!/^[a-z0-9_-]+$/i.test(label)) throw new Error('Use a simple recording label');
   const initial = await win.webContents.capturePage();
   const { width, height } = initial.getSize();
-  if (width > 480 || height > 656) throw new Error('Demo recording expects the classic 392 x 640 window');
+  if (width > 480 || height > 696) throw new Error('Demo recording expects the classic 392 x 680 window');
   const frameDir = path.join(output, `${label}-frames`);
   fs.mkdirSync(frameDir, { recursive: true });
   const timeline = path.join(output, `${label}.ffconcat`);

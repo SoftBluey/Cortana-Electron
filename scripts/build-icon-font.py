@@ -20,7 +20,7 @@ from fontTools.ttLib import TTFont
 # Segoe MDL2 Assets code point -> Fluent System Icons name (the 20px regular cut is used).
 ICONS = {
     0xE0A6: 'arrow_left', 0xE121: 'clock', 0xE700: 'navigation', 0xE70B: 'note', 0xE70D: 'chevron_down',
-    0xE70E: 'chevron_up', 0xE711: 'dismiss', 0xE713: 'settings', 0xE73A: 'checkbox_checked', 0xE73E: 'checkmark',
+    0xE70E: 'chevron_up', 0xE711: 'dismiss', 0xE713: 'settings', 0xE720: 'mic', 0xE72A: 'arrow_right', 0xE73A: 'checkbox_checked', 0xE73E: 'checkmark',
     0xE74D: 'delete', 0xE76C: 'chevron_right', 0xE77B: 'person', 0xE787: 'calendar_ltr', 0xE80F: 'home',
     0xE768: 'play', 0xE769: 'pause', 0xE892: 'previous', 0xE893: 'next', 0xE895: 'arrow_sync',
     0xE8D5: 'folder', 0xE8D6: 'music_note_2', 0xE8D7: 'music_note_1',

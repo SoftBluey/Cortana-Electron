@@ -139,7 +139,7 @@ test('Miantuan finishes listening and thinking before speaking, then returns to 
   result.setSkin('miantuan');
   async function expectFile(name) {
     const load = pending.shift();
-    assert.equal(load.file, 'miantuan_' + name + '.gif');
+    assert.equal(load.file, name === 'speaking_end' ? 'b40_g1_f29.gif' : 'miantuan_' + name + '.gif');
     load.resolve();
     await new Promise(resolve => setImmediate(resolve));
     return playback.shift();
@@ -153,6 +153,7 @@ test('Miantuan finishes listening and thinking before speaking, then returns to 
   (await expectFile('finished_thinking'))();
   assert.equal(await expectFile('speaking'), 'loop');
   result.goToState(states.SPEAKING_END, { nextState: states.TRANSITION_TO_IDLE });
+  (await expectFile('speaking_end'))();
   assert.equal(await expectFile('idle'), 'loop');
   result.goToState(states.ERROR, { nextState: states.TRANSITION_TO_IDLE });
   for (const part of ['start', 'mid', 'end']) (await expectFile('error_' + part))();

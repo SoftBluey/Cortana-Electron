@@ -4,7 +4,7 @@ window.onerror = (msg, src, line, col, err) => {
 
 const { localize, plural } = CortanaI18n;
 
-let searchBar, searchIcon, searchPanel, micBtn, micIcon;
+let searchBar, searchIcon, searchPanel, micBtn;
 let animationContainer, gifDisplay, resultsDisplay, contentWrapper;
 let webLinkContainer, webLink, webIcon;
 let appContainer;
@@ -79,7 +79,6 @@ const settingsIconPng = path.join(appRoot, 'settings.png');
 const closeIconPng = path.join(appRoot, 'Close.png');
 const bingPng = path.join(appRoot, 'bing.png');
 const documentPng = path.join(appRoot, 'document.png');
-const micIconPath = path.join(appRoot, 'Microphone.png');
 function createCue(filename) {
     const audio = new Audio();
     audio.preload = 'none';
@@ -181,13 +180,16 @@ const MIANTUAN_ALIASES = {
 };
 const MIANTUAN_SPECIALS = ['flip', 'happy', 'hop', 'wink'];
 const MIANTUAN_NEXT = {
-  entrance: 'idle', resume: 'idle', listening_end: 'idle',
+  entrance: 'idle', resume: 'idle', listening_end: 'idle', speaking_end: 'idle',
   error_start: 'error_mid', error_mid: 'error_end', error_end: 'idle',
   finished_thinking: 'idle', flip: 'idle', happy: 'idle', hop: 'idle', wink: 'idle',
 };
 const MIANTUAN_FILES = Object.fromEntries([
   ...Object.keys(MIANTUAN_NEXT), 'idle', 'listening', 'speaking', 'thinking', 'thinking2',
 ].map(name => [name, `miantuan_${name}.gif`]));
+
+// miantuan_speaking1-300.pers stores its ramp-down as a separate GIF.
+MIANTUAN_FILES.speaking_end = 'b40_g1_f29.gif';
 
 const SPECIAL_ANIMATIONS = [
   { name: 'Birthday', start: 'bday_start.gif', loop: 'bday_static.gif' },
@@ -266,6 +268,7 @@ const isLinux = window.cortana.platform === 'linux';
 if (isLinux) document.documentElement.classList.add('linux');
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
 useWindowsAccent = initialPresentation.useWindowsAccent === true;
+document.documentElement.classList.toggle('sidebar-accent', initialPresentation.useSidebarAccent === true);
 idleGreetingMode = initialPresentation.idleGreetingMode || idleGreetingMode;
 specificIdleGreeting = initialPresentation.specificIdleGreeting || specificIdleGreeting;
 customIdleGreeting = initialPresentation.customIdleGreeting || '';
@@ -464,9 +467,11 @@ class AnimationManager {
   async goToState(state, options = {}) {
     if (this._destroyed) return;
     if (this.skin === 'miantuan') {
-      if (state === AnimationState.SPEAKING_END) state = options.nextState || AnimationState.IDLE;
+      const destination = MIANTUAN_ALIASES[options.nextState] || options.nextState || 'idle';
+      const endingSpeech = state === AnimationState.SPEAKING_END;
+      if (endingSpeech && this._shownState !== 'speaking') state = destination;
       state = MIANTUAN_ALIASES[state] || state;
-      options = {};
+      options = state === AnimationState.SPEAKING_END ? { nextState: destination } : {};
       // Only unwind a pose that actually reached the canvas. A new request
       // can interrupt these exits just like any other one-shot.
       if (['speaking', 'idle', 'error_start', 'thinking', 'thinking2'].includes(state) &&
@@ -542,6 +547,7 @@ class AnimationManager {
     this._shownState = state;
     const next = options.nextState || (miantuan ? MIANTUAN_NEXT : NEXT_ANIMATION_STATES)[state];
     prefetchAnimation(!miantuan && next === AnimationState.IDLE ? files.idle_mid : files[next]);
+    if (miantuan && state === 'speaking') prefetchAnimation(files.speaking_end);
     if (miantuan && state === 'thinking') prefetchAnimation(files.finished_thinking);
 
     const isLooping = (
@@ -907,8 +913,16 @@ function applyMovableModeStyles(isMovable) {
 function autoResizeSearchBar() {
     const overlay = document.getElementById('speech-text');
     if (!overlay.hidden) {
+        // Only a transcript can expand the field. Clear any previous query's
+        // height before measuring the overlay in its shared grid row.
+        searchBar.style.height = '';
         overlay.style.height = '';
-        searchBar.style.height = `${Math.min(Math.max(overlay.scrollHeight, 45), 145)}px`;
+        if (!overlay.classList.contains('has-words')) {
+            overlay.scrollTop = 0;
+            searchBar.style.height = overlay.style.height = '40px';
+            return;
+        }
+        searchBar.style.height = `${Math.min(Math.max(overlay.scrollHeight, 40), 92)}px`;
         overlay.style.height = searchBar.style.height;
         overlay.scrollTop = overlay.scrollHeight;
     } else if (searchBar.value) {
@@ -950,7 +964,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     searchIcon = document.getElementById('search-icon');
     searchPanel = document.getElementById('search-panel');
     micBtn = document.getElementById('mic-btn');
-    micIcon = document.getElementById('mic-icon');
     animationContainer = document.getElementById('animation-container');
     gifDisplay = document.getElementById('circle-canvas');
     resultsDisplay = document.getElementById('results-display');
@@ -1250,7 +1263,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('settings-btn-icon').src = settingsIconPng;
     document.getElementById('close-btn-icon').src = closeIconPng;
     searchIcon.src = cortanaIcon;
-    micIcon.src = micIconPath;
 
     new Image().src = drumrollSound.src;
 
@@ -1276,19 +1288,23 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     // Search bar event listeners
     const filters = document.getElementById('search-filters');
-    const kind = document.getElementById('search-kind');
+    const buttons = [...filters.querySelectorAll('button')];
     const applyFilter = () => {
         clearTimeout(blurCleanupTimer);
         searchBar.focus({ preventScroll: true });
         void onSearchInput();
     };
-    kind.onchange = applyFilter;
-    for (const button of filters.querySelectorAll('button')) button.onclick = () => {
-        kind.value = kind.value === button.dataset.filter ? '' : button.dataset.filter;
+    for (const button of buttons) button.onclick = () => {
+        searchFilter = searchFilter === button.dataset.filter ? '' : button.dataset.filter;
         applyFilter();
     };
     filters.onkeydown = event => {
-        if (event.key === 'Escape') searchBar.focus();
+        if (event.key === 'Escape') { event.preventDefault(); searchBar.focus(); }
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            const offset = event.key === 'ArrowRight' ? 1 : -1;
+            buttons[(buttons.indexOf(event.target) + buttons.length + offset) % buttons.length].focus();
+        }
     };
     searchBar.addEventListener('input', onSearchInput);
     searchBar.addEventListener('input', autoResizeSearchBar);
@@ -1305,7 +1321,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (speechActive) stopSpeechRecognition();
     });
     searchBar.addEventListener('blur', event => {
-        if (filters.contains(event.relatedTarget) || event.relatedTarget?.closest('.track-controls, #music-note')) return;
+        if (filters.contains(event.relatedTarget) || event.relatedTarget?.closest('.track-controls, #music-note, #mic-btn')) return;
         if (speechActive || appContainer.inert) {
             // Preserve the transcript while focus moves to a control or the panel dismisses.
             return;
@@ -1313,7 +1329,10 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!searchPanel.classList.contains('visible')) {
             searchIcon.src = cortanaIcon;
         }
-        if (animationContainer.className === 'idle') return;
+        if (animationContainer.className === 'idle') {
+            searchBar.placeholder = localize('Type here to search');
+            return;
+        }
         blurCleanupTimer = setTimeout(() => {
             hideSearchPanel();
             clearSearchBar();
@@ -1326,10 +1345,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     searchBar.addEventListener('focus', () => {
         if (speechActive) return;
         searchIcon.src = searchIconPng;
-        if (animationContainer.className === 'active') {
-            setStateIdle();
-            return;
-        }
+        if (animationContainer.className === 'active') setStateIdle();
+        if (animationContainer.className === 'idle') searchBar.placeholder = localize('Type here to search');
     });
 
     let speechActive = false;
@@ -1337,25 +1354,38 @@ window.addEventListener('DOMContentLoaded', async () => {
     let speechReady = true;
     searchBar.addEventListener('pointerdown', () => { if (speechActive) stopSpeechRecognition(); });
     let speechFinal = '';
-    let speechShuffleTimer = null;
-
-    function speechShuffle() {
-        const chars = 'abcdefghijklmnopqrstuvwxyz';
-        let s = '';
-        const len = 7 + Math.floor(Math.random() * 2); // 7-8 chars
-        for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * 26)];
-        return s;
-    }
-
     const speechTextEl = document.getElementById('speech-text');
     const speechWordsEl = document.getElementById('speech-words');
-    const speechGibberishEl = document.getElementById('speech-gibberish');
+    const lines = document.getElementById('speech-soundlines');
+    const micGlyph = document.getElementById('mic-icon');
+    let meterTimer = null;
 
-    // Recognized words keep the normal text colour; one gray word after them is the listening visualizer.
-    function renderSpeechText(words, visualizer = speechShuffle()) {
-        const spoken = words ? (visualizer ? `${words} ` : words) : '';
-        speechWordsEl.textContent = spoken;
-        speechGibberishEl.textContent = visualizer;
+    function setSpeechButton() {
+        micGlyph.textContent = speechActive ? '\uE72A' : '\uE720';
+        micBtn.title = speechActive ? localize('Submit voice command') : localize('Voice search');
+        micBtn.setAttribute('aria-label', micBtn.title);
+    }
+
+    // SearchUI 14393.2189, SpeechTextInputViewModel.SetupScrambleTimer and
+    // its tick callback (RVA 4ca500). This is a randomized text suffix,
+    // independent of the input device and speech engine.
+    function paintSoundlines() {
+        if (!speechActive || !speechReady || !speechFinal || !meterTimer) return;
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const native = document.documentElement.classList.contains('classic-soundlines');
+        const glyphs = native ? '\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007' : '▁▂▃▄▅▆▇█';
+        const steady = [1, 3, 5, 4, 2, 0, 1, 3, 6, 5, 2, 0];
+        lines.textContent = Array.from({ length: 12 }, (_, i) =>
+            glyphs[reduced ? steady[i] : Math.floor(Math.random() * 8)]).join('');
+    }
+
+    function renderSpeechText(words, live = true) {
+        const label = speechReady ? localize('Listening...') : localize('Starting local speech...');
+        speechWordsEl.textContent = words ? words + (live ? ' ' : '') : label;
+        if (words && live) paintSoundlines();
+        else lines.textContent = '';
+        speechTextEl.classList.toggle('has-words', !!words);
+        setSpeechButton();
         searchBar.classList.add('speech-rendering');
         speechTextEl.hidden = false;
         searchBar.value = words;
@@ -1363,7 +1393,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     function stopSpeechVisualizer() {
-        if (speechShuffleTimer) { clearInterval(speechShuffleTimer); speechShuffleTimer = null; }
+        clearInterval(meterTimer);
+        meterTimer = null;
+        lines.textContent = '';
+        setSpeechButton();
     }
 
     function flashMicError() {
@@ -1391,17 +1424,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         speechFinal = '';
         setSpeechDiagnosticStatus(recognitionEngine === 'sherpa-onnx' ? 'Starting local speech' : 'Listening');
         clearTimeout(blurCleanupTimer);
+        document.getElementById('listening-greeting').textContent = getIdleMessage();
         micBtn.classList.add('listening');
         anim.goToState(AnimationState.LISTENING_BEGIN);
         if (recognitionEngine !== 'sherpa-onnx') playListeningSound(onSound);
         searchBar.placeholder = '';
         hideSearchPanel();
         stopSpeechVisualizer();
-        renderSpeechText('', speechReady ? speechShuffle() : localize('Starting local speech...'));
-        speechShuffleTimer = setInterval(() => {
-            if (!speechActive || !speechReady) return;
-            renderSpeechText(speechFinal);
-        }, 250);
+        renderSpeechText('');
+        meterTimer = setInterval(paintSoundlines, 100);
     }
 
     function startSpeechRecognition() {
@@ -1502,7 +1533,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             if (recognitionEngine === 'sherpa-onnx') {
                 stopSpeechVisualizer();
                 speechFinal = fullText;
-                renderSpeechText(fullText, '');
+                renderSpeechText(fullText, false);
                 submitAfterPause();
                 return;
             }
@@ -1513,19 +1544,19 @@ window.addEventListener('DOMContentLoaded', async () => {
                 if (!speechActive || generation !== speechUiGeneration) return;
                 if (wordIndex < words.length) {
                     speechFinal += (wordIndex > 0 ? ' ' : '') + words[wordIndex];
-                    renderSpeechText(speechFinal, speechGibberishEl.textContent || speechShuffle());
+                    renderSpeechText(speechFinal);
                     wordIndex++;
                     setTimeout(typeWord, 200);
                 } else {
                     stopSpeechVisualizer();
-                    renderSpeechText(speechFinal, '');
+                    renderSpeechText(speechFinal, false);
                     submitAfterPause();
                 }
             };
             typeWord();
         } else {
             speechFinal = (data.text || '').trim();
-            if (speechReady && speechShuffleTimer) renderSpeechText(speechFinal, speechGibberishEl.textContent || speechShuffle());
+            if (speechReady && meterTimer) renderSpeechText(speechFinal);
         }
     });
 
@@ -1576,10 +1607,23 @@ window.addEventListener('DOMContentLoaded', async () => {
         document.getElementById(target).focus();
     };
 
+    document.addEventListener('keydown', event => {
+        if (speechActive && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            stopSpeechRecognition();
+        }
+    });
     micBtn.addEventListener('click', (e) => {
         e.preventDefault();
         if (settingsContainer.classList.contains('visible')) return;
-        if (micBtnBusy || wakeExpansion) return;
+        if (wakeExpansion) return;
+        if (speechActive && speechFinal.trim()) {
+            micBtnBusy = true;
+            setTimeout(() => { micBtnBusy = false; }, 300);
+            void submitVoiceSearch();
+            return;
+        }
+        if (micBtnBusy) return;
         micBtnBusy = true;
         setTimeout(() => { micBtnBusy = false; }, 300);
         if (speechActive) {
@@ -1947,6 +1991,7 @@ const PANEL_ICONS = {
 
 let searchPanelGeneration = 0;
 let searchPanelQuery = '';
+let searchFilter = '';
 async function onSearchInput(event) {
     const generation=++searchPanelGeneration;
     cancelSpeechOutput();
@@ -1955,7 +2000,7 @@ async function onSearchInput(event) {
         hideSearchPanel();
         return;
     }
-    const filter = document.getElementById('search-kind').value;
+    const filter = searchFilter;
     for (const button of document.querySelectorAll('#search-filters button'))
         button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
     const categories = await generateCategorizedResults(query, filter);
@@ -2088,7 +2133,7 @@ async function generateCategorizedResults(query, filter = '', spoken = false) {
     if (spoken && categories.some(group => group.items.length)) return categories;
     const [apps, files] = await Promise.all([
         !filter || filter === 'app' ? ipcRenderer.invoke('search-applications', query).catch(() => []) : [],
-        !filter || ['file', 'folder'].includes(filter) ? ipcRenderer.invoke('search-files', query).catch(() => []) : [],
+        !filter || ['file', 'folder', 'photo', 'video', 'music'].includes(filter) ? ipcRenderer.invoke('search-files', query, filter).catch(() => []) : [],
     ]);
     if (apps.length > 0) {
         categories.push({
@@ -2127,12 +2172,13 @@ async function generateCategorizedResults(query, filter = '', spoken = false) {
         });
     }
 
+    const mediaLabel = { photo: localize('Photos'), video: localize('Videos'), music: localize('Music') }[filter];
     for (const folder of [true, false]) {
         const items = files.filter(entry => !!entry.folder === folder);
         if (items.length) categories.push({
-            name: folder ? localize('Folders') : localize('Documents'),
+            name: folder ? localize('Folders') : mediaLabel || localize('Documents'),
             items: items.slice(0, 6).map(file => ({
-                type: folder ? 'folder' : 'file', title: file.name, subtitle: file.path,
+                type: folder ? 'folder' : mediaLabel ? filter : 'file', title: file.name, subtitle: file.path,
                 icon: folder ? 'folder' : PANEL_ICONS.file,
                 action: () => ipcRenderer.send('open-path', file.path, 'open-application'),
             })),
@@ -2177,7 +2223,6 @@ function showSearchPanel(categories) {
     selectedPanelIndex = -1;
     allPanelItems = [];
     searchPanel.innerHTML = ''; searchPanel.scrollTop = 0;
-    micBtn.style.display = 'none';
 
     let globalIndex = 0;
     categories.forEach((cat, ci) => {
@@ -2254,6 +2299,7 @@ function showSearchPanel(categories) {
     });
 
     if (allPanelItems.length > 0 || query) {
+        document.getElementById('search-panel-viewport').inert = false;
         searchPanel.inert = false; document.getElementById('app-container').classList.add('search-panel-open');
         searchPanel.classList.add('visible');
         searchBar.setAttribute('aria-expanded', 'true');
@@ -2279,23 +2325,26 @@ function getIconChar(type) {
 function hideSearchPanel() {
     ++searchPanelGeneration;
     searchPanelQuery = '';
-    document.getElementById('search-kind').value = '';
+    searchFilter = '';
+    document.getElementById('search-panel-viewport').inert = true;
     searchPanel.inert = true; document.getElementById('app-container').classList.remove('search-panel-open');
     searchPanel.classList.remove('visible');
     searchBar.setAttribute('aria-expanded', 'false');
     searchBar.removeAttribute('aria-activedescendant');
     allPanelItems = [];
     selectedPanelIndex = -1;
-    micBtn.style.display = '';
 }
 
 function onSearchKeyDown(event) {
     if (event.isComposing) return;
     // Never submit a filtered query to a fallback while local results are still pending.
     if (event.key === 'Tab' && event.shiftKey && searchPanel.classList.contains('visible')) {
-        event.preventDefault(); document.getElementById('search-kind').focus(); return;
+        event.preventDefault();
+        const filters = document.getElementById('search-filters');
+        (filters.querySelector('[aria-pressed="true"]') || filters.querySelector('button')).focus();
+        return;
     }
-    if (document.getElementById('search-kind').value && searchBar.value.trim()) {
+    if (searchFilter && searchBar.value.trim()) {
         if (event.key === 'Escape') {
             event.preventDefault(); hideSearchPanel(); clearSearchBar(); return;
         }
@@ -2783,6 +2832,7 @@ async function loadAndApplySettings() {
     firstRunNeeded = settings.firstRunComplete === false;
     additionalTour = settings.firstRunRelease === 'tour-v2-pending';
     applyHomeSuggestions(settings.showHomeSuggestions !== false);
+    applySidebarAccent(settings.useSidebarAccent === true);
     applySavedSpeechPreferences(settings);
     document.getElementById('recognition-mode-select').value = recognitionEngine === 'sherpa-onnx' ? 'local' : recognitionMode;
     listeningSounds = settings.listeningSounds !== false;
@@ -3716,6 +3766,11 @@ function onActionFinished() {
     anim.goToState(AnimationState.SPEAKING_END, { nextState: AnimationState.TRANSITION_TO_IDLE });
 }
 
+function applySidebarAccent(enabled) {
+    document.documentElement.classList.toggle('sidebar-accent', enabled);
+    document.getElementById('sidebar-accent').checked = enabled;
+}
+
 function applyHomeSuggestions(enabled) {
     document.getElementById('home-suggestions').checked = enabled;
     document.getElementById('home-example').hidden = !enabled;
@@ -3788,7 +3843,7 @@ function setStateIdle() {
             resultsDisplay.appendChild(timerDisplay);
         } else {
             const p = document.createElement('p');
-            p.className = 'fade-in-item';
+            p.className = 'idle-greeting';
             p.textContent = getIdleMessage();
             resultsDisplay.appendChild(p);
         }
@@ -3846,7 +3901,7 @@ async function performWebSearch(query) {
     resultsDisplay.appendChild(loadingP);
     searchBar.disabled = false;
     clearSearchBar();
-    searchBar.placeholder = localize('Type here to search');
+    searchBar.placeholder = query;
 
     let result;
     try { result = await ipcRenderer.invoke('search-web', query); }
@@ -3863,7 +3918,7 @@ async function performWebSearch(query) {
 
         result.results.forEach(r => {
             const item = document.createElement('div');
-            item.className = 'search-result-item fade-in-item';
+            item.className = 'search-result-item';
             const title = document.createElement('a');
             title.className = 'search-result-title';
             title.textContent = r.title;
@@ -3879,8 +3934,8 @@ async function performWebSearch(query) {
             url.className = 'search-result-url';
             url.textContent = r.url;
             item.appendChild(title);
-            if (r.snippet) item.appendChild(snippet);
             item.appendChild(url);
+            if (r.snippet) item.appendChild(snippet);
             resultsPanel.appendChild(item);
         });
 
@@ -5135,8 +5190,9 @@ function renderNowPlayingCard(state) {
         img.className = 'now-playing-art';
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
-        img.src = artworkUrl;
+        img.onload = () => img.classList.add('loaded');
         img.onerror = () => artWrap.replaceChildren(makePlaceholder());
+        img.src = artworkUrl;
         artWrap.appendChild(img);
     } else {
         artWrap.appendChild(makePlaceholder());
@@ -5150,7 +5206,7 @@ function renderNowPlayingCard(state) {
     const stateLabel = state?.playbackStatus === 5 ? localize('Paused') : state?.playbackStatus === 3 ? localize('Stopped') : localize('Now playing');
     const playerName = state?.playerName || formatPlayerName(state?.player);
     status.textContent = playerName ? `${stateLabel} · ${playerName}` : stateLabel;
-    meta.appendChild(status);
+    card.appendChild(status);
 
     const titleEl = document.createElement('div');
     titleEl.className = 'now-playing-title';
@@ -5158,17 +5214,19 @@ function renderNowPlayingCard(state) {
     titleEl.title = titleEl.textContent;
     meta.appendChild(titleEl);
 
-    if (track.artist) {
-        const artistEl = document.createElement('div');
-        artistEl.className = 'now-playing-artist';
-        artistEl.textContent = track.artist;
-        meta.appendChild(artistEl);
-    }
     if (track.album && track.album !== track.title) {
         const albumEl = document.createElement('div');
         albumEl.className = 'now-playing-album';
-        albumEl.textContent = track.album;
+        albumEl.textContent = localize('on {album}', { album: track.album });
+        albumEl.title = track.album;
         meta.appendChild(albumEl);
+    }
+    if (track.artist) {
+        const artistEl = document.createElement('div');
+        artistEl.className = 'now-playing-artist';
+        artistEl.textContent = localize('by {artist}', { artist: track.artist });
+        artistEl.title = track.artist;
+        meta.appendChild(artistEl);
     }
 
     const controls = document.createElement('div');
@@ -5192,22 +5250,51 @@ function renderNowPlayingCard(state) {
         };
         controls.append(button);
     }
-    card.append(artWrap, meta, controls);
+    card.append(artWrap, meta, controls, musicAction(localize('Find another song')));
     return card;
+}
+
+function musicAction(label, cancel = false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'music-action';
+    button.textContent = label;
+    button.onclick = () => {
+        if (!button.isConnected) return;
+        clearTimeout(blurCleanupTimer);
+        ++assistantRequestGeneration;
+        cancelSpeechOutput();
+        if (cancel) {
+            setStateIdle();
+            searchBar.focus();
+        } else {
+            isBusy = true;
+            void showNowPlaying();
+        }
+    };
+    return button;
 }
 
 async function showNowPlaying() {
     const generation = assistantRequestGeneration;
     anim.goToState(AnimationState.WORKING);
+    const progress = document.createElement('p');
+    progress.className = 'now-playing-status';
+    progress.textContent = localize('Checking what’s playing…');
+    resultsDisplay.replaceChildren(progress, musicAction(localize('Cancel'), true));
+    const unavailable = (message, error) => {
+        displayAndSpeak(message, onActionFinished, {}, error);
+        resultsDisplay.appendChild(musicAction(localize('Try again')));
+    };
     try {
         const state = await ipcRenderer.invoke('media-now-playing');
         if (generation !== assistantRequestGeneration) return;
         if (!state || !state.success) {
-            displayAndSpeak(state?.error || localize("I couldn't check what's playing right now."), onActionFinished, {}, true);
+            unavailable(state?.error || localize("I couldn't check what's playing right now."), true);
             return;
         }
         if (!state.hasSession) {
-            displayAndSpeak(localize('Nothing is playing right now. Start a song or video in a supported player first.'), onActionFinished, {}, false);
+            unavailable(localize('Nothing is playing right now. Start a song or video in a supported player first.'), false);
             return;
         }
         const spoken = formatNowPlayingSpeech(state, 'status');
@@ -5217,7 +5304,7 @@ async function showNowPlaying() {
         }
     } catch (_) {
         if (generation !== assistantRequestGeneration) return;
-        displayAndSpeak(localize("I couldn't check what's playing right now."), onActionFinished, {}, true);
+        unavailable(localize("I couldn't check what's playing right now."), true);
     }
 }
 
@@ -5237,6 +5324,7 @@ async function controlMedia(action, confirmation, level, fromCard = false) {
             if (nowPlaying?.success && nowPlaying.hasSession && (nowPlaying.track?.title || nowPlaying.track?.artist || nowPlaying.track?.artwork)) {
                 const card = renderNowPlayingCard(nowPlaying);
                 if (fromCard) {
+                    card.classList.remove('fade-in-item');
                     resultsDisplay.replaceChildren(card);
                     card.querySelectorAll('button')[action === 'prev' ? 0 : action === 'next' ? 2 : 1].focus();
                     isBusy = false;
@@ -6486,9 +6574,10 @@ function contentMotion(element, { leaving = false, back = false, delay = 0 } = {
     const from = current ? { opacity: current.opacity, transform: current.transform } : null;
     cancelContentMotion(element);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    // Refresh forward content vertically while the rail and Back stay fixed.
     const animation = element.animate(leaving
         ? [from || { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }]
-        : [from || { opacity: 0, transform: back ? 'translateX(-40px)' : 'translateX(40px)' }, { opacity: 1, transform: 'translateX(0)' }],
+        : [from || { opacity: 0, transform: back ? 'translateX(-40px)' : 'translateY(28px)' }, { opacity: 1, transform: 'none' }],
         { duration: leaving ? 160 : 300, delay: from ? 0 : delay,
             easing: leaving ? 'cubic-bezier(.7,0,1,.5)' : 'cubic-bezier(.1,.9,.2,1)', fill: 'both' });
     contentAnimations.set(element, animation);
@@ -6865,11 +6954,19 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('music-note').onclick = () => {
         if (isBusy || searchBar.disabled) return;
+        _stopSpeechFromOutside?.();
         clearTimeout(blurCleanupTimer);
         ++assistantRequestGeneration;
         cancelSpeechOutput();
         isBusy = true; setStateActive(); resultsDisplay.replaceChildren();
         void showNowPlaying();
+    };
+    document.getElementById('sidebar-accent').onchange = async ({ target }) => {
+        const enabled = target.checked;
+        target.disabled = true;
+        const result = await saveSetting('useSidebarAccent', enabled);
+        applySidebarAccent(result.success ? enabled : !enabled);
+        target.disabled = false;
     };
     document.getElementById('home-suggestions').onchange = async ({ target }) => {
         const enabled = target.checked;

@@ -329,7 +329,7 @@ app.whenReady().then(async () => {
     await run('Native words pass through the microphone UI into the existing time command', `
       await cortana.setSetting({key:'heyCortana',value:false});
       micBtn.click();
-      if(searchBar.value!=='' || document.getElementById('speech-gibberish').textContent!=='Starting local speech...') return false;
+      if(searchBar.value!=='' || document.getElementById('speech-words').textContent!=='Starting local speech...') return false;
       const seen=new Set();
       for(let i=0;i<800;i++){
         const words=document.getElementById('speech-words').textContent.trim();
@@ -358,26 +358,38 @@ app.whenReady().then(async () => {
       }
       return false;
     `);
-    await run('Live local words stay normal colour with exactly one trailing gray visualizer word', `
+    await run('Live local words stay normal colour with twelve trailing sound glyphs after Listening', `
       const send=ipcRenderer.send;
       ipcRenderer.send=(channel,...args)=>['speech-start','speech-stop'].includes(channel)?undefined:send.call(ipcRenderer,channel,...args);
       try{
-        await new Promise(resolve=>setTimeout(resolve,350)); micBtn.click();
+        await new Promise(resolve=>setTimeout(resolve,350));
+        const field=document.querySelector('.search-input-wrapper');
+        searchBar.value='A long typed query '.repeat(15);
+        autoResizeSearchBar();
+        if(field.offsetHeight<=40) return false;
+        micBtn.click();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if(field.offsetHeight!==40 || document.getElementById('speech-words').textContent!=='Starting local speech...') return false;
         ipcRenderer.emit('speech-ready',{}, {inputLabel:'Fixture microphone'});
+        if(field.offsetHeight!==40 || document.getElementById('speech-words').textContent!=='Listening...' ||
+          document.getElementById('speech-soundlines').textContent ||
+          document.getElementById('mic-icon').textContent.charCodeAt(0)!==0xE72A ||
+          getComputedStyle(document.getElementById('speech-text')).backgroundColor!=='rgb(243, 243, 243)' ||
+          !document.getElementById('listening-greeting').offsetHeight || !document.getElementById('music-note').offsetWidth) return false;
         ipcRenderer.emit('speech-result',{}, {final:false,text:'Set a timer'});
-        const words=document.getElementById('speech-words'),gray=document.getElementById('speech-gibberish');
+        const words=document.getElementById('speech-words'),gray=document.getElementById('speech-soundlines');
         const wordColour=getComputedStyle(words).color,grayColour=getComputedStyle(gray).color;
-        const live=words.textContent==='Set a timer ' && /^[a-z]{7,8}$/.test(gray.textContent) &&
-          searchBar.value==='Set a timer' && grayColour==='rgb(136, 136, 136)' && wordColour!==grayColour &&
+        const live=document.getElementById('mic-icon').textContent.charCodeAt(0)===0xE72A && words.textContent==='Set a timer ' && /^[\uE000-\uE007\u2581-\u2588]{12}$/u.test(gray.textContent) &&
+          searchBar.value==='Set a timer' && grayColour==='rgb(128, 128, 128)' && wordColour!==grayColour &&
           getComputedStyle(searchBar).color==='rgba(0, 0, 0, 0)' && !document.getElementById('speech-text').hidden;
         await new Promise(resolve=>setTimeout(resolve,300));
-        return live && words.textContent==='Set a timer ' && /^[a-z]{7,8}$/.test(gray.textContent);
+        return live && words.textContent==='Set a timer ' && /^[\uE000-\uE007\u2581-\u2588]{12}$/u.test(gray.textContent);
       }finally{ipcRenderer.send=send;}
     `);
     fs.writeFileSync(path.join(output, `${label}-listening.png`), (await win.webContents.capturePage()).toPNG());
     await run('The final local transcript appears immediately without replay', `
       ipcRenderer.emit('speech-result',{}, {final:true,text:'Set a timer for five minutes'});
-      const immediate=searchBar.value==='Set a timer for five minutes' && document.getElementById('speech-gibberish').textContent==='';
+      const immediate=searchBar.value==='Set a timer for five minutes' && document.getElementById('speech-soundlines').textContent==='';
       _stopSpeechFromOutside();
       return immediate && document.getElementById('speech-text').hidden && !searchBar.classList.contains('speech-rendering');
     `);
@@ -389,15 +401,32 @@ app.whenReady().then(async () => {
         ipcRenderer.emit('speech-ready',{}, {inputLabel:'Fixture microphone'});
         const text='A long recognized sentence '.repeat(24).trim();
         ipcRenderer.emit('speech-result',{}, {final:false,text});
-        const overlay=document.getElementById('speech-text'),gray=document.getElementById('speech-gibberish');
+        const overlay=document.getElementById('speech-text'),gray=document.getElementById('speech-soundlines');
         const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
         searchBar.dispatchEvent(enter);
-        const correct=enter.defaultPrevented && searchBar.value===text && searchBar.offsetHeight===145 &&
+        const correct=enter.defaultPrevented && searchBar.value===text && searchBar.offsetHeight===92 &&
+          micBtn.offsetWidth===40 && micBtn.offsetHeight===92 &&
+          overlay.getBoundingClientRect().right<=micBtn.getBoundingClientRect().left && overlay.scrollTop>0 &&
           gray.offsetTop>=overlay.scrollTop && gray.offsetTop+gray.offsetHeight<=overlay.scrollTop+overlay.clientHeight &&
           getComputedStyle(searchBar).color==='rgba(0, 0, 0, 0)';
         searchBar.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
         return correct && overlay.hidden && searchBar.value==='';
       }finally{ipcRenderer.send=send;}
+    `);
+    await run('The arrow submits a partial once and ignores late completion', `
+      const send=ipcRenderer.send, generate=generateCategorizedResults, submitted=[];
+      ipcRenderer.send=(channel,...args)=>['speech-start','speech-stop'].includes(channel)?undefined:send.call(ipcRenderer,channel,...args);
+      generateCategorizedResults=async query=>[{items:[{action(){submitted.push(query);}}]}];
+      try{
+        await new Promise(resolve=>setTimeout(resolve,350));
+        micBtn.click();
+        ipcRenderer.emit('speech-ready',{}, {inputLabel:'Fixture microphone'});
+        ipcRenderer.emit('speech-result',{}, {final:false,text:'What time is it'});
+        micBtn.click();
+        ipcRenderer.emit('speech-result',{}, {final:true,text:'Late response'});
+        await new Promise(resolve=>setTimeout(resolve,350));
+        return submitted.length===1 && submitted[0]==='What time is it' && document.getElementById('speech-text').hidden;
+      }finally{ipcRenderer.send=send;generateCategorizedResults=generate;}
     `);
     await run('Speech diagnostics omit the recognized fixture words', `
       const diagnostics=await cortana.speechDiagnostics();
@@ -463,7 +492,7 @@ app.whenReady().then(async () => {
             centerError:Math.abs(orb.x+orb.width/2-(panel.x+panel.width/2)),
             aboveSearch:inkBottom+panel.y<=search.top, headerRing:last>first && inkTop>=10 && inkTop<=34 && inkBottom<98};
         `);
-        if (compact.height > 221 || compact.height < 205 || compact.centerError > 1 || !compact.headerRing || !compact.aboveSearch ||
+        if (compact.height > 176 || compact.height < 174 || compact.centerError > 1 || !compact.headerRing || !compact.aboveSearch ||
             (!classic && win.getBounds().height >= fullBounds.height)) throw Error(`Compact wake layout: ${JSON.stringify(compact)}`);
         fs.writeFileSync(path.join(output, `${label}-compact.png`), (await win.webContents.capturePage({
           x: Math.round(compact.x), y: Math.round(compact.y), width: Math.round(compact.width), height: Math.round(compact.height),

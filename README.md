@@ -35,7 +35,9 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Home.** Click a suggested question to try it. The example changes when you return to Home. To hide it, turn off **Show command suggestions on Home** in **Settings → Personalisation**.
 
-**Search.** Type part of a name and use **More → Folders** to narrow the results. Cortana checks Desktop, Documents, Downloads, Music, Pictures and Videos and a few levels inside them. The scan has a work limit, so large folders can have more matches. On Windows, optional Everything integration can search your wider index.
+**Search.** Type part of a name and choose **Folders** in the row above the search box. You can also narrow results to apps, settings, documents, photos, videos, music or the web. Click the selected icon again to clear the filter. Cortana checks Desktop, Documents, Downloads, Music, Pictures and Videos and a few levels inside them. The scan has a work limit, so large folders can have more matches. On Windows, optional Everything integration can search your wider index.
+
+**Sidebar.** I’ve kept the dark Windows 10 sidebar as the default. Turn on **Use accent colour on the sidebar** in **Settings → Personalisation** for a tint that follows Cortana’s theme.
 
 **Orb skin.** I kept Cortana’s ring as the default. Under **Settings → Personalisation → Orb skin**, you can switch to Miantuan, a little face that turns into a cloud while she thinks. Both skins use your theme colour and appear in Notebook and Collections too. Click Miantuan while she’s idle to see her wink, hop, flip or do a happy bounce.
 
@@ -74,6 +76,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 ## Known limitations and troubleshooting
 
+- **Speaking a command** — Wait for “Listening...” and start speaking. When the words appear, select the arrow to send them immediately or wait for Cortana to finish listening. Press Esc to cancel.
 - **Trouble hearing you?** Check the microphone selected in Voice settings. If Windows online dictation fails, try Local speech on x64 or type your request. For a bug report, use **Settings → Troubleshooting → Copy speech diagnostics**. The report omits transcripts and API keys.
 - **Speaking in another language?** Local speech follows the app language. English is included; Spanish, German, French, Dutch and Polish need the one-time speech model download in Voice settings, and Dutch and Polish are recognized less accurately than the others. Say “Hey Cortana” or “Cortana” to wake her in any language. Windows recognition uses the Windows speech language instead, and its **Built-in commands** mode is English only. Typed commands work in every language without a download.
 - **Bluetooth audio sounds different?** Wake listening keeps the microphone open, which can put a headset in hands-free mode. Switch wake off and use the microphone button or shortcut for individual requests. Some systems also have an unresolved speaker pop when listening starts.

@@ -35,6 +35,8 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 100 && !BrowserWindow.getAllWindows()[0]; i++) await delay(100);
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) throw new Error('No application window');
+    if (classic) win.removeAllListeners('blur');
+    win.webContents.setBackgroundThrottling(false);
     await delay(6000);
     const errors = [];
     win.webContents.on('console-message', (_event, ...args) => {
@@ -65,7 +67,7 @@ app.whenReady().then(async () => {
       if (state.notebook.notes !== 'Saved notebook note' || state.settings.preferredVoice !== 'Missing Eva Smoke Voice') throw new Error('Restart persistence failed');
       checks.push('Notebook and missing Eva preference survive process restart');
       await win.webContents.executeJavaScript(`(async () => { await showSettingsUI(); document.getElementById('startup-toggle').closest('.settings-section').scrollIntoView({block:'start'}); })()`);
-      await delay(250); fs.writeFileSync(path.join(output, label + '-system.png'), (await win.webContents.capturePage()).toPNG());
+      await delay(250); fs.writeFileSync(path.join(output, label + '-system.png'), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`closeSettings();`);
     }
     if (workflows) {
@@ -91,7 +93,7 @@ app.whenReady().then(async () => {
           const result = await saveSetting('timeFormat', '24');
           return !result.success && (await ipcRenderer.invoke('get-settings')).timeFormat === before && !document.getElementById('settings-save-error').hidden && document.getElementById('settings-saved-toast').textContent === 'Not saved';
         `);
-        await delay(400); fs.writeFileSync(path.join(output, label + '-save-error.png'), (await win.webContents.capturePage()).toPNG());
+        await delay(400); fs.writeFileSync(path.join(output, label + '-save-error.png'), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
         failedFile = null;
         await run('Settings retry saves and clears failure feedback', `
           const result = await saveSetting('timeFormat', '24');
@@ -113,7 +115,7 @@ app.whenReady().then(async () => {
           await onSaveReminder();
           return reminderContainer.classList.contains('visible') && reminderTextInput.value === 'Keep my draft' && !reminderSaveBtn.disabled && !document.getElementById('reminder-save-error').hidden && (await ipcRenderer.invoke('get-reminders')).length === 0;
         `);
-        await delay(400); fs.writeFileSync(path.join(output, label + '-reminder-error.png'), (await win.webContents.capturePage()).toPNG());
+        await delay(400); fs.writeFileSync(path.join(output, label + '-reminder-error.png'), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
         failedFile = null;
         await run('Reminder retry stores one reminder', `
           const original = speak; speak = async () => {};
@@ -257,7 +259,7 @@ app.whenReady().then(async () => {
       `);
       await delay(200);
       console.log('NOTEBOOK_UI', await win.webContents.executeJavaScript(`(() => { const el = document.getElementById('notebook-sidebar'); return { hidden: el.hidden, class: el.className, display: getComputedStyle(el).display, rectangle: el.getBoundingClientRect().toJSON(), top: document.elementFromPoint(100, 100)?.id }; })()`));
-      fs.writeFileSync(path.join(output, `${label}-notebook.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-notebook.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await run('Reminder create/edit/delete from Notebook', `
         openNotebook('reminders');
         const created = await ipcRenderer.invoke('set-reminder', { reminder: 'Smoke reminder', reminderTime: new Date(Date.now() + 3600000).toISOString() });
@@ -545,7 +547,8 @@ app.whenReady().then(async () => {
       win.show(); win.focus(); await delay(250);
       await run('Notebook shares idle animation, tint and visibility lifecycle', `
         const introduced = notebookData.introduced; notebookData.introduced = false;
-        openNotebook(); await new Promise(resolve => setTimeout(resolve, 150));
+        openNotebook();
+        for(let i=0; i<40 && !notebookAnim?.renderer.running; i++) await new Promise(resolve=>setTimeout(resolve,50));
         const oldColor = themeColor; applyThemeColor('#ff6600');
         const shared = notebookAnim instanceof AnimationManager && notebookAnim.state === AnimationState.IDLE &&
           notebookAnim.renderer.themeColor.r === 255 && notebookAnim.renderer.themeColor.g === 102 && !anim.renderer.timer;
@@ -576,10 +579,10 @@ app.whenReady().then(async () => {
           bounds.width <= document.querySelector('.settings-content').clientWidth && startup.disabled &&
           state.startupStatus.supported === false;
       `);
-      fs.writeFileSync(path.join(output, `${label}-settings.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-settings.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       for (const [section, id] of [['voice','recognition-mode-select'],['search','weather-city-input'],['system','startup-toggle']]) {
         await win.webContents.executeJavaScript(`document.getElementById('${id}').closest('.settings-section').scrollIntoView({block:'start'});`);
-        await delay(100); fs.writeFileSync(path.join(output, `${label}-settings-${section}.png`), (await win.webContents.capturePage()).toPNG());
+        await delay(100); fs.writeFileSync(path.join(output, `${label}-settings-${section}.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       }
       await win.webContents.executeJavaScript(`aiEnabled = true; aiToggle.checked = true; updateAIUI(); aiPresetSelect.value = 'openai'; updateAIProviderUI('openai'); aiToggle.closest('.settings-section').scrollIntoView({block:'start'});`);
       await run('AI reply instructions use the full column width', `
@@ -589,12 +592,12 @@ app.whenReady().then(async () => {
         const available = column.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         return Math.abs(rectangle.width - available) < 2 && rectangle.height >= 96;
       `);
-      await delay(100); fs.writeFileSync(path.join(output, label + '-settings-ai.png'), (await win.webContents.capturePage()).toPNG());
+      await delay(100); fs.writeFileSync(path.join(output, label + '-settings-ai.png'), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`aiEnabled = false; aiToggle.checked = false; updateAIUI(); closeSettings()`);
       await win.webContents.executeJavaScript(`openNotebook()`); await delay(400);
-      fs.writeFileSync(path.join(output, `${label}-1607-notebook.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-1607-notebook.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`selectNotebookPage('about')`); await delay(400);
-      fs.writeFileSync(path.join(output, `${label}-1607-about.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-1607-about.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`closeNotebook()`);
       await run('Speech failure stays readable and offers Settings without sound', `
         const originalSend = ipcRenderer.send, originalError = console.error;
@@ -619,7 +622,8 @@ app.whenReady().then(async () => {
           document.getElementById('speech-feedback-dismiss').click();
           const dismissed = feedback.hidden;
           feedback.hidden = false; document.getElementById('speech-feedback-settings').click();
-          await new Promise(resolve => setTimeout(resolve, 400));
+          for(let i=0; i<60 && document.activeElement.id !== 'recognition-mode-select'; i++)
+            await new Promise(resolve=>setTimeout(resolve,50));
           const settingsOpened = settingsContainer.classList.contains('visible') && document.activeElement.id === 'recognition-mode-select';
           closeSettings();
           return visible && dismissed && settingsOpened && plays === 0 || {visible, dismissed, settingsOpened, plays};
@@ -641,7 +645,7 @@ app.whenReady().then(async () => {
       `);
       await win.webContents.executeJavaScript(`document.getElementById('speech-feedback-message').textContent = 'Speech recognition is unavailable right now. Try again or type your question.'; document.getElementById('speech-feedback').hidden = false;`);
       await delay(400);
-      fs.writeFileSync(path.join(output, `${label}-speech-feedback.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-speech-feedback.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`document.getElementById('speech-feedback').hidden = true;`);
       await run('Orb retains source proportions across Home, reminders, timers, results and Notebook', `
         const originalSpeak = speak, originalInvoke = ipcRenderer.invoke;
@@ -684,7 +688,7 @@ app.whenReady().then(async () => {
       `);
       await win.webContents.executeJavaScript(`showReminderUI({initialText:'Review the updated interface', initialTime:formatDateTimeForInput(new Date(Date.now()+3600000))})`);
       await delay(500);
-      fs.writeFileSync(path.join(output, `${label}-reminder-orb.png`), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `${label}-reminder-orb.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       await win.webContents.executeJavaScript(`setStateIdle()`);
     }
     if (recorder) {
@@ -703,7 +707,7 @@ app.whenReady().then(async () => {
       return samples;
     };
     const visible = await sample();
-    fs.writeFileSync(path.join(output, `${label}.png`), (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(output, `${label}.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
     win.hide();
     const hidden = await sample();
     const renderer = await win.webContents.executeJavaScript(`({

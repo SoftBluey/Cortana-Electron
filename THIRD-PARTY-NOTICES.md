@@ -60,12 +60,20 @@ runtime are build tools. System dependencies are resolved by the package manager
 The Linux desktop icon is the unmodified 256-pixel image from the existing
 `assets/icon.ico` file.
 
-Both packages include a modified 27-glyph subset of Microsoft's Fluent UI System Icons,
+Both packages include a modified 29-glyph subset of Microsoft's Fluent UI System Icons,
 remapped to Cortana's icon code points. The music symbol combines two notes and
 the closed book is scaled for the Notebook button. The input font and glyph map are
 at [revision 67e6dec](https://github.com/microsoft/fluentui-system-icons/tree/67e6dec1ee956af3ab4c746a2b3bb6a2e5520a44/fonts).
 The [MIT notice](fonts/LICENSE-fluent-system-icons.txt) and the font ship together.
 The [generation script](scripts/build-icon-font.py) records the remapping.
+
+Local builds made with a Windows 10 version 1607 reference pack include the
+supplied Microsoft Segoe UI text fonts, Cortana and Segoe MDL2 symbol fonts
+with Segoe UI Soundlines and the Cortana search webfont under resources/Cortana-1607.
+The same pack supplies the taskbar ring from Explorer. The original folder
+icon and music placeholder remain optional local overrides. The Fluent System
+Icons license above does not cover these Microsoft resources. Permission to
+redistribute them has not been established.
 
 ## Windows installer
 

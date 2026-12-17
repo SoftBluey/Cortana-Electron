@@ -89,9 +89,14 @@ app.whenReady().then(async () => {
     const checkPlacement = () => {
       if (!classic || process.platform !== 'linux' || app.commandLine.getSwitchValue('ozone-platform') !== 'x11') return;
       const bounds = win.getBounds();
-      const { workArea: area } = screen.getDisplayMatching(bounds);
+      const display = screen.getDisplayMatching(bounds);
+      const area = require('../lib/linux').effectiveWorkArea(display, {
+        backend: 'x11',
+        isPrimary: display.id === screen.getPrimaryDisplay().id,
+      });
+      const expected = require('../lib/classic-bounds').classicWindowBounds({ bounds: display.bounds, workArea: area });
       if (Math.abs(bounds.x - area.x) > 2 || Math.abs(bounds.y + bounds.height - area.y - area.height) > 2 ||
-          Math.abs(bounds.width - Math.min(392, area.width)) > 2 || Math.abs(bounds.height - Math.min(640, area.height)) > 2) {
+          Math.abs(bounds.width - expected.width) > 2 || Math.abs(bounds.height - expected.height) > 2) {
         throw Error('Classic panel missed its size or anchor: ' + JSON.stringify({ bounds, area }));
       }
     };
