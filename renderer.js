@@ -148,6 +148,7 @@ const AnimationState = Object.freeze({
   SPEAKING_END: 'speaking_end',
   THINKING: 'thinking',
   WORKING: 'working',
+  AUDIO: 'audio',
   ERROR: 'error',
   HOP: 'hop',
   BOW: 'bow',
@@ -181,6 +182,7 @@ const MIANTUAN_ALIASES = {
 const MIANTUAN_SPECIALS = ['flip', 'happy', 'hop', 'wink'];
 const MIANTUAN_NEXT = {
   entrance: 'idle', resume: 'idle', listening_end: 'idle', speaking_end: 'idle',
+  calm: 'idle', audio: 'audio_end', audio_end: 'idle',
   error_start: 'error_mid', error_mid: 'error_end', error_end: 'idle',
   finished_thinking: 'idle', flip: 'idle', happy: 'idle', hop: 'idle', wink: 'idle',
 };
@@ -188,7 +190,10 @@ const MIANTUAN_FILES = Object.fromEntries([
   ...Object.keys(MIANTUAN_NEXT), 'idle', 'listening', 'speaking', 'thinking', 'thinking2',
 ].map(name => [name, `miantuan_${name}.gif`]));
 
-// miantuan_speaking1-300.pers stores its ramp-down as a separate GIF.
+// Original calm, audio and speaking sequences still stored under their extraction names.
+MIANTUAN_FILES.calm = 'b30_g0_f40.gif';
+MIANTUAN_FILES.audio = 'b43_g0_f24.gif';
+MIANTUAN_FILES.audio_end = 'b43_g1_f31.gif';
 MIANTUAN_FILES.speaking_end = 'b40_g1_f29.gif';
 
 const SPECIAL_ANIMATIONS = [
@@ -472,19 +477,36 @@ class AnimationManager {
       if (endingSpeech && this._shownState !== 'speaking') state = destination;
       state = MIANTUAN_ALIASES[state] || state;
       options = state === AnimationState.SPEAKING_END ? { nextState: destination } : {};
+      // A fast lookup can finish during the listening exit, before the cloud
+      // even appears. Change the destination without cutting that GIF short.
+      if (['listening_end', 'finished_thinking'].includes(this.state) &&
+          ['speaking', 'idle', 'error_start'].includes(state)) {
+        this._pendingNext = state;
+        return;
+      }
+      // Let a short song lookup finish its two-part animation. Only the
+      // visual handoff waits. The player card and voice are independent.
+      if (['audio', 'audio_end'].includes(this.state) && (state === 'speaking' || endingSpeech)) {
+        this._pendingNext = state;
+        return;
+      }
+      if (['speaking_end', 'audio_end', 'calm'].includes(this.state) && state === 'idle') {
+        this._pendingNext = 'idle';
+        return;
+      }
       // Only unwind a pose that actually reached the canvas. A new request
       // can interrupt these exits just like any other one-shot.
-      if (['speaking', 'idle', 'error_start', 'thinking', 'thinking2'].includes(state) &&
+      if (state === 'idle' && this._shownState === 'thinking2') {
+        state = 'calm';
+      } else if (state === 'idle' && this._shownState === 'audio') {
+        state = 'audio_end';
+      } else if (['speaking', 'idle', 'error_start', 'thinking', 'thinking2', 'audio'].includes(state) &&
           this._shownState === this.state && state !== this.state &&
           ['listening', 'thinking'].includes(this.state)) {
         options.nextState = state;
         state = this.state === 'thinking' ? 'finished_thinking' : 'listening_end';
-      } else if (state === 'idle' && ['finished_thinking', 'listening_end'].includes(this.state) &&
-                 this._pendingNext === 'speaking') {
-        this._pendingNext = 'idle';
-        return;
       }
-    } else if (state === AnimationState.WORKING) state = AnimationState.THINKING;
+    } else if (state === AnimationState.WORKING || state === AnimationState.AUDIO) state = AnimationState.THINKING;
     if (this.state === state && !this._isPlayingSpecial && !options.nextState &&
         [AnimationState.ENTRANCE, AnimationState.RESUME, AnimationState.IDLE, AnimationState.STATIC, AnimationState.LISTENING,
           AnimationState.SPEAKING, AnimationState.THINKING].includes(state)) return;
@@ -547,6 +569,7 @@ class AnimationManager {
     this._shownState = state;
     const next = options.nextState || (miantuan ? MIANTUAN_NEXT : NEXT_ANIMATION_STATES)[state];
     prefetchAnimation(!miantuan && next === AnimationState.IDLE ? files.idle_mid : files[next]);
+    if (miantuan && state === 'listening') prefetchAnimation(files.listening_end);
     if (miantuan && state === 'speaking') prefetchAnimation(files.speaking_end);
     if (miantuan && state === 'thinking') prefetchAnimation(files.finished_thinking);
 
@@ -579,7 +602,8 @@ class AnimationManager {
     if (this._pendingNext) {
       const next = this._pendingNext;
       this._pendingNext = null;
-      await this._playState(next);
+      if (completingState === AnimationState.AUDIO) await this._playState('audio_end', { nextState: next });
+      else await this._playState(next);
       return;
     }
 
@@ -1177,6 +1201,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     reminderCancelBtn = document.getElementById('reminder-cancel-btn');
 
     settingsContainer = document.getElementById('settings-container');
+    for (const toggle of settingsContainer.querySelectorAll('.toggle-switch')) {
+        toggle.dataset.on = localize('On');
+        toggle.dataset.off = localize('Off');
+        toggle.querySelector('input').setAttribute('role', 'switch');
+    }
     settingsBtn = document.getElementById('settings-btn');
     settingsBackBtn = document.getElementById('settings-back-btn');
     reminderSoundSettingInput = document.getElementById('reminder-sound-setting');
@@ -1289,14 +1318,19 @@ window.addEventListener('DOMContentLoaded', async () => {
     // Search bar event listeners
     const filters = document.getElementById('search-filters');
     const buttons = [...filters.querySelectorAll('button')];
-    const applyFilter = () => {
+    const scopes = document.getElementById('home-scopes');
+    for (const button of buttons) {
+        if (!['app', 'file', 'web'].includes(button.dataset.filter)) continue;
+        const tile = button.cloneNode(true);
+        tile.append(button.title);
+        scopes.append(tile);
+    }
+    for (const button of [...buttons, ...scopes.children]) button.onclick = () => {
         clearTimeout(blurCleanupTimer);
         searchBar.focus({ preventScroll: true });
-        void onSearchInput();
-    };
-    for (const button of buttons) button.onclick = () => {
-        searchFilter = searchFilter === button.dataset.filter ? '' : button.dataset.filter;
-        applyFilter();
+        setSearchFilter(searchFilter === button.dataset.filter ? '' : button.dataset.filter);
+        // An empty Home search chooses a category before there is a query.
+        if (searchBar.value.trim()) void onSearchInput();
     };
     filters.onkeydown = event => {
         if (event.key === 'Escape') { event.preventDefault(); searchBar.focus(); }
@@ -1330,7 +1364,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             searchIcon.src = cortanaIcon;
         }
         if (animationContainer.className === 'idle') {
-            searchBar.placeholder = localize('Type here to search');
+            if (!searchFilter) searchBar.placeholder = localize('Type here to search');
             return;
         }
         blurCleanupTimer = setTimeout(() => {
@@ -1346,7 +1380,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (speechActive) return;
         searchIcon.src = searchIconPng;
         if (animationContainer.className === 'active') setStateIdle();
-        if (animationContainer.className === 'idle') searchBar.placeholder = localize('Type here to search');
+        if (animationContainer.className === 'idle' && !searchFilter) searchBar.placeholder = localize('Type here to search');
     });
 
     let speechActive = false;
@@ -1428,8 +1462,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         micBtn.classList.add('listening');
         anim.goToState(AnimationState.LISTENING_BEGIN);
         if (recognitionEngine !== 'sherpa-onnx') playListeningSound(onSound);
-        searchBar.placeholder = '';
         hideSearchPanel();
+        searchBar.placeholder = '';
         stopSpeechVisualizer();
         renderSpeechText('');
         meterTimer = setInterval(paintSoundlines, 100);
@@ -2001,8 +2035,6 @@ async function onSearchInput(event) {
         return;
     }
     const filter = searchFilter;
-    for (const button of document.querySelectorAll('#search-filters button'))
-        button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
     const categories = await generateCategorizedResults(query, filter);
     if (generation!==searchPanelGeneration || searchBar.disabled || searchBar.value.trim() !== query) return;
     const visible = categories.map(group => ({ ...group, items: group.items.filter(item => !filter || item.type === filter) }))
@@ -2260,6 +2292,7 @@ function showSearchPanel(categories) {
                 icon.appendChild(img);
             } else {
                 icon.textContent = getIconChar(item.icon);
+                if (item.type === 'app') loadApplicationIcon(icon, item.title);
             }
 
             const content = document.createElement('div');
@@ -2310,22 +2343,47 @@ function showSearchPanel(categories) {
     }
 }
 
+async function loadApplicationIcon(icon, name) {
+    try {
+        const src = await ipcRenderer.invoke('get-application-icon', name);
+        if (!src || !icon.isConnected) return;
+        const image = new Image();
+        image.alt = '';
+        image.src = src;
+        await image.decode();
+        if (icon.isConnected) icon.replaceChildren(image);
+    } catch {
+        // Missing shortcuts and damaged icons keep the existing app glyph.
+    }
+}
+
 function getIconChar(type) {
     switch (type) {
         case 'cortana': return '\uD83D\uDD0D';
         case 'app': return '\u25A3';
         case 'folder': return '\uE8D5';
-        case 'setting': return '\u2699';
+        case 'setting': return '\uE713';
         case 'file': return '\uD83D\uDCC4';
         case 'web': return '\uD83C\uDF10';
         default: return '\u25CF';
     }
 }
 
+function setSearchFilter(filter) {
+    searchFilter = filter;
+    searchPanelQuery = '';
+    searchBar.placeholder = localize('Type here to search');
+    for (const button of document.querySelectorAll('button[data-filter]')) {
+        const selected = button.dataset.filter === filter;
+        button.setAttribute('aria-pressed', String(selected));
+        if (selected) searchBar.placeholder = button.title;
+    }
+}
+
 function hideSearchPanel() {
     ++searchPanelGeneration;
     searchPanelQuery = '';
-    searchFilter = '';
+    if (searchFilter) setSearchFilter('');
     document.getElementById('search-panel-viewport').inert = true;
     searchPanel.inert = true; document.getElementById('app-container').classList.remove('search-panel-open');
     searchPanel.classList.remove('visible');
@@ -2344,7 +2402,7 @@ function onSearchKeyDown(event) {
         (filters.querySelector('[aria-pressed="true"]') || filters.querySelector('button')).focus();
         return;
     }
-    if (searchFilter && searchBar.value.trim()) {
+    if (searchFilter) {
         if (event.key === 'Escape') {
             event.preventDefault(); hideSearchPanel(); clearSearchBar(); return;
         }
@@ -2710,7 +2768,7 @@ function closeSettings(silent = false, { switching = false, immediate = silent }
         searchBar.placeholder = localize('Type here to search');
     }
     refreshVisualActivity();
-    animationContainer.style.display = 'block';
+    animationContainer.style.display = '';
     if (!silent) {
         setStateIdle();
         settingsBtn.focus({ preventScroll: true });
@@ -3774,16 +3832,18 @@ function applySidebarAccent(enabled) {
 function applyHomeSuggestions(enabled) {
     document.getElementById('home-suggestions').checked = enabled;
     document.getElementById('home-example').hidden = !enabled;
+    document.getElementById('home-tips').hidden = !enabled;
 }
 
+const homeQuestions = [localize('What can you do?'), localize('Tell me a joke'), localize('Who are you?'),
+    localize('What song is playing?'), localize('What time is it?'), localize('Show me my day'), localize('Drumroll please')];
 let suggestionIndex = 0;
 function rotateHomeSuggestion() {
     const example = document.getElementById('home-example');
-    if (example.hidden) return;
-    const questions = [localize('What can you do?'), localize('Tell me a joke'), localize('Who are you?'),
-        localize('What song is playing?'), localize('What time is it?'), localize('Show me my day'), localize('Drumroll please')];
-    example.dataset.query = questions[suggestionIndex++ % questions.length];
-    example.textContent = '“' + example.dataset.query + '”';
+    const tips = document.getElementById('home-tips');
+    example.dataset.query = homeQuestions[suggestionIndex++ % homeQuestions.length];
+    example.querySelector('span').textContent = example.dataset.query;
+    for (const tip of tips.querySelectorAll('button')) tip.hidden = tip.dataset.query === example.dataset.query;
 }
 
 function setStateIdle() {
@@ -3794,6 +3854,8 @@ function setStateIdle() {
     resultsDisplay.classList.remove('day-summary');
     searchIcon.src = cortanaIcon;
     if (settingsContainer.classList.contains('visible')) return;
+    contentWrapper.scrollTop = 0;
+    document.getElementById('home-tips').open = false;
     if (animationContainer.className === 'idle' && document.activeElement === searchBar &&
         anim.state === AnimationState.IDLE && !anim._isPlayingSpecial && resultsDisplay.textContent) return;
     
@@ -3804,7 +3866,7 @@ function setStateIdle() {
     editingReminderId = null;
     editingReminderSound = null;
     reminderContainer.classList.remove('visible');
-    animationContainer.style.display = 'block';
+    animationContainer.style.display = '';
     contentWrapper.style.display = 'block';
 
     clearTimeout(finishSpeakingTimeout);
@@ -3857,7 +3919,9 @@ function setStateIdle() {
 }
 
 function setStateActive() {
+    if (searchFilter) hideSearchPanel();
     animationContainer.className = 'active';
+    contentWrapper.scrollTop = 0;
 }
 
 function getSearchUrl(query) {
@@ -4464,7 +4528,7 @@ function showReminderUI(options = {}) {
     document.getElementById('reminder-repeat').value = initialRecurrence || '';
     document.getElementById('reminder-save-error').hidden = true;
 
-    animationContainer.style.display = 'block';
+    animationContainer.style.display = '';
     contentWrapper.style.display = 'none';
     setStateActive();
     anim.goToState(AnimationState.IDLE);
@@ -4722,7 +4786,7 @@ async function onSaveReminder() {
     // Navigation during the write must not reopen a form or interrupt another page.
     if (!reminderContainer.classList.contains('visible')) return;
     editingReminderId = null; editingReminderSound = null;
-    reminderContainer.classList.remove('visible'); animationContainer.style.display = 'block'; contentWrapper.style.display = 'block';
+    reminderContainer.classList.remove('visible'); animationContainer.style.display = ''; contentWrapper.style.display = 'block';
     searchBar.disabled = false; searchBar.placeholder = localize('Type here to search'); clearSearchBar(); setStateActive();
     const text = wasEditing ? localize("Done. I've updated your reminder.") :
         localize('OK. I\'ll remind you to "{reminder}" on {time}.', { reminder, time: reminderDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) });
@@ -4826,6 +4890,11 @@ async function handleOpenApplication(appName, silent = false) {
 
 // Alarms are saved with the English text 'Alarm'; translate it only when shown.
 const reminderDisplayText = text => text === 'Alarm' ? localize('Alarm') : text;
+function reminderSchedule(reminder) {
+    const recurrence = { daily: localize('daily'), weekdays: localize('weekdays'), weekly: localize('weekly') }[reminder.recurrence] || reminder.recurrence;
+    const date = new Date(reminder.time).toLocaleString(CortanaI18n.locale(), formatReminderListOptions());
+    return recurrence ? `${date} · ${recurrence}` : date;
+}
 async function showReminders() {
     const reminders = await ipcRenderer.invoke('get-reminders');
     resultsDisplay.innerHTML = '';
@@ -4863,8 +4932,7 @@ async function showReminders() {
 
             const time = document.createElement('span');
             const reminderDate = new Date(reminder.time);
-            const recurrence = { daily: localize('daily'), weekdays: localize('weekdays'), weekly: localize('weekly') }[reminder.recurrence] || reminder.recurrence;
-            time.textContent = reminderDate.toLocaleString(CortanaI18n.locale(), formatReminderListOptions()) + (reminder.recurrence ? ` · ${recurrence}` : '');
+            time.textContent = reminderSchedule(reminder);
             time.className = 'reminder-time';
 
             textContainer.appendChild(text);
@@ -5277,7 +5345,7 @@ function musicAction(label, cancel = false) {
 
 async function showNowPlaying() {
     const generation = assistantRequestGeneration;
-    anim.goToState(AnimationState.WORKING);
+    anim.goToState(AnimationState.AUDIO);
     const progress = document.createElement('p');
     progress.className = 'now-playing-status';
     progress.textContent = localize('Checking what’s playing…');
@@ -6517,7 +6585,7 @@ function setupFirstRun() {
         onVisibility: visible => {
             document.body.classList.toggle('first-run-visible', visible);
             animationContainer.inert = reminderContainer.inert = visible;
-            animationContainer.style.display = visible ? 'none' : 'block';
+            animationContainer.style.display = visible ? 'none' : '';
             searchBar.disabled = micBtn.disabled = visible;
             ipcRenderer.send('set-settings-visibility', visible);
             refreshVisualActivity();
@@ -6629,13 +6697,17 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     document.getElementById('notebook-title').textContent = notebookTitles[page];
     document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? localize('Back to Cortana') : localize('Back to Notebook'));
     document.getElementById('notebook-intro').hidden = page !== 'overview';
+    document.getElementById('reminder-tools').hidden = page !== 'reminders';
     document.getElementById('notebook-save-status').hidden = ['overview', 'reminders', 'day'].includes(page);
     refreshVisualActivity();
     if (page === 'overview' && notebookAnim && !notebookAnim.state) notebookAnim.goToState(AnimationState.IDLE).catch(error => console.warn('Notebook orb could not be loaded:', error.message));
     document.querySelector('.notebook-content').scrollTop = 0;
     if (animate && changed) enterPaneContent(document.getElementById('notebook-sidebar'), page === 'overview');
     if (focus) document.getElementById('notebook-back').focus({ preventScroll: true });
-    if (page === 'reminders') renderNotebookReminders();
+    if (page === 'reminders') {
+        document.getElementById('notebook-reminder-error').hidden = true;
+        renderNotebookReminders();
+    }
     if (page === 'collections') renderCollections();
 }
 // A collection opens inside the Collections page, so Back and Escape leave it before they leave the page.
@@ -6876,16 +6948,24 @@ async function renderNotebookReminders() {
         const reminders = await ipcRenderer.invoke('get-reminders');
         list.replaceChildren();
         if (!reminders.length) { const text = document.createElement('p'); text.textContent = localize('No upcoming reminders.'); list.appendChild(text); }
-        for (const reminder of reminders) {
+        for (const reminder of reminders.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
             const row = document.createElement('div'); row.className = 'notebook-reminder';
-            const text = document.createElement('span'); text.textContent = `${reminderDisplayText(reminder.text)} — ${new Date(reminder.time).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions())}`;
+            const text = document.createElement('span');
+            text.textContent = reminderDisplayText(reminder.text);
+            const time = document.createElement('time');
+            time.dateTime = reminder.time;
+            time.textContent = reminderSchedule(reminder);
+            text.append(time);
             const edit = document.createElement('button'); edit.className = 'notebook-delete'; edit.textContent = localize('Edit');
             edit.onclick = () => { closeNotebook(); showReminderUI({ id: reminder.id, initialText: reminder.text, initialTime: formatDateTimeForInput(new Date(reminder.time)), initialSound: reminder.sound, initialRecurrence: reminder.recurrence }); };
             const remove = document.createElement('button'); remove.className = 'notebook-delete'; remove.textContent = localize('Delete');
             remove.setAttribute('aria-label', localize('Delete {name}', { name: reminderDisplayText(reminder.text) }));
             remove.onclick = async () => {
                 const status = document.getElementById('notebook-reminder-error');
-                if (await deleteReminder(reminder.id, remove, status)) { await renderNotebookReminders(); document.getElementById('notebook-add-reminder').focus(); }
+                if (!await deleteReminder(reminder.id, remove, status)) return;
+                await renderNotebookReminders();
+                if (notebookPage === 'reminders' && document.getElementById('notebook-sidebar').classList.contains('visible'))
+                    document.getElementById('notebook-add-reminder').focus();
             };
             row.append(text, edit, remove); list.appendChild(row);
         }
@@ -6910,7 +6990,7 @@ function openNotebook(page = 'overview') {
     ipcRenderer.send('set-settings-visibility', true);
     searchBar.disabled = true;
     refreshVisualActivity();
-    renderTodos(); renderNotebookReminders();
+    renderTodos();
     document.getElementById('notebook-back').focus({ preventScroll: true });
     clearTimeout(blurCleanupTimer);
 }
@@ -6975,8 +7055,17 @@ async function setupNotebookAndSystemControls() {
         applyHomeSuggestions(result.success ? enabled : !enabled);
         target.disabled = false;
     };
-    document.getElementById('home-example').onclick = event => {
-        searchBar.value = event.currentTarget.dataset.query || localize('What can you do?');
+    for (const query of homeQuestions) {
+        const tip = document.createElement('button');
+        tip.dataset.query = tip.textContent = query;
+        document.getElementById('home-tips').append(tip);
+    }
+    rotateHomeSuggestion();
+    document.getElementById('home-commands').onclick = event => {
+        const button = event.target.closest('button');
+        if (!button || isBusy || searchBar.disabled) return;
+        hideSearchPanel();
+        searchBar.value = button.dataset.query;
         onSearch();
     };
     const tabs = [...document.querySelectorAll('.notebook-tabs button')];

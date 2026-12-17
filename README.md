@@ -19,51 +19,70 @@ So, I decided to try and work on bringing Cortana back, the way I remember.
 
 ## Getting started
 
-Choose a package from the [latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest). Windows and Linux downloads are for **x64** (also called **amd64** or **x86_64**) and include the English speech models. Windows 11 x64 is the primary tested desktop. Windows 10 and Windows on ARM still need independent testing. ARM64 is outside the release targets. The pinned Electron runtime no longer provides 32-bit x86 builds for [Linux](https://www.electronjs.org/blog/linux-32bit-support) or [Windows](https://www.electronjs.org/blog/electron-44-0#removed-windows-32-bit-and-linux-32-bit-arm-support).
+[Download the latest release](https://github.com/SoftBluey/Cortana-Electron/releases/latest) for your computer.
 
-On Windows, run the unsigned **Setup `.exe`**, then open **Cortana Electron** from the Start Menu. On Linux, use the [DEB, RPM or AppImage instructions](#cortana-on-linux). See the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for the test coverage of each release.
+- **Windows 10 or 11** — Run the **Setup .exe**, then open **Cortana Electron** from the Start menu. The installer is unsigned, so Windows may ask you to confirm before it opens.
+- **Linux** — Choose the [DEB, RPM or AppImage](#cortana-on-linux) for your distribution.
 
-The welcome tour lets you choose a voice service, listening sounds, ringing and Home suggestions. Try a joke or ask the time, then give Cortana a name to call you and a city for weather. You can skip setup. If you finished or skipped the previous tour, only the two new pages appear once. You can revisit it under **Settings → System → Take a tour**.
+The downloads are for 64-bit Intel and AMD computers (x64). There’s no 32-bit or ARM64 build.
+
+Once you’ve opened Cortana, try asking her “What can you do?” You can type it or click the microphone and ask her yourself. English speech works straight away. You don’t need an AI account.
+
+The welcome tour lets you pick a voice, try a command and tell Cortana what to call you. You can skip it and come back later under **Settings → System → Take a tour**.
+
+<details>
+<summary>How do I check my download?</summary>
 
 To verify a download, compare its SHA-256 with the entry for the same filename in `SHA256SUMS.txt`. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\Cortana-Electron-Setup-VERSION.exe` with the version from the file. On Linux, put the manifest next to the download and run `sha256sum -c --ignore-missing SHA256SUMS.txt`. Look for `OK` next to your downloaded file.
 
+</details>
+
 ## Features
 
-**Talking to Cortana.** Type in the search box or click the microphone to speak. On Windows x64, Local speech is the default recognizer. It works offline and the microphone audio stays on your computer. English works out of the box. For Spanish, German, French, Dutch or Polish, choose that language in Settings, then select **Download speech model** under **Settings → Voice** (a one-time download of about 682 MB). Pick your microphone under **Settings → Voice**. For hands-free use, turn on **“Hey Cortana”**, say the wake phrase, then give your command when the listening window appears. Wake listening is off by default. If you switch to Windows online dictation, Microsoft may receive your speech.
+### Talking to Cortana
 
-**Spoken replies.** Cortana uses Microsoft Edge Neural voices by default. These need an internet connection because the reply text goes to the speech service. For an offline voice such as Microsoft Zira, choose **Windows (offline)** under **Spoken replies**. The voices you see depend on what Windows has installed. The **Speaker** setting lets you choose where you hear Cortana’s replies, chimes and alerts.
+**Languages.** Cortana speaks English, Spanish, German, French, Dutch and Polish. She’ll use your computer’s language unless you pick another one in **Settings → Personalisation → Language**. You can type in any of them straight away. To speak to her in a language other than English, go to **Settings → Voice → Download speech model**. It’s a one-time download of about 682 MB.
 
-**Home.** Click a suggested question to try it. The example changes when you return to Home. To hide it, turn off **Show command suggestions on Home** in **Settings → Personalisation**.
+**Listening.** Choose your microphone in **Settings → Voice**. Local speech works offline and keeps the audio on your computer. If you’d like to talk to Cortana hands-free, turn on **Hey Cortana**. Say her name and wait for the little listening window before you ask your question. Wake listening is off by default. If you choose Windows online dictation, Microsoft may receive your speech.
 
-**Search.** Type part of a name and choose **Folders** in the row above the search box. You can also narrow results to apps, settings, documents, photos, videos, music or the web. Click the selected icon again to clear the filter. Cortana checks Desktop, Documents, Downloads, Music, Pictures and Videos and a few levels inside them. The scan has a work limit, so large folders can have more matches. On Windows, optional Everything integration can search your wider index.
+**Spoken replies.** By default, Cortana sends the text of her replies to Microsoft’s Edge voice service to read aloud. If you’d rather use an offline voice like Zira, choose **Windows (offline)** under **Spoken replies**. The list depends on which voices you have installed. You can also pick a **Speaker** for replies, chimes and alerts.
+
+### Make her your own
+
+**Home.** Click a suggested question to try it, or choose **See all tips** to browse the other examples. The suggestion changes when you return to Home. To hide the examples, turn off **Show command suggestions on Home** in **Settings → Personalisation**. Choose **Apps**, **Documents** or **Web** to narrow your search before typing. Click the same button again or press Esc to clear the filter.
+
+**Search.** Try typing part of an app’s name. You’ll see its icon when Cortana can find it. The row above the search box lets you narrow results to apps, settings, documents, folders, photos, videos, music or the web. Cortana looks a few folders deep in Desktop, Documents, Downloads, Music, Pictures and Videos. She may miss files in very large folders. On Windows, you can also connect Everything to search its index.
 
 **Sidebar.** I’ve kept the dark Windows 10 sidebar as the default. Turn on **Use accent colour on the sidebar** in **Settings → Personalisation** for a tint that follows Cortana’s theme.
 
-**Orb skin.** I kept Cortana’s ring as the default. Under **Settings → Personalisation → Orb skin**, you can switch to Miantuan, a little face that turns into a cloud while she thinks. Both skins use your theme colour and appear in Notebook and Collections too. Click Miantuan while she’s idle to see her wink, hop, flip or do a happy bounce.
+**Orb skin.** I kept Cortana’s ring as the default. Under **Settings → Personalisation → Orb skin**, you can switch to Miantuan, a little face that turns into a cloud while she thinks and puts on headphones when you ask what’s playing. Both skins use your theme colour and appear in Notebook and Collections too. Click Miantuan while she’s idle to see her wink, hop, flip or do a happy bounce.
+
+### Keeping track of things
 
 **Notebook and My day.** The Notebook keeps your notes, tasks and named lists on this computer. You can add groceries by voice, have Cortana read the list back, then check things off in the Notebook. Open **My day** for today’s reminders, unfinished items and running timers together. In the Notebook, **Organizer** has shortcuts for adding tasks and reminders. **Manage Skills** takes you to the settings for voice, search, weather, custom actions, notifications and AI.
 
 **Collections.** Choose the books icon on the left or open **Notebook → Collections**. Start with Books, Movies & TV, Recipes, Restaurants or Shopping, or give your collection a name of your own. Save a title with an optional note and link. Choose **Add reminder** on an item to set a time. You can edit or remove it there or in Reminders. Removing the item itself leaves its scheduled reminder in Reminders. Links open in your browser. Collections stay on this computer. Cortana doesn't read your browsing history or sync your collections.
 
-**Reminders and timers.** Set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
+**Reminders and timers.** Open **Notebook → Reminders** to see what's coming up, with the next reminder first. Choose **Add reminder** at the bottom to set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
 
-**Around the desktop.** Cortana can open apps, look up the time in another city, do arithmetic and check the weather, now or for tonight, tomorrow, the weekend or a day in the coming week. She can change the volume of your default playback device and ask the current player to pause, resume or skip a track if the player supports it. Record an **Assistant keyboard shortcut** in Settings to bring her up from another app. Enable **Shortcut starts listening** if you want to speak as soon as you press it.
+### Around the desktop
 
-**Startup and background operation.** Turn on **Start with Windows** in the installed app to launch quietly in the notification area when you sign in. The background preference controls what happens when you dismiss Cortana. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
+**Music.** Click the music note or ask “What song is playing?” Cortana shows you the song, artist and album art if your player shares them. Try “skip this song” or use the playback buttons. She can tell you what’s playing on your computer, but she can’t identify a song playing across the room.
+
+**Shortcuts.** Record an **Assistant keyboard shortcut** in Settings to bring Cortana up from another app. Turn on **Shortcut starts listening** to speak as soon as you press it.
+
+**Keeping Cortana running.** Turn on **Start with Windows** in the installed app to have her ready when you sign in. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
 
 **Search and optional AI.** DuckDuckGo results appear inside Cortana. The browser search engine setting applies when you send a search to your browser. Built-in commands work without an AI account. If you want AI replies for other questions, connect an OpenAI-compatible provider in Settings or choose a local server such as Ollama or LM Studio. Questions handled by AI go to the provider you select. Search suggestions can send what you type to Google before you submit it. See the [privacy notes](PRIVACY.md) for details on speech, search, weather and other online features.
 
-**Music.** Click the music note or ask “What song is playing?” to see the current player, song, artist and album art when shared by Windows media sessions or Linux MPRIS. Try “skip this song” or use the playback buttons. This reads the player on your computer. It can't identify a song playing across the room.
+**Updates.** When a new version is available, you’ll see it above the search box. If you dismiss the notice, you can still find it under **Settings → System**. On Windows, choose **Download and install** to have Cortana download and verify the installer from GitHub. You finish the update in Setup. You can also choose **Open update page** to get the download yourself. On Linux, updates open the release page.
 
-**Updates.** Cortana checks GitHub for stable releases shortly after launch and every six hours while running. A quiet notice above the search box shows the new version. Dismiss it to hide that version’s notice. You can still open **Settings → System** to check again, open the release page or copy its link into your browser. On Windows x64, **Download and install** downloads Setup from the project's GitHub release, checks its size and SHA-256 against the release metadata and opens the unsigned installer. You finish the installation in Setup. **Open update page** remains available and is the usual path on Linux.
-
-**Languages.** Cortana speaks English, Spanish, German, French, Dutch and Polish. She follows your system language, or pick one under **Settings → Personalisation → Language**. Replies, messages, typed and spoken commands work in each language, and the Edge voice switches to one for that language unless you chose a voice yourself. Spoken commands outside English need the one-time speech model download in Voice settings. You can [contribute a translation](CONTRIBUTING.md#translations) through GitHub.
+Want to help Cortana speak another language? [Here’s how to contribute a translation.](CONTRIBUTING.md#translations)
 
 ## Things to try
 
 - “Create a shopping list”, then “add milk to my shopping list”.
 - “Create a recipes collection”, then “save banana bread to my recipes collection”. Try “remind me about banana bread in my recipes collection tomorrow at 5 pm” in English and confirm the time.
-- “Could you put fresh milk on my shopping list?”
 - “Remind me to call Jo tomorrow at seven thirty PM.”
 - “Timer for half an hour” or “set a timer for two minutes and thirty seconds”.
 - “Turn the volume to seventy-five percent” or “skip to the next track”.
@@ -71,7 +90,6 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 - “Set a five minute timer named tea”. Later, ask “show timers”.
 - “What time is it in Tokyo?”, “weather in Chicago” or “what’s the weather tomorrow?”
 - Type `4+4` or ask “what is four plus four?”
-- “Pause music” or “set volume to 30 percent”.
 - “Air quality in Delhi”, or just “air quality” for your saved weather city.
 
 ## Known limitations and troubleshooting
@@ -88,7 +106,7 @@ The interface uses HTML, CSS and vanilla JavaScript inside [Electron](https://ww
 
 ## Build it yourself
 
-For the tested Windows 11 x64 setup, install [Node.js](https://nodejs.org/) **22.12 or newer** and Git, then run these commands in a terminal.
+On Windows, install [Node.js](https://nodejs.org/) **22.12 or newer** and Git, then run these commands in a terminal.
 
 ```sh
 git clone https://github.com/SoftBluey/Cortana-Electron
@@ -103,13 +121,9 @@ See the [contributor guide](CONTRIBUTING.md) for development checks and speech t
 
 ## Cortana on Linux
 
-Linux x64 is a secondary platform. Cortana uses the same typed commands, Notebook,
-reminders, timers, search and optional AI features. Use an X11 desktop or a Wayland
-session with XWayland for the classic corner placement and global shortcut. Under
-Wayland with XWayland available, Cortana relaunches using X11 unless you choose an
-explicit Electron display backend with `--ozone-platform`.
+You can use the same commands, Notebook, reminders, timers, search and optional AI on Linux. For the classic corner window and global shortcut, use X11 or a Wayland desktop with XWayland. Cortana normally selects XWayland when it’s available. On native Wayland, use the movable window.
 
-The package checks cover Ubuntu 24.04 and 26.04, Debian 13, Fedora 45 and openSUSE Leap 16.0 routinely. The full release matrix also checks Arch Linux, openSUSE Tumbleweed, Debian 12, Ubuntu 26.10, AlmaLinux 9 and Linux Mint 22.3 (Cinnamon live userspace). These exercises use clean x64 Linux userspaces and a virtual X11 display. Separate Ubuntu probes cover normal AppImage FUSE startup and a headless Weston Wayland launch. See the [test scope](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks) and the release notes for the results on the shipped packages.
+See [Linux verification](CONTRIBUTING.md#linux-development-builds-and-compatibility-checks) for the distributions we check and the [release notes](https://github.com/SoftBluey/Cortana-Electron/releases) for each version.
 
 ### Install the DEB or RPM
 
@@ -136,34 +150,19 @@ chmod +x Cortana-Electron-VERSION.AppImage
 ./Cortana-Electron-VERSION.AppImage
 ```
 
-Replace `VERSION` with the version in the filename. The AppImage needs an
-Electron-compatible desktop and a host policy that permits Chromium to use
-unprivileged user namespaces. If FUSE mounting is unavailable, use
-`APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. To remove the AppImage, first turn off **Start at sign-in** if you enabled it, then quit Cortana and delete the AppImage file. Chromium's global sandbox
-must stay enabled. Cortana's own local renderer currently runs with
-`sandbox: false`, context isolation and a named preload bridge.
+Replace `VERSION` with the version in the filename. If FUSE is unavailable, put `APPIMAGE_EXTRACT_AND_RUN=1` before the launch command. If Ubuntu blocks startup, see [Ubuntu AppImage startup](#ubuntu-appimage-startup). Keep Chromium’s sandbox enabled.
 
-- **Speech recognition.** Local speech handles dictation and optional **Hey Cortana**.
-  Microphone audio is processed on your computer. A recognized command can still
-  use web services or the configured AI provider. Native capture requires glibc 2.34
-  or newer and uses PulseAudio or PipeWire's PulseAudio compatibility, with ALSA
-  as a fallback. Wake listening is off by default.
-- **Spoken replies.** Edge voices send reply text to Microsoft's service. The offline
-  system-voice option uses Speech Dispatcher and a locally installed voice such as
-  eSpeak NG. Local voice playback uses the system default output. Windows Eva and
-  Windows recognition are available in the Windows version. On an Ubuntu 26.10
-  VM, Speech Dispatcher 0.12.1 played replies through PipeWire's PulseAudio
-  compatibility server without reporting completion. Selecting Speech Dispatcher's
-  native PipeWire backend (`AudioOutputMethod "pipewire"`) worked in an isolated
-  test on that VM.
-- **Desktop tools.** App launching uses GIO and detected desktop entries. Volume
-  uses `pactl` from `pulseaudio-utils`, which the `.deb` installs. Media controls need
-  `dbus-send` and an MPRIS player. Lock, power
-  and sign-out use the available systemd services. To start at sign-in, put the
-  AppImage in its permanent location before enabling the XDG autostart entry.
-  Everything search and Windows accent following are Windows features.
+Move the AppImage somewhere you’ll keep it before turning on **Start at sign-in**. To remove it, turn that setting off, quit Cortana and delete the file.
 
-Tray, sign-in, display scaling and audio behavior depend on your desktop and hardware. The automated checks use virtual audio and cover a limited set of display configurations. Microphones, Bluetooth, GPUs and other Wayland compositors need their own checks. The cross-platform icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
+### Sound and desktop controls on Linux
+
+- **Microphone.** Local speech and “Hey Cortana” use PulseAudio or PipeWire’s PulseAudio support, with ALSA as a fallback. You’ll need glibc 2.34 or newer.
+- **Offline replies.** Install Speech Dispatcher and a voice such as eSpeak NG. Replies use your default speaker. If Speech Dispatcher keeps waiting after a reply on Ubuntu 26.10, try its native PipeWire setting (`AudioOutputMethod "pipewire"`).
+- **Desktop controls.** Cortana opens apps with GIO. Volume needs `pactl` from `pulseaudio-utils`. Music controls need `dbus-send` and a player that supports MPRIS. Lock, power and sign-out depend on the systemd services on your desktop. Everything search, Windows accent colours, Eva and Windows speech recognition are Windows features.
+
+Tray behaviour, sign-in, display scaling, Bluetooth and microphone support can vary by desktop and hardware.
+
+The cross-platform icon fallback is a modified subset of Microsoft's MIT-licensed [Fluent UI
 System Icons](https://github.com/microsoft/fluentui-system-icons). The [license
 text](fonts/LICENSE-fluent-system-icons.txt) accompanies the font.
 

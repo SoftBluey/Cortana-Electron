@@ -5,6 +5,7 @@ const {
   screen,
   ipcMain,
   shell,
+  nativeImage,
   Notification,
   Tray,
   Menu,
@@ -285,6 +286,10 @@ let systemSuspended = false;
 let lastHiddenTime = 0;
 
 let applicationCache = new Map();
+const { applicationIcons, windowsIcon, linuxIcon } = require('./lib/application-icons');
+const appIcons = applicationIcons(file => isLinux
+  ? linuxIcon(file, linux.applicationFolders())
+  : windowsIcon(file, { app, shell, nativeImage }));
 let lastAppScanTime = 0;
 
 let reminders = [];
@@ -1251,6 +1256,7 @@ async function findApplicationsIn(folder) {
 }
 
 async function scanApplications() {
+  appIcons.clear();
   if (isLinux) {
     applicationCache = await linux.scanApplications();
     lastAppScanTime = Date.now();
@@ -1858,6 +1864,8 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     }
     return matchingApps;
   });
+
+  ipcMain.handle('get-application-icon', (event, name) => appIcons.get(applicationCache, name));
 
   ipcMain.handle("search-applications", async (event, query) => {
     if (typeof query !== 'string' || !query.trim() || query.length > 256) return [];

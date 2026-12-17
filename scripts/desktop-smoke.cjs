@@ -101,6 +101,7 @@ app.whenReady().then(async () => {
         ] };
         if (channel === 'media-control') { status = args[0] === 'pause' ? 5 : 4; return {success:true}; }
         if (channel === 'search-applications') return ['Calculator','Calendar'];
+        if (channel === 'get-application-icon') return args[0] === 'Calculator' ? cortanaIcon : null;
         if (channel === 'search-files') return [{folder:true,name:'Calculations',path:'/Documents/Calculations'},
           {name:'Calendar.pdf',path:'/Documents/Calendar.pdf'}];
         if (channel === 'search-suggestions') return ['calculator online'];
@@ -111,6 +112,119 @@ app.whenReady().then(async () => {
     mockDesktop();
   `);
   await shot('home');
+  assert.equal(await js(`
+    setSearchFilter('setting');
+    searchBar.value = isLinux ? 'settings' : 'display';
+    await onSearchInput();
+    const icon = searchPanel.querySelector('[data-type=setting] .search-panel-item-icon');
+    const ok = icon?.textContent === '\\uE713' && getComputedStyle(icon).fontSize === '32px' &&
+      getComputedStyle(icon).fontFamily.includes('Cortana Icons');
+    clearSearchBar();
+    hideSearchPanel();
+    return ok;
+  `), true, 'Settings results use the same full-size glyph as the sidebar');
+  if (!classic) {
+    win.setContentSize(368, 480);
+    await js("document.querySelector('.idle-greeting').textContent = 'Hello! ' + 'A'.repeat(160);");
+    await shot('home-short');
+    assert.equal(await js(`
+      contentWrapper.scrollTop = contentWrapper.scrollHeight;
+      return contentWrapper.scrollTop > 0 && contentWrapper.scrollWidth === contentWrapper.clientWidth &&
+        id('home-tips').getBoundingClientRect().bottom <= id('home-actions').getBoundingClientRect().top;
+    `), true, 'Short windows can scroll through long custom greetings without covering search');
+    win.setContentSize(expected.width, expected.height);
+    await js("document.querySelector('.idle-greeting').textContent = getIdleMessage(); contentWrapper.scrollTop = 0;");
+    await pause(350);
+  }
+  assert.equal(await js(`
+    const tiles = [...id('home-scopes').children];
+    if (tiles.map(b => b.dataset.filter).join() !== 'app,file,web') return false;
+    for (const tile of tiles) {
+      const type = tile.dataset.filter;
+      if (type === 'web' && !navigator.onLine) continue;
+      tile.click();
+      if (!tile.offsetWidth || document.activeElement !== searchBar || searchBar.placeholder !== tile.title) return false;
+      searchBar.value = 'cal';
+      await onSearchInput();
+      if (!allPanelItems.length || allPanelItems.some(item => item.el.dataset.type !== type)) return false;
+      searchBar.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+      if (searchFilter || searchBar.value || document.querySelector('[data-filter][aria-pressed=true]')) return false;
+    }
+    tiles[0].click();
+    tiles[0].click();
+    return !searchFilter && searchBar.placeholder === 'Type here to search';
+  `), true, 'Home categories share the search filters and clear with Escape or a second click');
+  await js("id('home-tips').querySelector('summary').click();");
+  await shot('tips');
+  assert.equal(await js(`
+    const tips = [...id('home-commands').querySelectorAll('button')].filter(b => b.offsetWidth);
+    if (tips.length !== new Set(tips.map(b => b.dataset.query)).size ||
+        !tips.every(b => wouldCommandMatch(b.dataset.query))) return false;
+    contentWrapper.scrollTop = contentWrapper.scrollHeight;
+    if (tips.at(-1).getBoundingClientRect().bottom > id('home-actions').getBoundingClientRect().top) return false;
+    tips.find(b => b.dataset.query === 'What can you do?').click();
+    await pauseTest(350);
+    return resultsDisplay.textContent.includes('show me my day') && !id('home-actions').offsetWidth;
+  `), true, 'Tips offer distinct commands and open a real answer');
+  await shot('answer');
+  await js(`
+    displayAndSpeak('A long answer. '.repeat(90) + '\\n' + 'x'.repeat(160) + ' End.', () => {}, { showWebLink:true });
+    await pauseTest(350);
+  `);
+  assert.equal(await js(`
+    const reply = resultsDisplay.firstElementChild;
+    if (reply.scrollWidth > reply.clientWidth || resultsDisplay.scrollHeight > resultsDisplay.clientHeight ||
+        contentWrapper.scrollHeight <= contentWrapper.clientHeight || contentWrapper.scrollTop) return false;
+    contentWrapper.scrollTop = contentWrapper.scrollHeight;
+    const bottom = contentWrapper.getBoundingClientRect().bottom;
+    return reply.getBoundingClientRect().bottom <= bottom && id('web-link').getBoundingClientRect().bottom <= bottom &&
+      bottom <= document.querySelector('.search-container').getBoundingClientRect().top;
+  `), true, 'The last line of a long reply and its web link scroll above the input');
+  await shot('answer-end');
+  await js("id('navigation-home').click(); await pauseTest(350);");
+  assert.equal(await js(`
+    if (contentWrapper.scrollTop || id('home-tips').open) return false;
+    id('notebook-btn').click();
+    const open = () => document.querySelector('[data-page="reminders"]').click();
+    open();
+    id('notebook-back').click();
+    if (id('reminder-tools').offsetHeight) return false;
+    open();
+    const bar = id('reminder-tools');
+    const sidebar = id('notebook-sidebar');
+    const anchored = () => Math.abs(bar.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom) < 1;
+    if (!anchored()) return false;
+    const start = performance.now();
+    while (performance.now() - start < 400) {
+      await new Promise(requestAnimationFrame);
+      if (!anchored()) return false;
+    }
+    return id('notebook-reminder-list').textContent.includes('No upcoming reminders.');
+  `), true, 'Reminder actions stay at the bottom through interrupted navigation and every entrance frame');
+  await shot('reminders-empty');
+  await js(`
+    const invoke = ipcRenderer.invoke;
+    try {
+      ipcRenderer.invoke = async key => key === 'get-reminders' ? Array.from({length:12}, (_, i) => ({
+        id: i, text: i ? 'Check the shopping list' : 'Call Jo about the weekend plans ' + 'x'.repeat(50),
+        time: new Date(Date.now() + (i+1)*3600000).toISOString(), recurrence: i ? null : 'weekly'
+      })) : invoke(key);
+      await renderNotebookReminders();
+    } finally { ipcRenderer.invoke = invoke; }
+  `);
+  await shot('reminders');
+  assert.equal(await js(`
+    const scroller = document.querySelector('.notebook-content');
+    scroller.scrollTop = scroller.scrollHeight;
+    if (!scroller.scrollTop || scroller.scrollWidth > scroller.clientWidth ||
+        !id('notebook-reminder-list').textContent.includes('weekly') ||
+        id('notebook-reminder-list').getBoundingClientRect().bottom > id('reminder-tools').getBoundingClientRect().top) return false;
+    id('notebook-add-reminder').click();
+    const ready = reminderContainer.classList.contains('visible') && document.activeElement === reminderTextInput;
+    reminderCancelBtn.click();
+    await pauseTest(400);
+    return ready && id('home-actions').offsetHeight > 0;
+  `), true, 'Long reminders scroll clear of Add reminder, which opens the focused editor');
   const hoverMic = async () => {
     win.webContents.sendInputEvent({ type:'mouseMove', x:expected.width-20, y:expected.height-20 });
     await pause(150);
@@ -145,10 +259,32 @@ app.whenReady().then(async () => {
       before !== getComputedStyle(nav).backgroundColor && (await cortana.getSettings()).useSidebarAccent;
   `), true, 'Sidebar accent is independent of the orb');
   await shot('accent');
+  await js(`
+    await showSettingsUI();
+    id('home-suggestions').closest('.setting-item').scrollIntoView({ block: 'start' });
+    id('home-suggestions').focus({preventScroll:true});
+  `);
+  await shot('switches');
   assert.equal(await js(`
-    id('home-suggestions').click(); await pauseTest(200);
-    return id('home-example').hidden && !(await cortana.getSettings()).showHomeSuggestions;
-  `), true, 'Home switch');
+    const pane = document.querySelector('.settings-content');
+    return pane.scrollWidth <= pane.clientWidth && [...pane.querySelectorAll('.toggle-switch')].every(toggle => {
+      if (!toggle.offsetWidth) return true;
+      const input = toggle.querySelector('input');
+      const track = toggle.querySelector('.slider').getBoundingClientRect();
+      const label = toggle.previousElementSibling.getBoundingClientRect();
+      return track.width === 44 && track.height === 20 && label.bottom <= track.top &&
+        Math.abs(label.left - track.left) < 1 && getComputedStyle(toggle, '::after').content.includes(input.checked ? 'On' : 'Off');
+    });
+  `), true, 'Switch tracks and state labels fit below their captions');
+  for (const type of ['keyDown','keyUp']) win.webContents.sendInputEvent({type, keyCode:'Space'});
+  assert.equal(await js(`
+    for (let i=0; i<50 && !id('home-example').hidden; ++i) await pauseTest(40);
+    const off = getComputedStyle(id('home-suggestions').parentElement, '::after').content.includes('Off');
+    closeSettings();
+    await pauseTest(350);
+    return off && id('home-example').hidden && id('home-tips').hidden && id('home-scopes').offsetWidth > 0 &&
+      !(await cortana.getSettings()).showHomeSuggestions;
+  `), true, 'Space toggles the Home switch, changes its state label and saves the setting');
   await js("searchBar.focus(); searchBar.value='cal'; await onSearchInput();");
   await shot('search');
   assert.equal(await js(`
@@ -162,6 +298,9 @@ app.whenReady().then(async () => {
   `), true, 'Search reaches its final position');
   assert.equal(await js(`
     if (!allPanelItems[0].el.textContent.includes('Calculator')) return false;
+    const [app, fallback] = searchPanel.querySelectorAll('[data-type=app] .search-panel-item-icon');
+    if (app.querySelector('img')?.offsetWidth !== 32 || getComputedStyle(app, '::before').content !== 'none' ||
+        fallback.querySelector('img') || !fallback.textContent) return false;
     document.querySelector('[data-filter="folder"]').click(); await pauseTest(100);
     return allPanelItems.length===1 && allPanelItems[0].el.dataset.type==='folder';
   `), true, 'Folder filter');

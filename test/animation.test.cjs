@@ -160,6 +160,62 @@ test('Miantuan finishes listening and thinking before speaking, then returns to 
   assert.equal(await expectFile('idle'), 'loop');
 });
 
+test('a fast answer or cancellation redirects the same Miantuan listening exit', async () => {
+  for (const cancelled of [false, true]) {
+    const { result, states, pending, playback } = manager();
+    result.setSkin('miantuan');
+    const listening = result.goToState(states.LISTENING_BEGIN);
+    pending[0].resolve(); await listening;
+    const lookup = result.goToState(states.THINKING);
+    assert.equal(pending[1].file, 'miantuan_listening_end.gif');
+    // The answer can arrive even before the exit has finished decoding.
+    await result.goToState(states.SPEAKING_BEGIN);
+    pending[1].resolve(); await lookup;
+    if (cancelled) await result.goToState(states.TRANSITION_TO_IDLE);
+    assert.equal(pending.length, 2);
+    playback[1]();
+    assert.equal(pending[2].file, cancelled ? 'miantuan_idle.gif' : 'miantuan_speaking.gif');
+    pending[2].resolve();
+  }
+});
+
+test('Miantuan plays both audio parts on quick media checks and never revives finished speech', async () => {
+  for (const short of [true, false]) {
+    const { result, states, pending, playback } = manager();
+    result.setSkin('miantuan');
+    const audio = result.goToState(states.AUDIO);
+    assert.equal(pending[0].file, 'b43_g0_f24.gif');
+    await result.goToState(states.SPEAKING_BEGIN);
+    pending[0].resolve(); await audio;
+    playback[0]();
+    assert.equal(pending[1].file, 'b43_g1_f31.gif');
+    pending[1].resolve(); await new Promise(resolve => setImmediate(resolve));
+    if (short) await result.goToState(states.SPEAKING_END);
+    playback[1]();
+    assert.equal(pending[2].file, short ? 'miantuan_idle.gif' : 'miantuan_speaking.gif');
+    pending[2].resolve();
+  }
+});
+
+test('Miantuan settles after working and a fresh listening request can interrupt it', async () => {
+  const { result, states, pending, playback } = manager();
+  result.setSkin('miantuan');
+  const working = result.goToState(states.WORKING);
+  pending[0].resolve(); await working;
+  const settle = result.goToState(states.IDLE);
+  assert.equal(pending[1].file, 'b30_g0_f40.gif');
+  pending[1].resolve(); await settle;
+  const listen = result.goToState(states.LISTENING_BEGIN);
+  pending[2].resolve(); await listen;
+  playback[1]();
+  assert.equal(pending.length, 3);
+  assert.equal(result.state, 'listening');
+  const ring = manager();
+  const lookup = ring.result.goToState(ring.states.AUDIO);
+  assert.equal(ring.pending[0].file, 'circle_spin.gif');
+  ring.pending[0].resolve(); await lookup;
+});
+
 test('an interrupted Miantuan exit cannot start a stale reply or leak into Cortana', async () => {
   const { result, states, pending, playback } = manager();
   result.setSkin('miantuan');

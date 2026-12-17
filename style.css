@@ -230,6 +230,7 @@ body.slim-mode #search-panel {
     position: absolute;
     width: 100%;
     height: 100%;
+    background: black;
     transition: top var(--motion-enter) var(--motion-ease), height var(--motion-enter) var(--motion-ease);
 }
 
@@ -248,6 +249,7 @@ body.slim-mode #search-panel {
 
 #content-wrapper {
     position: absolute;
+    bottom: 0;
     width: 90%;
     left: 5%;
     text-align: center;
@@ -358,14 +360,99 @@ body.slim-mode #search-panel {
     filter: none;
 }
 
-#animation-container.idle #circle-canvas {
-    top: 157px;
-    height: 200px;
-    width: auto;
+/* The input can grow. Reserve a row for search and let the greeting and
+   examples scroll together in the remaining space, independently of replies. */
+#animation-container.idle {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    container-type: size;
+}
+
+#animation-container.idle #circle-canvas,
+#animation-container.idle #content-wrapper {
+    --home-center: clamp(76px, 50cqh - 90px, 220px);
+}
+
+#animation-container.idle:has(#home-tips[open]) :is(#circle-canvas, #content-wrapper) {
+    --home-center: 76px;
+}
+
+body:not(.slim-mode) #animation-container.idle #circle-canvas {
+    /* Account for the transparent space above the ring in the 200px canvas. */
+    transform: translate(-50%, calc(var(--home-center) - 262px)) scale(.88);
 }
 
 #animation-container.idle #content-wrapper {
-    top: 340px;
+    grid-row: 1 / 2;
+    top: calc(var(--home-center) + 55px);
+    left: 0;
+    width: 100%;
+    overflow-y: auto;
+    padding-bottom: 10px;
+}
+
+#results-display p.idle-greeting {
+    font: 400 20px/1.35 var(--cortana-text-font);
+    padding: 0 12px;
+    overflow-wrap: anywhere;
+}
+
+#home-commands, #home-actions { display: none; }
+#animation-container.idle:has(.idle-greeting) #home-commands,
+body:not(.slim-mode) #animation-container.idle:has(.idle-greeting) #home-actions { display: block; }
+#home-commands { margin-top: clamp(8px, 5cqh - 12px, 18px); }
+#home-tips[open] summary { background: #202020; }
+#home-commands button, #home-tips summary {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    width: 100%;
+    padding: 10px 32px;
+    min-height: 44px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: transparent;
+    border: none;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+}
+#home-example svg, #notebook-add-reminder svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+}
+#home-tips summary::after { content: '\E70D'; font: 12px var(--cortana-icon-font); }
+#home-tips button { min-height: 36px; padding-block: 7px; }
+#home-tips[open] summary::after { content: '\E70E'; }
+#home-tips summary:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+#home-commands button:hover, #home-tips summary:hover { background: #292929; }
+#home-actions { grid-row: 2; min-width: 0; color: #aaa; font-size: 15px; }
+#home-search-label { padding: 0 12px 8px; }
+#home-scopes { display: flex; gap: 2px; padding: 0 2px 2px; }
+#home-scopes button {
+    flex: 1;
+    min-width: 0;
+    min-height: 60px;
+    padding: 5px 2px;
+    background: #202020;
+    border: none;
+    color: white;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+}
+#home-scopes button:hover, #notebook-add-reminder:hover { background: #454545; }
+#home-scopes button[aria-pressed=true] { box-shadow: inset 0 -3px var(--primary-color); }
+#home-scopes span { justify-content: center; margin-bottom: 5px; font: 20px/20px var(--cortana-icon-font); }
+#home-scopes svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; }
+.search-panel-open :is(#home-commands, #home-actions) { interactivity: inert; }
+@container (height < 340px) {
+    /* Leave room for Home when an alert or an expanded input takes a row. */
+    body:not(.slim-mode) #animation-container.idle:has(.idle-greeting) #home-actions { display: none; }
 }
 
 #animation-container.active #circle-canvas {
@@ -376,8 +463,7 @@ body.slim-mode #search-panel {
     transform: translate(-50%, -161px) scale(.389);
 }
 
-/* Soften subpixel edges only on small orbs. The home canvas is filtered
-   before its 0.5–0.55 transform, so the visible radius is about 0.4px. */
+/* Soften subpixel edges only on small orbs. */
 #animation-container.active #circle-canvas,
 body.slim-mode #animation-container #circle-canvas {
     filter: blur(0.8px);
@@ -388,7 +474,6 @@ body.slim-mode #animation-container #circle-canvas {
 
 #animation-container.active #content-wrapper {
     top: 84px;
-    height: calc(100% - 84px);
     overflow-y: auto;
     overflow-x: hidden;
     padding-bottom: 20px;
@@ -403,20 +488,26 @@ body.slim-mode #animation-container #circle-canvas {
     transform:translate(-50%, -158px) scale(.551);
 }
 #animation-container.active:has(#results-display > p:only-child) #content-wrapper {
-    top:120px; height:calc(100% - 120px);
+    top: 96px;
+}
+#animation-container.active #results-display > p.fade-in-item:only-child:not(#timer-display) {
+    width: 100%;
+    text-align: left;
+    font: 400 20px/1.35 var(--cortana-text-font);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 body:not(.slim-mode) #app-container:has(.mic-btn.listening) #animation-container #circle-canvas {
     transform:translate(-50%, calc(min(36vh,245px) - 262px)) scale(.87);
     filter:none;
 }
 #listening-greeting { display:none; }
-body:not(.slim-mode) #app-container:has(.mic-btn.listening) #animation-container #content-wrapper { visibility:hidden; }
+body:not(.slim-mode) #app-container:has(.mic-btn.listening) #animation-container :is(#content-wrapper, #home-actions) { visibility:hidden; }
 body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting {
     display:block; position:absolute; top:calc(min(36vh, 245px) + 57px);
     width:100%; margin:0; padding:0 12px; text-align:center;
     color:var(--primary-color); font-size:20px; line-height:26px; overflow-wrap:anywhere;
 }
-body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { filter:blur(.8px); }
 
 #animation-container.active #content-wrapper::-webkit-scrollbar {
     width: 6px;
@@ -594,7 +685,7 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
     font:16px/1 'Segoe 1607'; color:white; pointer-events:none;
 }
 .classic-symbols #search-icon[src$="search.png"] { visibility:hidden; }
-.classic-symbols #app-container.search-panel-open .search-input-wrapper::before,
+.classic-symbols #app-container.search-panel-open .search-input-wrapper:has(#search-icon)::before,
 .classic-symbols #app-container .search-input-wrapper:has(#search-bar:focus)::before { color:#2b2b2b; }
 
 #search-bar {
@@ -782,12 +873,12 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
 #search-filters button:active { background:rgba(0,0,0,.2); }
 #search-filters button[aria-pressed=true] { box-shadow:inset 0 -3px var(--primary-color); }
 #search-filters button:focus-visible { outline:2px solid #111; outline-offset:-2px; }
-#search-filters span { display:flex; }
+:is(#search-filters, #home-scopes) span { display:flex; }
 #search-filters svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.25; }
-#search-filters span + span, .classic-search.classic-symbols #search-filters span:first-child { display:none; }
-.classic-search.classic-symbols #search-filters span + span { display:flex; font-family:'Search 1607', 'Segoe 1607'; }
+:is(#search-filters, #home-scopes) span + span, .classic-search.classic-symbols :is(#search-filters, #home-scopes) span:first-child { display:none; }
+.classic-search.classic-symbols :is(#search-filters, #home-scopes) span + span { display:flex; font-family:'Search 1607', 'Segoe 1607'; }
 .classic-search .search-panel-item[data-type=app] .search-panel-item-icon { font-size:0; }
-.classic-search .search-panel-item[data-type=app] .search-panel-item-icon::before { content:'\EB3B'; font:16px 'Search 1607'; }
+.classic-search .search-panel-item[data-type=app] .search-panel-item-icon:not(:has(img))::before { content:'\EB3B'; font:16px 'Search 1607'; }
 .classic-search .search-panel-item[data-type=app][data-index="0"] .search-panel-item-icon::before { font-size:32px; }
 #search-empty { color:#555; padding:16px; font-size:15px; }
 .search-panel { position:absolute; inset:0 0 48px; overflow-y:auto; overscroll-behavior:contain; }
@@ -832,6 +923,9 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
 .search-panel-item[data-index="0"] .search-panel-item-title { font-weight:400; }
 .search-panel-item:not([data-index="0"]) .search-panel-item-icon { width:16px; height:16px; font-size:16px; }
 .search-panel-item-icon img { max-width:100%; max-height:100%; object-fit:contain; }
+.search-panel-item[data-type=app] .search-panel-item-icon img { width:100%; height:100%; }
+.search-panel-item[data-type=setting] .search-panel-item-icon { font-family:var(--cortana-icon-font); line-height:1; }
+.search-panel-item[data-type=setting][data-index="0"] .search-panel-item-icon { font-size:32px; }
 .search-panel-item:not([data-index="0"],[data-type="file"],[data-type="folder"]) .search-panel-item-subtitle { display:none; }
 .search-panel-item[data-type="folder"] .search-panel-item-icon {
     font-family: 'Cortana Icons'; color: #bc7900;
@@ -843,7 +937,7 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
 }
 
 .search-panel-item.selected {
-    background: #B3D7F3;
+    background: color-mix(in srgb, var(--primary-color) 30%, white);
 }
 .search-panel-item.selected:hover { background:color-mix(in srgb, var(--primary-color) 36%, white); }
 .search-panel-item:active { background:#ccc; }
@@ -1111,7 +1205,7 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: #171717;
+    background-color: black;
     color: white;
     display: flex;
     flex-direction: column;
@@ -1318,22 +1412,28 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
 
 
 .settings-section h2 {
-    font-size: 11px;
-    color: #a2a2a2;
-    text-transform: uppercase;
-    font-weight: 600;
-    margin: 24px 0 8px 0;
-    padding-bottom: 0;
-    border-bottom: none;
+    color: var(--text-color);
+    font: 600 16px/22px var(--cortana-text-font);
+    margin: 24px 0 8px;
+    overflow-wrap: anywhere;
 }
+.settings-section:first-child h2 { margin-top: 12px; }
+.settings-section { scroll-margin-top: 10px; }
+.settings-section :is(.setting-hint, .setting-warning) {
+    color: #bbb;
+    font: 13px/18px var(--cortana-text-font);
+    margin: 4px 0 10px;
+    padding: 0;
+    border: none;
+}
+.settings-section .setting-hint:empty { display: none; }
 
 .setting-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 0;
-    padding: 12px 0;
-    border-bottom: 1px solid #333;
+    padding: 10px 0 6px;
 }
 
 .setting-item label {
@@ -1354,7 +1454,6 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
 }
 
 .setting-sub-item .setting-item {
-    border-top: 1px solid #333;
     margin-left: -15px;
     padding-left: 15px;
 }
@@ -1364,14 +1463,6 @@ body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas { fi
     --select-arrow-svg: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27292.4%27%20height%3D%27292.4%27%3E%3Cpath%20fill%3D%27%23FFFFFF%27%20d%3D%27M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%27%2F%3E%3C%2Fsvg%3E");
 }
 
-#voice-select,
-#search-engine-select,
-#idle-greeting-mode-select,
-#specific-greeting-select,
-#tts-engine-select,
-#edge-voice-select,
-#time-format-select,
-#weather-units-select,
 .action-item-type-select {
     background-color: #171717;
     color: white;
@@ -1521,6 +1612,7 @@ textarea.settings-text-input::-webkit-scrollbar-thumb:hover {
     appearance: none;
     width: 44px;
     height: 28px;
+    padding: 0;
     background-color: transparent;
     border: none;
     cursor: pointer;
@@ -1551,49 +1643,62 @@ textarea.settings-text-input::-webkit-scrollbar-thumb:hover {
 
 .toggle-switch {
     position: relative;
-    display: inline-block;
-    width: 40px;
-    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+    max-width: 100%;
+    color: white;
+    cursor: pointer;
+    overflow-wrap: anywhere;
 }
 
+/* Keep the translated state in flow. The native switch announces its own state. */
+.toggle-switch::after { content: attr(data-off) / ""; }
+.toggle-switch:has(:checked)::after { content: attr(data-on) / ""; }
+.toggle-switch:has(:disabled) { opacity: .6; cursor: default; }
+
 .toggle-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     opacity: 0;
-    width: 0;
-    height: 0;
+    cursor: inherit;
 }
 
 .slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: transparent;
-    border: 1px solid #888;
-    transition: .2s;
-    border-radius: 0;
+    position: relative;
+    flex: 0 0 44px;
+    height: 20px;
+    border: 2px solid #ccc;
+    border-radius: 10px;
+    transition: background-color 120ms, border-color 120ms;
+    pointer-events: none;
 }
 
 .slider:before {
     position: absolute;
     content: "";
-    height: 12px;
-    width: 12px;
+    height: 10px;
+    width: 10px;
     left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: .2s;
-    border-radius: 0;
+    top: 3px;
+    background: white;
+    transition: transform 150ms var(--motion-ease);
+    border-radius: 50%;
 }
 
+.toggle-switch:hover input:enabled:not(:checked) + .slider { border-color: white; }
+.toggle-switch:hover input:enabled:checked + .slider { filter: brightness(1.12); }
 input:checked + .slider {
     background-color: var(--primary-color);
     border-color: var(--primary-color);
 }
 
 input:checked + .slider:before {
-    transform: translateX(20px);
+    background: var(--primary-text-color);
+    transform: translateX(24px);
 }
 
 /* The real checkbox is hidden, so its keyboard focus is drawn on the track. */
@@ -1778,12 +1883,6 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 .notebook-content { font-size: 15px; line-height: 1.5; }
 .notebook-content h2 { font-size: 20px; font-weight: 400; margin: 12px 0; }
 .notebook-content p, .notebook-content label { font-size: inherit; line-height: inherit; }
-#home-example { display: none; }
-#animation-container.idle #results-display:not(:has(#timer-display)) + #home-example {
-    display: inline-block; margin: 18px 0 8px; padding: 7px 12px; cursor: pointer;
-    background: transparent; color: var(--text-color); border: 1px solid currentColor; font: 14px var(--cortana-text-font);
-}
-#home-example:hover { background: #8883; }
 #notebook-sidebar.organizer-open { background: #efefef; color: #181818; }
 .organizer-open .settings-header { background: #e7e7e7; }
 .organizer-open #notebook-back, .organizer-open #notebook-title { color: #222; }
@@ -1813,19 +1912,35 @@ body.slim-mode #notebook-btn, body.slim-mode #notebook-sidebar { display: none; 
 .todo-item input[type="checkbox"]:checked::before { content: '\E73E'; display: block; font: 14px/16px var(--cortana-icon-font); text-align: center; }
 .todo-item input:checked + label { text-decoration: line-through; color: #aaa; }
 .notebook-icon-button { width: 32px; height: 32px; padding: 0; font: 14px var(--cortana-icon-font); }
-.notebook-reminder { border-bottom: 1px solid #333; padding: 12px 0; display: flex; gap: 8px; align-items: center; }
-.notebook-reminder span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A sibling of the scroller keeps the command bar out of the page transform. */
+#notebook-sidebar:has(#reminder-tools:not([hidden])) { background: black; }
+#notebook-sidebar:has(#reminder-tools:not([hidden])) h1 { font-size: 20px; }
+#reminder-tools { flex: none; background: #202020; }
+#notebook-reminder-error { padding: 8px 12px; margin: 0; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
+#notebook-add-reminder {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    max-width: 100%;
+    margin-left: auto;
+    padding: 6px 18px;
+    border: none;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+#notebook-reminder-list > p { margin-top: 12px; font-size: 20px; }
+.notebook-reminder { border-bottom: 1px solid #333; padding: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.notebook-reminder span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
+.notebook-reminder time { display: block; color: #bbb; font-size: 13px; }
 #notebook-save-status { color: #aaa; min-height: 20px; margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) {
     #app-container, #app-container.visible { transition: none; }
     #settings-container, .search-panel { transition-duration: 0.01s; }
 }
-
-body:not(.movable-mode,.slim-mode) #animation-container.idle #circle-canvas {
-    transform:translate(-50%, calc(min(36vh, 245px) - 227px)) scale(.58);
-}
-body:not(.movable-mode,.slim-mode) #animation-container.idle #content-wrapper { top:calc(min(36vh, 245px) + 32px); }
-body:not(.movable-mode,.slim-mode) .idle-greeting { font-size:20px; }
 
 /* 1607-style persistent rail. Expanded labels overlay rather than rescale text. */
 #cortana-navigation { position: absolute; inset: 0 auto 0 0; width: 256px; z-index: 30; background:#101010; overflow: hidden; clip-path: inset(0 208px 0 0); transition: clip-path var(--motion-exit) var(--motion-ease); }
@@ -1882,7 +1997,7 @@ body.movable-mode #app-container.wake-expanding {
 #app-container.wake-expanding #cortana-navigation {
     pointer-events: none;
 }
-#app-container.wake-expanding #content-wrapper {
+#app-container.wake-expanding :is(#content-wrapper, #home-actions) {
     visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1894,6 +2009,17 @@ body.movable-mode #app-container.wake-expanding {
 .settings-content { padding: 0 16px; min-width: 0; container-type: inline-size; }
 .settings-content .setting-item { gap: 10px; min-width: 0; flex-wrap: wrap; }
 .settings-content .setting-item > label:first-child { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; }
+.settings-content .setting-item:has(> .toggle-switch, > input[type=color]) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 12px 0 2px;
+}
+.settings-content .setting-item:has(> .toggle-switch, > input[type=color]) > label:first-child {
+    flex: none;
+    max-width: 100%;
+    line-height: 20px;
+}
 .settings-content .setting-item.setting-column > label:first-child { flex: 0 0 auto; }
 .settings-content select, .notebook-content select { font: inherit; color: white; background-color: #171717; border: 1px solid #888; padding: 8px 30px 8px 10px; border-radius: 0; appearance: none; background-image: var(--select-arrow-svg); background-repeat: no-repeat; background-position: right 8px center; background-size: .65em auto; min-width: 0; max-width: 100%; }
 .settings-content .setting-item > select { flex: 1 1 160px; width: 160px; max-width: 100%; }
@@ -1909,8 +2035,9 @@ body.movable-mode #app-container.wake-expanding {
 #assistant-hotkey-status { font-size: 12px; overflow-wrap: anywhere; }
 .settings-content p { overflow-wrap: anywhere; }
 @container (max-width: 330px) {
-  .setting-item:has(> select, > .settings-text-input) > label:first-child { flex-basis: 100%; }
-  .setting-item > select, .setting-item > .settings-text-input { max-width: none; width: 100%; flex-basis: 100%; }
+  .settings-content .setting-item:has(> select, > .settings-text-input) { gap: 6px; }
+  .settings-content .setting-item:has(> select, > input.settings-text-input) > label:first-child { flex-basis: 100%; }
+  .settings-content .setting-item > :is(select, input.settings-text-input) { width: 100%; flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

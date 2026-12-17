@@ -94,7 +94,7 @@ test('search suggestions expose the arrow-key selection to assistive technology'
   searchBar.value = 'note';
   const context = vm.createContext({
     searchBar, searchPanel, micBtn: element(), searchIconPng: 'search.png', documentPng: 'document.png',
-    selectedPanelIndex: -1, allPanelItems: [], searchPanelQuery: '', searchPanelGeneration: 0,
+    selectedPanelIndex: -1, allPanelItems: [], searchPanelQuery: '', searchPanelGeneration: 0, searchFilter: '',
     document: { createElement: () => element(), getElementById: () => app },
   });
   vm.runInContext(between('function showSearchPanel(', 'function onSearchKeyDown(')

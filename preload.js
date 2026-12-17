@@ -54,6 +54,7 @@ api.resetAllSettings = (...args) => ipcRenderer.invoke('reset-all-settings',...a
 api.runActionCommand = (...args) => ipcRenderer.invoke('run-action-command',...args);
 api.saveNotebook = (...args) => ipcRenderer.invoke('save-notebook',...args);
 api.searchApplications = (...args) => ipcRenderer.invoke('search-applications',...args);
+api.getApplicationIcon = name => ipcRenderer.invoke('get-application-icon', name);
 api.searchFiles = (...args) => ipcRenderer.invoke('search-files',...args);
 api.searchWeb = (...args) => ipcRenderer.invoke('search-web',...args);
 api.setAssistantHotkey = (...args) => ipcRenderer.invoke('set-assistant-hotkey',...args);

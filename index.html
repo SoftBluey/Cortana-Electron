@@ -185,13 +185,18 @@
                 <textarea id="notebook-notes-text" maxlength="20000" rows="9" placeholder="Something worth remembering..."></textarea>
               </div>
               <div id="notebook-reminders" class="notebook-page" hidden>
-                <h2>Upcoming reminders</h2>
-                <button id="notebook-add-reminder" class="settings-button">Add reminder</button>
-                <div id="notebook-reminder-list"></div><p id="notebook-reminder-error" role="status" class="setting-warning" hidden></p>
+                <div id="notebook-reminder-list" role="region" aria-label="Upcoming reminders"></div>
               </div>
               <p id="notebook-save-status" role="status" aria-live="polite"></p>
               </div>
             </div>
+            <footer id="reminder-tools" hidden>
+              <p id="notebook-reminder-error" role="status" class="setting-warning" hidden></p>
+              <button id="notebook-add-reminder">
+                <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 1v18M1 10h18"/></svg>
+                Add reminder
+              </button>
+            </footer>
           </section>
           <div id="animation-container">
             <button id="music-note" type="button" title="What song is playing?" aria-label="What song is playing?"><span aria-hidden="true">&#xE8D6;</span></button>
@@ -199,7 +204,15 @@
             <p id="listening-greeting"></p>
             <div id="content-wrapper">
               <div id="results-display"></div>
-              <button id="home-example" type="button">“What can you do?”</button>
+              <div id="home-commands">
+                <button id="home-example" type="button">
+                  <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 5h14v9H7l-4 4v-4H1zM5 5V2h14v9h-4"/></svg>
+                  <span>What can you do?</span>
+                </button>
+                <details id="home-tips">
+                  <summary>See all tips</summary>
+                </details>
+              </div>
               <div id="web-link-container">
                 <hr class="divider" />
                 <a href="#" id="web-link">
@@ -207,6 +220,10 @@
                   <span>See more results on the web</span>
                 </a>
               </div>
+            </div>
+            <div id="home-actions">
+              <div id="home-search-label">Search for</div>
+              <div id="home-scopes" role="group" aria-labelledby="home-search-label"></div>
             </div>
           </div>
           <div id="reminder-container">
