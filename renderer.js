@@ -4133,7 +4133,7 @@ async function performWebSearch(query) {
     resultsDisplay.appendChild(loadingP);
     searchBar.disabled = false;
     clearSearchBar();
-    searchBar.placeholder = query;
+    searchBar.placeholder = query.replace(/\s+/g, ' ').trim();
 
     let result;
     try { result = await ipcRenderer.invoke('search-web', query); }

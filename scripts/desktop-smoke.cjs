@@ -375,6 +375,25 @@ app.whenReady().then(async () => {
     return item?.children[1].className === 'search-result-url' &&
       !document.querySelector('.search-result-snippet b') && searchBar.placeholder === 'desktop tips';
   `), true, 'Web captions remain text and show the current query');
+  assert.equal(await js(`
+    const query = 'Windows 10\\n' + 'a very long search '.repeat(18) + 'last word';
+    searchBar.value = query;
+    autoResizeSearchBar();
+    if (searchBar.offsetHeight <= 40) return false;
+    const invoke = ipcRenderer.invoke;
+    let sent;
+    try {
+      ipcRenderer.invoke = (channel, ...args) => {
+        if (channel === 'search-web') sent = args[0];
+        return invoke(channel, ...args);
+      };
+      await performWebSearch(query);
+    } finally { ipcRenderer.invoke = invoke; }
+    const style = getComputedStyle(searchBar, '::placeholder');
+    return sent === query && searchBar.offsetHeight === 40 && searchBar.scrollHeight <= searchBar.clientHeight &&
+      style.textOverflow === 'ellipsis' && style.whiteSpace === 'nowrap' && !searchBar.placeholder.includes('\\n');
+  `), true, 'Long requests reach search intact and the submitted caption fits one line');
+  await shot('long-query');
   await js(`
     setStateIdle();
     await handleCollectionCommand('create a recipes collection');

@@ -702,6 +702,7 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
     font-family: inherit;
     line-height: 20px;
     max-height: 145px;
+    text-overflow: ellipsis;
 }
 
 #search-bar:hover {
@@ -723,6 +724,9 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
 #search-bar::placeholder {
     color: #9b9b9b;
     opacity: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 #search-bar:focus::placeholder,
