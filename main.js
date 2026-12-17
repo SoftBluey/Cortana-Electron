@@ -2813,6 +2813,7 @@ function createWindow() {
       additionalArguments: [
         '--cortana-presentation=' + JSON.stringify(presentation),
         '--cortana-resources=' + path.join(app.isPackaged ? app.getPath('userData') : __dirname, 'Cortana-1607'),
+        ...(!app.isPackaged && process.argv.includes('--bundled-icons') ? ['--cortana-test-bundled-icons'] : []),
       ],
     },
   };

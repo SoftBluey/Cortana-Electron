@@ -8,7 +8,9 @@ const output = path.join(root, '.verification');
 fs.mkdirSync(output, { recursive: true });
 const classic = process.argv.includes('--classic');
 const profile = fs.mkdtempSync(path.join(output, 'desktop-'));
-if (process.argv.includes('--bundled-icons')) process.env.CORTANA_1607_ASSETS = profile;
+if (process.argv.includes('--bundled-icons') || process.argv.includes('--installed-fonts')) {
+  process.env.CORTANA_1607_ASSETS = profile;
+}
 app.setPath('userData', profile);
 app.setAppPath(root);
 app.setLoginItemSettings = () => { throw Error('Unexpected startup registration'); };
@@ -53,6 +55,10 @@ app.whenReady().then(async () => {
   }
   if (process.argv.includes('--bundled-icons')) {
     assert.equal(await js("return document.documentElement.matches('.classic-rail,.classic-symbols,.classic-music,.classic-folder');"), false);
+  }
+  if (process.argv.includes('--installed-fonts')) {
+    assert.equal(await js("return document.documentElement.matches('.classic-symbols:not(.classic-folder,.classic-music,.classic-tray,.classic-type)');"),
+      true, 'The system’s Segoe MDL2 face loads without a local pack');
   }
   if (process.argv.includes('--original-assets')) {
     assert.equal(await js(`

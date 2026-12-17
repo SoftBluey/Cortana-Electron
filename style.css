@@ -1,4 +1,4 @@
-/* The bundled fallback remains available while the verified 1607 fonts load. */
+/* The bundled fallback remains available while legacy fonts load. */
 @font-face {
     font-family: 'Cortana Icons';
     src: url('fonts/cortana-icons.woff') format('woff');

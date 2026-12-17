@@ -9,8 +9,9 @@ const translations = ipcRenderer.sendSync('get-translations');
 const resources = process.argv.find(arg => arg.startsWith('--cortana-resources='));
 if (resources) {
   const directory = process.env.CORTANA_1607_ASSETS || resources.slice('--cortana-resources='.length);
-  require('./lib/classic-assets').install(directory, document, FontFace,
-    packaged ? path.join(process.resourcesPath, 'Cortana-1607') : null);
+  require('./lib/classic-assets').install(directory, document, FontFace, {
+    useInstalled: !process.argv.includes('--cortana-test-bundled-icons'),
+  });
 }
 const api = { assetRoot, presentation, translations, platform: process.platform,
  decodeAnimation: (filename, maxHeight = 400) => { if (typeof filename !== 'string' || !/^[\w -]+\.gif$/i.test(filename)) throw new Error('Invalid animation asset'); if (!Number.isInteger(maxHeight) || maxHeight < 1 || maxHeight > 822) throw new Error('Invalid animation size'); return ipcRenderer.invoke('decode-animation', filename, maxHeight); },

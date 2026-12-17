@@ -51,7 +51,6 @@
     "productName": "Cortana Electron",
     "icon": "assets/icon.ico",
     "publish": null,
-    "afterPack": "./scripts/package-fonts.cjs",
     "files": [
       "main.js",
       "preload.js",
