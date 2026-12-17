@@ -254,3 +254,64 @@ test('launching an installed build retargets an old portable startup entry and k
     assert.equal(written.includes('Hidden=true'), !enabled);
   }
 });
+
+test('parseX11WorkArea handles single-desktop, multi-desktop, missing desktop, and malformed outputs', () => {
+  assert.deepEqual(linux.parseX11WorkArea('_NET_WORKAREA = 0, 0, 1280, 754\n_NET_CURRENT_DESKTOP = 0\n'),
+    { x: 0, y: 0, width: 1280, height: 754 });
+  assert.deepEqual(linux.parseX11WorkArea('_NET_WORKAREA = 0, 0, 1280, 754, 0, 32, 1280, 722\n_NET_CURRENT_DESKTOP = 1\n'),
+    { x: 0, y: 32, width: 1280, height: 722 });
+  assert.deepEqual(linux.parseX11WorkArea('_NET_WORKAREA(CARDINAL) = 0, 0, 4480, 1406\n_NET_CURRENT_DESKTOP:  not found.\n'),
+    { x: 0, y: 0, width: 4480, height: 1406 });
+  for (const bad of ['', '_NET_WORKAREA: not found.', '_NET_WORKAREA = 0, 0, 0, 100', '_NET_WORKAREA = 0, 0, bad, 100']) {
+    assert.equal(linux.parseX11WorkArea(bad), null);
+  }
+});
+
+test('effectiveWorkArea clips unclipped X11 displays against _NET_WORKAREA and preserves existing insets', () => {
+  const alreadyInset = { bounds: { x: 0, y: 0, width: 1280, height: 800 }, workArea: { x: 0, y: 0, width: 1280, height: 754 }, scaleFactor: 1 };
+  assert.deepEqual(linux.effectiveWorkArea(alreadyInset, { backend: 'x11', readRootProperties: () => assert.fail('Unexpected xprop call') }),
+    alreadyInset.workArea);
+
+  const wayland = { bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, workArea: { x: 1920, y: 0, width: 2560, height: 1440 }, scaleFactor: 1 };
+  assert.deepEqual(linux.effectiveWorkArea(wayland, { backend: 'wayland', displayEnv: ':0', readRootProperties: () => assert.fail('Unexpected xprop call') }),
+    wayland.workArea);
+  assert.deepEqual(linux.effectiveWorkArea(wayland, { backend: '', displayEnv: '', readRootProperties: () => assert.fail('Unexpected xprop call') }),
+    wayland.workArea);
+
+  const mixedPrimary = { bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, workArea: { x: 1920, y: 0, width: 2560, height: 1440 }, scaleFactor: 1 };
+  assert.deepEqual(linux.effectiveWorkArea(mixedPrimary, { backend: 'x11', isPrimary: true, displayEnv: ':0', readRootProperties: () => '_NET_WORKAREA = 0, 0, 4480, 1406\n' }),
+    { x: 1920, y: 0, width: 2560, height: 1406 });
+
+  const secondary = { bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, workArea: { x: 1920, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  assert.deepEqual(linux.effectiveWorkArea(secondary, { backend: 'x11', isPrimary: false, displayEnv: ':0', readRootProperties: () => assert.fail('Unexpected xprop call') }),
+    secondary.workArea);
+
+  const topLeftPanels = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  assert.deepEqual(linux.effectiveWorkArea(topLeftPanels, { backend: 'x11', isPrimary: true, displayEnv: ':0', readRootProperties: () => '_NET_WORKAREA = 48, 32, 1872, 1048\n' }),
+    { x: 48, y: 32, width: 1872, height: 1048 });
+
+  const fractional = { bounds: { x: 0, y: 0, width: 1536, height: 864 }, workArea: { x: 0, y: 0, width: 1536, height: 864 }, scaleFactor: 1.25 };
+  assert.deepEqual(linux.effectiveWorkArea(fractional, { backend: 'x11', isPrimary: true, displayEnv: ':0', readRootProperties: () => '_NET_WORKAREA = 0, 0, 1920, 1039\n' }),
+    { x: 0, y: 0, width: 1536, height: 831 });
+
+  assert.deepEqual(linux.effectiveWorkArea(mixedPrimary, { backend: 'x11', isPrimary: true, displayEnv: ':0', readRootProperties: () => { throw new Error('ENOENT'); } }),
+    mixedPrimary.workArea);
+});
+
+test('classicDisplay uses primary display on Wayland to avoid stale XWayland cursor coordinates', () => {
+  const primary = { id: 1 };
+  const secondary = { id: 2 };
+  const screenWayland = {
+    getPrimaryDisplay: () => primary,
+    getCursorScreenPoint: () => assert.fail('Unexpected getCursorScreenPoint call'),
+    getDisplayNearestPoint: () => assert.fail('Unexpected getDisplayNearestPoint call'),
+  };
+  assert.equal(linux.classicDisplay(screenWayland, { WAYLAND_DISPLAY: 'wayland-0' }), primary);
+
+  const screenX11 = {
+    getPrimaryDisplay: () => primary,
+    getCursorScreenPoint: () => ({ x: 10, y: 20 }),
+    getDisplayNearestPoint: point => (point.x === 10 && point.y === 20 ? secondary : primary),
+  };
+  assert.equal(linux.classicDisplay(screenX11, {}), secondary);
+});

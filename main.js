@@ -1041,10 +1041,22 @@ function restoreWakeWindowSize() {
   const { width, height } = fullWakeSize;
   fullWakeSize = null;
   const bounds = mainWindow.getBounds();
-  const workArea = screen.getDisplayMatching(bounds).workArea;
+  const workArea = displayWorkArea(screen.getDisplayMatching(bounds));
   const x = Math.max(workArea.x, Math.min(bounds.x, workArea.x + workArea.width - width));
   const y = Math.max(workArea.y, bounds.y + bounds.height - height);
   mainWindow.setBounds({ x, y, width, height });
+}
+
+function classicDisplay() {
+  return isLinux ? linux.classicDisplay(screen) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+}
+
+function displayWorkArea(display) {
+  if (!isLinux) return display.workArea;
+  return linux.effectiveWorkArea(display, {
+    backend: app.commandLine.getSwitchValue('ozone-platform'),
+    isPrimary: display.id === screen.getPrimaryDisplay().id,
+  });
 }
 
 function classicWindowBounds(area) {
@@ -1057,9 +1069,8 @@ function showWindow({ wake = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const opening = !mainWindow.isVisible();
     if (opening && !settings.isMovable) {
-      const point = screen.getCursorScreenPoint();
-      const display = screen.getDisplayNearestPoint(point);
-      const bounds = classicWindowBounds(display.workArea);
+      const display = classicDisplay();
+      const bounds = classicWindowBounds(displayWorkArea(display));
       // X11 can round-trip a fractional-scale size upward on each setPosition.
       // Supply the intended dimensions on every reveal to keep the panel anchored.
       if (isLinux) mainWindow.setBounds(bounds);
@@ -2625,9 +2636,8 @@ function createWindow() {
   };
 
   if (!settings.isMovable) {
-    const point = screen.getCursorScreenPoint();
-    const display = screen.getDisplayNearestPoint(point);
-    Object.assign(winOptions, classicWindowBounds(display.workArea));
+    const display = classicDisplay();
+    Object.assign(winOptions, classicWindowBounds(displayWorkArea(display)));
   }
 
   mainWindow = new BrowserWindow({
