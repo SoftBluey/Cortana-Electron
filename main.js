@@ -329,6 +329,7 @@ let isSettingsVisible = false;
 let tray = null;
 let isClosing = false;
 let quitAfterDismiss = false;
+let pendingClockRequests = 0;
 let dismissTimer = null;
 let compactWake = false;
 let fullWakeSize = null;
@@ -371,6 +372,7 @@ const DEFAULT_SETTINGS = {
   customIdleGreeting: "",
   reminderSound: "notify.wav",
   ringUntilDismissed: false,
+  useWindowsClock: true,
   ttsEngine: "edge",
   edgeVoice: "en-US-JennyNeural",
   timeFormat: "auto",
@@ -1104,8 +1106,6 @@ if (gotTheLock) {
   ipcMain.on('speech-start', () => speech.startManual().catch(error => logSpeech('manual-unhandled', errorDetails(error))));
   ipcMain.on('speech-stop', (_event, reason) => cancelManualSpeech(reason));
   ipcMain.handle('get-speech-capabilities', () => speech.capabilities());
-  const trustedSender = event => mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents &&
-    event.senderFrame === mainWindow.webContents.mainFrame;
   ipcMain.handle('get-local-speech-inputs', async event => {
     if (!trustedSender(event)) {
       logSpeech('local-inputs-rejected', { reason: 'untrusted-frame' });
@@ -1525,6 +1525,11 @@ function finishWindowDismissal() {
   } else {
     mainWindow.hide();
   }
+}
+
+function trustedSender(event) {
+  return mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame;
 }
 
 function registerIpcHandlers() {
@@ -2825,6 +2830,19 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       }
     },
   });
+  const clock = require('./lib/windows-clock').windowsClock(app.isPackaged ? process.resourcesPath : __dirname, execFile);
+  ipcMain.handle('create-clock-item', async (event, item) => {
+    if (!trustedSender(event)) return 'failed';
+    // Clock can take focus while its editor is open. A normal blur would
+    // cancel the renderer request before Windows confirms the save.
+    pendingClockRequests++;
+    try {
+      return await clock.create(item);
+    } finally {
+      pendingClockRequests--;
+    }
+  });
+  ipcMain.handle('dismiss-clock-alert', (_event, kind) => clock.dismiss(kind));
   ipcMain.handle('media-control',(_event,payload)=>media.control(payload));
   ipcMain.handle('media-state',()=>media.state());
   ipcMain.handle('media-now-playing',()=>media.nowPlaying());
@@ -3006,7 +3024,7 @@ function createWindow() {
 
   const handleBlur = () => {
     recordingAssistantShortcut = false;
-    if (isSettingsVisible || settings.isMovable) {
+    if (isSettingsVisible || settings.isMovable || pendingClockRequests) {
       return;
     }
     if (!mainWindow || mainWindow.isDestroyed()) {

@@ -622,6 +622,14 @@
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-notifications">Notifications</h2>
                   <div class="setting-item">
+                    <label for="windows-clock-toggle">Use Windows Clock for alarms and timers</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="windows-clock-toggle" aria-describedby="windows-clock-hint" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <p id="windows-clock-hint" class="setting-hint">Creates eligible alarms and timers in Windows Clock. Turn this off, or say "in Cortana", to use Cortana's built-in alarms and timers instead.</p>
+                  <div class="setting-item">
                     <label for="ring-until-dismissed">Keep alerts ringing</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="ring-until-dismissed" aria-describedby="ring-until-dismissed-hint" />
