@@ -42,6 +42,11 @@ if [[ $mode != --packages ]]; then
   run unit npm test || exit 1
 fi
 verify_payload() {
+  node -e '
+    const pack = require("./lib/classic-assets");
+    Promise.all(pack.files.map(entry => pack.readVerified("dist/linux-unpacked/resources/Cortana-1607", entry)))
+      .catch(error => { console.error(error); process.exitCode = 1; });
+  ' || return 1
   local asar=dist/linux-unpacked/resources/app.asar
   local unpacked=$asar.unpacked/node_modules
   local entry

@@ -10,6 +10,8 @@ const classic = process.argv.includes('--classic');
 const profile = fs.mkdtempSync(path.join(output, 'desktop-'));
 if (process.argv.includes('--bundled-icons') || process.argv.includes('--installed-fonts')) {
   process.env.CORTANA_1607_ASSETS = profile;
+} else {
+  delete process.env.CORTANA_1607_ASSETS;
 }
 app.setPath('userData', profile);
 app.setAppPath(root);
@@ -60,7 +62,7 @@ app.whenReady().then(async () => {
     assert.equal(await js("return document.documentElement.matches('.classic-symbols:not(.classic-folder,.classic-music,.classic-tray,.classic-type)');"),
       true, 'The system’s Segoe MDL2 face loads without a local pack');
   }
-  if (process.argv.includes('--original-assets')) {
+  if (!process.argv.includes('--bundled-icons') && !process.argv.includes('--installed-fonts')) {
     assert.equal(await js(`
       const root = document.documentElement;
       const notebook = getComputedStyle(document.querySelector('#notebook-btn .rail-icon'), '::before');
@@ -69,7 +71,7 @@ app.whenReady().then(async () => {
         notebook.fontFamily.startsWith('"Cortana 1607"') && notebook.content.includes('\\uEB7F') &&
         getComputedStyle(document.querySelector('#music-note span')).fontFamily.startsWith('"Segoe 1607"') &&
         ['Cortana 1607','Segoe 1607'].every(name => document.fonts.check('20px "' + name + '"'));
-    `), true, '1607 symbol fonts and private images');
+    `), true, '1607 text, symbol fonts and images');
   }
   assert.equal(await js(`
     const input = document.querySelector('.search-container');
@@ -304,6 +306,19 @@ app.whenReady().then(async () => {
   `), true, 'Space toggles the Home switch, changes its state label and saves the setting');
   await js("searchBar.focus(); searchBar.value='cal'; await onSearchInput();");
   await shot('search');
+  assert.equal(await js(`
+    await document.fonts.ready;
+    const buttons = document.querySelectorAll('#search-filters button');
+    return buttons.length === 8 && Array.from(buttons).every(button => {
+      const visible = Array.from(button.children).filter(span => span.offsetWidth && span.offsetHeight);
+      if (visible.length !== 1) return false;
+      const [icon] = visible;
+      if (icon.querySelector('svg')) return true;
+      const font = getComputedStyle(icon).fontFamily;
+      return /Cortana Icons|Segoe 1607|Search 1607/.test(font) &&
+        document.fonts.check('16px ' + font, icon.textContent);
+    });
+  `), true, 'Each search filter shows one icon with an icon font or SVG');
   assert.equal(await js(`
     const view = getComputedStyle(id('search-panel-viewport'));
     if (document.documentElement.classList.contains('classic-symbols') &&

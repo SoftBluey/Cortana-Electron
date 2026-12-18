@@ -871,16 +871,22 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
 }
 #search-filters button {
     height:32px; flex:1; min-width:0; display:grid; place-items:center; padding:0;
-    color:#151515; border:none; background:white; cursor:pointer; font:16px/1 'Cortana Icons';
+    color:#151515; border:none; background:white; cursor:pointer; font:16px/1 var(--cortana-icon-font);
 }
 #search-filters button:hover { background:rgba(0,0,0,.1); }
 #search-filters button:active { background:rgba(0,0,0,.2); }
 #search-filters button[aria-pressed=true] { box-shadow:inset 0 -3px var(--primary-color); }
 #search-filters button:focus-visible { outline:2px solid #111; outline-offset:-2px; }
+#search-filters span { font:inherit; }
 :is(#search-filters, #home-scopes) span { display:flex; }
 #search-filters svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.25; }
-:is(#search-filters, #home-scopes) span + span, .classic-search.classic-symbols :is(#search-filters, #home-scopes) span:first-child { display:none; }
-.classic-search.classic-symbols :is(#search-filters, #home-scopes) span + span { display:flex; font-family:'Search 1607', 'Segoe 1607'; }
+:is(#search-filters, #home-scopes) span + span { display:none; }
+/* Segoe MDL2 includes every filter except the Cortana-specific Apps glyph. */
+.classic-symbols :is(#search-filters, #home-scopes) button:not([data-filter=app]),
+.classic-search.classic-symbols :is(#search-filters, #home-scopes) button[data-filter=app] {
+    & span:first-child { display:none; }
+    & span + span { display:flex; font-family:'Search 1607', var(--cortana-icon-font); }
+}
 .classic-search .search-panel-item[data-type=app] .search-panel-item-icon { font-size:0; }
 .classic-search .search-panel-item[data-type=app] .search-panel-item-icon:not(:has(img))::before { content:'\EB3B'; font:16px 'Search 1607'; }
 .classic-search .search-panel-item[data-type=app][data-index="0"] .search-panel-item-icon::before { font-size:32px; }

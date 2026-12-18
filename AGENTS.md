@@ -324,7 +324,7 @@ intentional migration is part of the task.
 
 Inspect `package.json`'s explicit `build.files` and `extraResources` whenever
 adding runtime files: the packaged app needs `lib/**`, `.winapp/bindings/**`,
-assets, the shared icon font and its license, optional verified 1607 fonts via `scripts/package-fonts.cjs`, `speech.ps1`, `media.ps1` and `synthesize-speech.ps1` in the expected locations. Source development
+assets, the shared icon font and its license, all 12 verified 1607 resources via `scripts/package-fonts.cjs`, `speech.ps1`, `media.ps1` and `synthesize-speech.ps1` in the expected locations. Source development
 success does not establish that packaged asset resolution or native loading works.
 Inspect the actual `app.asar`/resources, launch the packaged app with isolated
 data, and verify relevant installer/upgrade behaviour without touching a user's

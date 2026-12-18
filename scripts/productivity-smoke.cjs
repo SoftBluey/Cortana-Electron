@@ -62,7 +62,7 @@ app.whenReady().then(async()=>{
      openNotebook('todos');
      const fields = ['list-name', 'todo-text', 'notebook-name'].map(id => getComputedStyle(document.getElementById(id)));
      const checkbox = getComputedStyle(document.querySelector('.todo-item input'));
-     const textFont = isLinux ? 'Ubuntu Sans' : 'Segoe UI';
+     const textFont = document.documentElement.classList.contains('classic-type') ? 'UI 1607' : isLinux ? 'Ubuntu Sans' : 'Segoe UI';
      return fields.every(style => style.backgroundColor === 'rgb(23, 23, 23)' && style.borderRadius === '0px' &&
        style.fontSize === '15px' && style.fontFamily.includes(textFont)) && checkbox.width === '20px' && checkbox.borderRadius === '0px';
    `);

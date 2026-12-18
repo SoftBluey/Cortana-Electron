@@ -8,7 +8,7 @@ const assetRoot = path.join(__dirname, packaged ? '../assets' : 'assets');
 const translations = ipcRenderer.sendSync('get-translations');
 const resources = process.argv.find(arg => arg.startsWith('--cortana-resources='));
 if (resources) {
-  const directory = process.env.CORTANA_1607_ASSETS || resources.slice('--cortana-resources='.length);
+  const directory = (!packaged && process.env.CORTANA_1607_ASSETS) || resources.slice('--cortana-resources='.length);
   require('./lib/classic-assets').install(directory, document, FontFace, {
     useInstalled: !process.argv.includes('--cortana-test-bundled-icons'),
   });

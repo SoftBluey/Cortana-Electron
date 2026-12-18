@@ -191,14 +191,17 @@ available on the system. The bundled MIT-licensed icon subset and the
 existing text font stack cover systems without those faces. The app
 selects the legacy icon families explicitly, including on Windows 11.
 
-Optional, user-supplied Windows 10 version 1607 resources stay outside Git
-and the installer. Put your local Cortana-1607 folder in Electron’s user
-data directory for an installed copy or the checkout root for a source
-run. CORTANA_1607_ASSETS can point to the same absolute directory in
-either case. The loader checks filenames, sizes and SHA-256 before loading
-the resources listed in lib/classic-assets.js. The folder, music placeholder
-and taskbar ring overrides also use this lookup. No system DLLs or icons
-are harvested from the host at runtime.
+Source runs use `build/Cortana-1607`. The Windows and Linux packagers copy
+the nine font files and three images into `resources/Cortana-1607`. Both
+the packager and runtime verify sizes and SHA-256 against `lib/classic-assets.js`.
+A missing or changed file stops packaging. The runtime can still display
+the interface if files are damaged after installation. No profile folder
+or environment variable is required. Source runs alone support a
+`CORTANA_1607_ASSETS` override for testing.
+
+Run `npx --no-install electron scripts/desktop-smoke.cjs` with and without
+`--classic` to check the included assets. The separate `--installed-fonts`
+and `--bundled-icons` tests deliberately disable them to exercise fallbacks.
 
 ## Validating on a Linux VM
 

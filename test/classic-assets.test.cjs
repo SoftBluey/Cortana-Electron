@@ -3,7 +3,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { install } = require('../lib/classic-assets');
+const { files, install, readVerified } = require('../lib/classic-assets');
+
+test('the desktop packager includes the complete verified 1607 set in a fresh install', async t => {
+  const appOutDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cortana-package-'));
+  t.after(() => fs.rm(appOutDir, { recursive: true, force: true }));
+  const hook = require('../package.json').build.afterPack;
+  await require(path.join(__dirname, '..', hook))({ appOutDir });
+  const directory = path.join(appOutDir, 'resources', 'Cortana-1607');
+  assert.equal(files.length, 12);
+  assert.deepEqual((await fs.readdir(directory)).sort(), files.map(([name]) => name).sort());
+  for (const entry of files) await readVerified(directory, entry);
+});
 
 test('missing, truncated and same-size substitute resources leave bundled icons in place', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cortana-icons-'));
