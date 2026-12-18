@@ -194,6 +194,8 @@ test('Linux Settings hides guidance for Windows-only Everything search and the Z
   const block = source.slice(source.indexOf('    if (isLinux) {\n        // Same layout'), source.indexOf('    movableToggle = document.getElementById'));
   vm.runInNewContext(block, { isLinux: true, document });
   assert.equal(get('everything-hint').hidden, true);
+  assert.equal(get('windows-clock-hint').hidden, true);
+  assert.equal(get('windows-clock-toggle row').hidden, true);
   assert.match(html, /<p id="everything-hint" class="setting-hint">File searches can use Everything/);
 
   const tts = between('function setupTTS(', 'let currentSpeechAudio =');

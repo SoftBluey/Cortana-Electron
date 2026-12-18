@@ -18,7 +18,7 @@ function fixture() {
     handleOpenApplication: save('open'), openNotebook: save('notebook'), getDate: save('date'),
     executeAssistantSkill: ({context}) => calls.push(['skill', context.location || context.expression || context.kind]),
     executeActionSequence: save('custom'), customActions: [], performWebSearch: save('web'),
-    handleAlertQuery: () => false, assistantRequestGeneration: 0, aiEnabled: false,
+    isLinux: true, useWindowsClock: true, handleAlertQuery: () => false, assistantRequestGeneration: 0, aiEnabled: false,
     webLinkContainer: {style:{}}, resultsDisplay: {}, isBusy: false,
   });
   vm.runInContext([
@@ -46,12 +46,14 @@ test('natural timer requests keep units, labels and cancellation targets', () =>
     ['start a timer for an hour and a half', 5400000],
     ['set a timer for one hour and twenty five minutes named Roast', 5100000, 'Roast'],
     ['set a timer for two minutes thirty seconds', 150000],
+    ['set a timer for five minutes in Cortana', 300000],
     ['five-minute timer', 300000], ['can you start a 90-minute timer?', 5400000],
   ]) {
     const [action,,, duration, label] = run(query);
     assert.deepEqual([action, duration, label], ['timer', ms, name], query);
   }
   assert.deepEqual(run('Stop the timer called Tea, please.'), ['cancel', 'Tea']);
+  assert.deepEqual(run('stop timer'), ['cancel', '']);
   assert.deepEqual(run('How much longer until my timer goes off?'), ['timers']);
 });
 
@@ -109,4 +111,147 @@ test('voice-friendly requests select the right built-in without re-routing origi
     'volume five five percent', 'explain garbage collection', 'show me the Louvre collection']) {
     assert.deepEqual(fixture().run(query), ['web', query], query);
   }
+});
+
+test('Linux skips Windows Clock commands when no Cortana alert is ringing', () => {
+  const { context } = fixture();
+  for (const query of ['dismiss', 'dismiss the alarm', 'dismiss timer']) {
+    assert.equal(context.matchBuiltIn(query).matchedCommand, undefined, query);
+  }
+});
+
+test('standalone dismiss and alarm requests invoke Clock and stale replies stay silent', async () => {
+  const { context, run } = fixture();
+  const replies = [];
+  Object.assign(context, {
+    isLinux: false, localize: text => text, onActionFinished() {},
+    displayAndSpeak: message => replies.push(message),
+    ipcRenderer: { invoke: async (...args) => {
+      assert.equal(args[0], 'dismiss-clock-alert');
+      return args[1] === 'timer' ? 'timer' : 'alarm';
+    } },
+  });
+  for (const query of ['dismiss', 'Dismiss!', 'dismiss alarm', 'dismiss the alarm', 'Hey Cortana, please deactivate the alarm.', 'stop my alarm']) {
+    const { matchedCommand, text } = context.matchBuiltIn(query);
+    await matchedCommand.handler(text.match(matchedCommand.regex));
+    assert.equal(replies.pop(), 'Alarm dismissed.');
+  }
+  for (const query of ['dismiss it', 'dismiss the notification', 'do not dismiss the alarm', 'stop my alarm tomorrow']) {
+    assert.deepEqual(run(query), ['web', query]);
+  }
+  context.customActions = [{ trigger: 'dismiss the alarm', actions: [{ type: 'speak', value: 'custom' }] }];
+  assert.equal(run('dismiss the alarm')[0], 'custom');
+  const generation = context.assistantRequestGeneration;
+  context.handleAlertQuery = () => true;
+  context.processQuery('dismiss');
+  assert.equal(context.assistantRequestGeneration, generation);
+  const { matchedCommand } = context.matchBuiltIn('dismiss');
+  context.ipcRenderer.invoke = async () => 'none';
+  await matchedCommand.handler(['dismiss']);
+  assert.match(replies.pop(), /can't see/);
+  context.ipcRenderer.invoke = async () => { throw Error('unavailable'); };
+  await matchedCommand.handler(['dismiss']);
+  assert.match(replies.pop(), /couldn't dismiss/);
+  const pending = matchedCommand.handler(['dismiss']);
+  context.assistantRequestGeneration++;
+  await pending;
+  assert.deepEqual(replies, []);
+});
+
+test('Windows Clock is the default, with local override and safe fallback when absent', async () => {
+  const { context, run } = fixture();
+  const calls = [];
+  let status = 'missing';
+  Object.assign(context, {
+    isLinux: false, anim: { goToState() {} }, AnimationState: {}, onActionFinished() {},
+    formatDateTimeOptions: () => ({}), displayAndSpeak() {},
+    ipcRenderer: { invoke: async (channel, item) => {
+      calls.push([channel, item]);
+      return channel === 'set-reminder' ? { success: true } : status;
+    } },
+  });
+  assert.deepEqual(run('timer for two minutes and thirty seconds named Tea in Cortana').slice(-2), [150000, 'Tea']);
+  assert.equal(calls.length, 0);
+  context.processQuery('set an alarm for 7 am');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.map(c => c[0]), ['create-clock-item', 'set-reminder']);
+  assert.equal(calls[0][1].at, Date.parse(calls[1][1].reminderTime));
+  calls.length = 0;
+  context.processQuery('set an alarm for 7 am in Cortana');
+  assert.equal(calls.shift()[0], 'set-reminder');
+  const timers = [];
+  context.startTimer = (...args) => timers.push(args);
+  for (status of ['missing', 'failed', 'check', 'busy', 'duplicate', 'created']) {
+    context.processQuery('set a 5 minute timer named Tea');
+    await new Promise(resolve => setImmediate(resolve));
+    const [channel, item] = calls.shift();
+    assert.equal(channel, 'create-clock-item');
+    assert.deepEqual({ ...item }, { kind: 'timer', label: 'Tea', ms: 300000 });
+    assert.equal(timers.length, 1);
+  }
+  assert.deepEqual(timers[0].slice(-2), [300000, 'Tea']);
+});
+
+test('bare dismissal accepts either type and explicit dismissal targets only that type', async () => {
+  const { context } = fixture();
+  const calls = [];
+  Object.assign(context, {
+    isLinux: false, onActionFinished() {}, displayAndSpeak() {},
+    ipcRenderer: { invoke: async (...args) => { calls.push(args); return 'timer'; } },
+  });
+  for (const [query, kind] of [['dismiss', 'either'], ['dismiss alarm', 'alarm'], ['dismiss timer', 'timer'],
+    ['please deactivate the timer', 'timer'], ['silence my timer', 'timer']]) {
+    const { matchedCommand, text } = context.matchBuiltIn(query);
+    await matchedCommand.handler(text.match(matchedCommand.regex));
+    assert.deepEqual(calls.shift(), ['dismiss-clock-alert', kind]);
+  }
+});
+
+test('Clock confirms the verified duration or alarm time before dismissing the classic panel', async () => {
+  const { context } = fixture();
+  const messages = [], events = [];
+  let status = 'created';
+  Object.assign(context, {
+    isLinux: false, isMovableMode: false, formatDateTimeOptions: () => ({ hour: 'numeric', minute: '2-digit', hour12: false }),
+    onActionFinished: () => events.push('finished'),
+    displayAndSpeak: (text, done) => messages.push({ text, done }),
+    ipcRenderer: { invoke: async () => status, send: name => events.push(name) },
+  });
+  const timer = { kind: 'timer', ms: 125000 };
+  await context.createClockItem(timer, assert.fail);
+  assert.match(messages[0].text, /2 minutes and 5 seconds/);
+  assert.deepEqual(events, []);
+  messages.shift().done(true);
+  assert.deepEqual(events.splice(0), ['finished', 'close-app']);
+  await context.createClockItem({ kind: 'alarm', at: new Date(2026, 11, 17, 17, 42).getTime() }, assert.fail);
+  assert.match(messages[0].text, /17:42/);
+  messages.shift().done(false);
+  assert.deepEqual(events.splice(0), ['finished']);
+  context.isMovableMode = true;
+  await context.createClockItem(timer, assert.fail);
+  messages.shift().done(true);
+  assert.deepEqual(events.splice(0), ['finished']);
+  context.isMovableMode = false;
+  const pending = context.createClockItem(timer, assert.fail);
+  context.assistantRequestGeneration++;
+  await pending;
+  assert.deepEqual(messages, []);
+  status = 'check';
+  await context.createClockItem(timer, assert.fail);
+  assert.match(messages.shift().text, /couldn't confirm/);
+});
+
+test('turning off Use Windows Clock routes alarms and timers directly to Cortana local handlers', async () => {
+  const { context, run } = fixture();
+  const calls = [];
+  Object.assign(context, {
+    isLinux: false, useWindowsClock: false, anim: { goToState() {} }, AnimationState: {},
+    onActionFinished() {}, formatDateTimeOptions: () => ({}), displayAndSpeak() {},
+    ipcRenderer: { invoke: async (channel, item) => { calls.push([channel, item]); return { success: true }; } },
+  });
+  assert.deepEqual(run('set a 5 minute timer named Tea').slice(-2), [300000, 'Tea']);
+  assert.equal(calls.length, 0);
+  context.processQuery('set an alarm for 7 am');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.map(c => c[0]), ['set-reminder']);
 });

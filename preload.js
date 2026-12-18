@@ -43,6 +43,8 @@ api.getReminders = (...args) => ipcRenderer.invoke('get-reminders',...args);
 api.getSettings = (...args) => ipcRenderer.invoke('get-settings',...args);
 api.getTimeForLocation = (...args) => ipcRenderer.invoke('get-time-for-location',...args);
 api.getTimerRemaining = (...args) => ipcRenderer.invoke('get-timer-remaining',...args);
+api.dismissClockAlert = kind => ipcRenderer.invoke('dismiss-clock-alert', kind);
+api.createClockItem = item => ipcRenderer.invoke('create-clock-item', item);
 api.mediaControl = (...args) => ipcRenderer.invoke('media-control',...args);
 api.openActionPath = (...args) => ipcRenderer.invoke('open-action-path',...args);
 api.openActionUrl = (...args) => ipcRenderer.invoke('open-action-url',...args);
