@@ -260,101 +260,11 @@
                 <div class="settings-section">
                   <h2>Personalisation</h2>
                   <div class="setting-item">
-                    <label for="tts-engine-select">Spoken replies</label>
-                    <select id="tts-engine-select">
-                      <option value="system" data-linux="System (offline)">Windows (offline)</option>
-                      <option value="edge" selected>Edge (online)</option>
-                    </select>
-                  </div>
-                  <div class="setting-item">
-                    <label for="speaker-select">Speaker</label>
-                    <select id="speaker-select" aria-describedby="speaker-hint speaker-status">
-                      <option value="" data-linux="System default">Windows default</option>
-                    </select>
-                  </div>
-                  <button id="refresh-speakers" class="settings-button" type="button">Refresh speakers</button>
-                  <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
-                  <p id="speaker-status" class="setting-hint" role="status" hidden></p>
-                  <div class="setting-item">
-                    <label for="listening-speaker-select">Speaker while listening</label>
-                    <select id="listening-speaker-select" aria-describedby="listening-speaker-hint listening-speaker-status">
-                      <option value="">Automatic (match speaker)</option>
-                    </select>
-                  </div>
-                  <p id="listening-speaker-hint" class="setting-hint">Choose where to hear Cortana when your headset switches to hands-free audio.</p>
-                  <p id="listening-speaker-status" class="setting-hint" role="status" hidden></p>
-                  <div class="setting-item" id="edge-voice-container" style="display:none">
-                    <label for="edge-voice-select">Edge voice</label>
-                    <select id="edge-voice-select"></select>
-                  </div>
-                  <div class="setting-item">
-                    <label for="voice-select">Voice</label>
-                    <select id="voice-select"></select>
-                  </div>
-                  <div class="setting-item">
-                    <label for="pitch-slider">Speech Pitch</label>
-                    <input
-                      type="range"
-                      id="pitch-slider"
-                      min="0.1"
-                      max="2"
-                      step="0.1"
-                      class="speech-slider"
-                    />
-                  </div>
-                  <div class="setting-item">
-                    <label for="rate-slider">Speech Speed</label>
-                    <input
-                      type="range"
-                      id="rate-slider"
-                      min="0.5"
-                      max="2"
-                      step="0.1"
-                      class="speech-slider"
-                    />
-                  </div>
-                  <p id="voice-warning" class="setting-warning">
-                    Cortana's default voice (Microsoft Zira) is not
-                    available.
-                  </p>
-                  <div
-                    id="eva-voice-container"
-                    class="setting-item setting-column"
-                    style="
-                      display: none;
-                      flex-direction: column;
-                      align-items: flex-start;
-                      gap: 8px;
-                    "
-                  >
-                    <label>Cortana Eva Voice</label>
-                    <p
-                      id="eva-voice-status"
-                      style="font-size: 12px; color: #a2a2a2; margin: 0"
-                    ></p>
-                    <div style="display: flex; gap: 8px; width: 100%">
-                      <button
-                        id="install-eva-voice-btn"
-                        class="settings-button"
-                        style="margin-top: 0"
-                      >
-                        Download Eva voice installer
-                      </button>
-                    </div>
-                  </div>
-                  <div class="setting-item">
                     <label for="orb-skin">Orb skin</label>
                     <select id="orb-skin">
                       <option value="cortana">Cortana (default)</option>
                       <option value="miantuan">Miantuan</option>
                     </select>
-                  </div>
-                  <div class="setting-item">
-                    <label for="home-suggestions">Show command suggestions on Home</label>
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="home-suggestions" />
-                      <span class="slider"></span>
-                    </label>
                   </div>
                   <div class="setting-item">
                     <label for="theme-color-picker">Theme Colour</label>
@@ -375,6 +285,13 @@
                     <label for="sidebar-accent">Use accent colour on the sidebar</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="sidebar-accent" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="setting-item">
+                    <label for="home-suggestions">Show command suggestions on Home</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="home-suggestions" />
                       <span class="slider"></span>
                     </label>
                   </div>
@@ -502,25 +419,115 @@
                   </div>
                   <p id="headset-button-status" class="setting-hint" role="status"></p>
                   <p class="setting-hint" data-linux="If the button doesn’t work, assign cortana-electron --listen to a desktop shortcut.">If Windows keeps the button press, choose a fallback button or use your Assistant keyboard shortcut.</p>
+                  <div class="setting-item">
+                    <label for="tts-engine-select">Spoken replies</label>
+                    <select id="tts-engine-select">
+                      <option value="system" data-linux="System (offline)">Windows (offline)</option>
+                      <option value="edge" selected>Edge (online)</option>
+                    </select>
+                  </div>
+                  <div class="setting-item" id="edge-voice-container" style="display:none">
+                    <label for="edge-voice-select">Edge voice</label>
+                    <select id="edge-voice-select"></select>
+                  </div>
+                  <div class="setting-item">
+                    <label for="voice-select">Voice</label>
+                    <select id="voice-select"></select>
+                  </div>
+                  <p id="voice-warning" class="setting-warning">
+                    Cortana's default voice (Microsoft Zira) is not
+                    available.
+                  </p>
+                  <div
+                    id="eva-voice-container"
+                    class="setting-item setting-column"
+                    style="
+                      display: none;
+                      flex-direction: column;
+                      align-items: flex-start;
+                      gap: 8px;
+                    "
+                  >
+                    <label>Cortana Eva Voice</label>
+                    <p
+                      id="eva-voice-status"
+                      style="font-size: 12px; color: #a2a2a2; margin: 0"
+                    ></p>
+                    <div style="display: flex; gap: 8px; width: 100%">
+                      <button
+                        id="install-eva-voice-btn"
+                        class="settings-button"
+                        style="margin-top: 0"
+                      >
+                        Download Eva voice installer
+                      </button>
+                    </div>
+                  </div>
+                  <div class="setting-item">
+                    <label for="speaker-select">Speaker</label>
+                    <select id="speaker-select" aria-describedby="speaker-hint speaker-status">
+                      <option value="" data-linux="System default">Windows default</option>
+                    </select>
+                  </div>
+                  <button id="refresh-speakers" class="settings-button" type="button">Refresh speakers</button>
+                  <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
+                  <p id="speaker-status" class="setting-hint" role="status" hidden></p>
+                  <div class="setting-item">
+                    <label for="listening-speaker-select">Speaker while listening</label>
+                    <select id="listening-speaker-select" aria-describedby="listening-speaker-hint listening-speaker-status">
+                      <option value="">Automatic (match speaker)</option>
+                    </select>
+                  </div>
+                  <p id="listening-speaker-hint" class="setting-hint">Choose where to hear Cortana when your headset switches to hands-free audio.</p>
+                  <p id="listening-speaker-status" class="setting-hint" role="status" hidden></p>
+                  <div class="setting-item">
+                    <label for="pitch-slider">Speech Pitch</label>
+                    <input
+                      type="range"
+                      id="pitch-slider"
+                      min="0.1"
+                      max="2"
+                      step="0.1"
+                      class="speech-slider"
+                    />
+                  </div>
+                  <div class="setting-item">
+                    <label for="rate-slider">Speech Speed</label>
+                    <input
+                      type="range"
+                      id="rate-slider"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
+                      class="speech-slider"
+                    />
+                  </div>
                 </div>
                 <div class="settings-section">
-                  <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>
-                  <div id="custom-actions-list" class="reminder-list"></div>
-                  <button id="add-custom-action-btn" class="settings-button">
-                    Add New Action
-                  </button>
+                  <h2 tabindex="-1" id="skill-notifications">Notifications</h2>
+                  <div class="setting-item">
+                    <label for="ring-until-dismissed">Keep alerts ringing</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ring-until-dismissed" aria-describedby="ring-until-dismissed-hint" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <p id="ring-until-dismissed-hint" class="setting-hint">Repeat the sound for new reminders and timers until you dismiss or snooze them.</p>
+                  <div class="setting-item">
+                    <label for="reminder-sound-setting">Reminder Sound</label>
+                    <div class="sound-setting-container">
+                      <input
+                        type="text"
+                        id="reminder-sound-setting"
+                        class="settings-text-input"
+                        readonly
+                      />
+                      <button id="reminder-sound-browse-setting" aria-label="Choose reminder sound" class="metro-style-button">...</button>
+                    </div>
+                  </div>
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-search">Search</h2>
-                  <div class="setting-item"><label for="weather-city-input">Weather city</label><input id="weather-city-input" class="settings-text-input" maxlength="120" placeholder="e.g., Chicago" aria-describedby="weather-city-hint" /></div>
-                  <p id="weather-city-hint" class="setting-hint">Say “my weather”, “what’s the weather?” or “air quality” to use this city. You can still ask for another city, like “weather in London”. Leave this empty and Cortana will ask which city to check.</p>
-                  <div class="setting-item">
-                    <label for="weather-units-select">Weather units</label>
-                    <select id="weather-units-select">
-                      <option value="metric">Metric (°C, km/h)</option>
-                      <option value="imperial">Imperial (°F, mph)</option>
-                    </select>
-                  </div>
                   <div class="setting-item">
                     <label for="search-engine-select">Browser search engine</label>
                     <select id="search-engine-select">
@@ -548,6 +555,15 @@
                     <p class="setting-warning" id="everything-warning" aria-live="polite" style="display:block; color: #a2a2a2; border: none;">
                       Requires Everything with HTTP server enabled (Tools &gt; Options &gt; HTTP Server).
                     </p>
+                  </div>
+                  <div class="setting-item"><label for="weather-city-input">Weather city</label><input id="weather-city-input" class="settings-text-input" maxlength="120" placeholder="e.g., Chicago" aria-describedby="weather-city-hint" /></div>
+                  <p id="weather-city-hint" class="setting-hint">Say “my weather”, “what’s the weather?” or “air quality” to use this city. You can still ask for another city, like “weather in London”. Leave this empty and Cortana will ask which city to check.</p>
+                  <div class="setting-item">
+                    <label for="weather-units-select">Weather units</label>
+                    <select id="weather-units-select">
+                      <option value="metric">Metric (°C, km/h)</option>
+                      <option value="imperial">Imperial (°F, mph)</option>
+                    </select>
                   </div>
                 </div>
                 <div class="settings-section">
@@ -620,43 +636,14 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <h2 tabindex="-1" id="skill-notifications">Notifications</h2>
-                  <div class="setting-item">
-                    <label for="ring-until-dismissed">Keep alerts ringing</label>
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="ring-until-dismissed" aria-describedby="ring-until-dismissed-hint" />
-                      <span class="slider"></span>
-                    </label>
-                  </div>
-                  <p id="ring-until-dismissed-hint" class="setting-hint">Repeat the sound for new reminders and timers until you dismiss or snooze them.</p>
-                  <div class="setting-item">
-                    <label for="reminder-sound-setting">Reminder Sound</label>
-                    <div class="sound-setting-container">
-                      <input
-                        type="text"
-                        id="reminder-sound-setting"
-                        class="settings-text-input"
-                        readonly
-                      />
-                      <button id="reminder-sound-browse-setting" aria-label="Choose reminder sound" class="metro-style-button">...</button>
-                    </div>
-                  </div>
+                  <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>
+                  <div id="custom-actions-list" class="reminder-list"></div>
+                  <button id="add-custom-action-btn" class="settings-button">
+                    Add New Action
+                  </button>
                 </div>
                 <div class="settings-section">
                   <h2>System</h2>
-                  <div id="update-available" style="display:none">
-                    <p class="update-message"></p>
-                    <button id="install-update" class="settings-button" type="button" hidden>Download and install</button>
-                    <button id="update-button" class="settings-button">
-                      Open update page
-                    </button>
-                    <button id="copy-update" class="settings-button" type="button">Copy update link</button>
-                  </div>
-                  <p id="update-status">Version <span id="current-version"></span></p>
-                  <button id="check-updates-button" class="settings-button">Check for updates</button>
-                  <p id="update-feedback" role="status" class="setting-hint"></p>
-                  <p id="update-checked" class="setting-hint"></p>
-                  <button id="first-run-replay" class="settings-button" type="button">Take a tour</button>
                   <div class="setting-item">
                     <label for="startup-toggle" data-linux="Start at sign-in">Start with Windows</label>
                     <label class="toggle-switch">
@@ -697,6 +684,19 @@
                 </div>
                 <div class="settings-section">
                   <h2>About</h2>
+                  <div id="update-available" style="display:none">
+                    <p class="update-message"></p>
+                    <button id="install-update" class="settings-button" type="button" hidden>Download and install</button>
+                    <button id="update-button" class="settings-button">
+                      Open update page
+                    </button>
+                    <button id="copy-update" class="settings-button" type="button">Copy update link</button>
+                  </div>
+                  <p id="update-status">Version <span id="current-version"></span></p>
+                  <button id="check-updates-button" class="settings-button">Check for updates</button>
+                  <p id="update-feedback" role="status" class="setting-hint"></p>
+                  <p id="update-checked" class="setting-hint"></p>
+                  <button id="first-run-replay" class="settings-button" type="button">Take a tour</button>
                   <p class="setting-hint">Cortana Electron is a fan project by BlueySoft.</p>
                   <button id="community-discord" class="settings-button" type="button">DobiNet Community Discord</button>
                 </div>

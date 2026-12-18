@@ -71,7 +71,7 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Shortcuts.** Record an **Assistant keyboard shortcut** in Settings to bring Cortana up from another app. Turn on **Shortcut starts listening** to speak as soon as you press it.
 
-**Bluetooth headsets.** Try the assistant button on your headset. If nothing happens, open **Settings → Voice** and choose a fallback button. That button takes over the usual media action until you turn it off. On Linux you can also assign `cortana-electron --listen` to a desktop shortcut. If you lose sound when the microphone turns on, try **Settings → Personalisation → Speaker while listening**.
+**Bluetooth headsets.** Try the assistant button on your headset. If nothing happens, open **Settings → Voice** and choose a fallback button. That button takes over the usual media action until you turn it off. On Linux you can also assign `cortana-electron --listen` to a desktop shortcut. If you lose sound when the microphone turns on, try **Settings → Voice → Speaker while listening**.
 
 **Keeping Cortana running.** Turn on **Start with Windows** in the installed app to have her ready when you sign in. Leave her running in the tray if you want reminders, timers and your shortcut to work with the window closed.
 
