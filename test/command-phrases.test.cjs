@@ -207,12 +207,37 @@ test('bare dismissal accepts either type and explicit dismissal targets only tha
   }
 });
 
+test('Clock shows thinking while a timer or alarm is pending and only speaks after confirmation', async () => {
+  const { context } = fixture();
+  for (const kind of ['timer', 'alarm']) {
+    const events = [];
+    let confirm;
+    Object.assign(context, {
+      AnimationState: { THINKING: 'thinking' },
+      anim: { goToState: state => events.push(state) },
+      ipcRenderer: { invoke: channel => {
+        events.push(channel);
+        return new Promise(resolve => { confirm = resolve; });
+      } },
+      formatDateTimeOptions: () => ({}),
+      displayAndSpeak: () => events.push('reply'),
+    });
+    const item = kind === 'timer' ? { kind, ms: 60000 } : { kind, at: Date.now() + 3600000 };
+    const pending = context.createClockItem(item, assert.fail);
+    assert.deepEqual(events, ['thinking', 'create-clock-item']);
+    confirm('created');
+    await pending;
+    assert.deepEqual(events, ['thinking', 'create-clock-item', 'reply']);
+  }
+});
+
 test('Clock confirms the verified duration or alarm time before dismissing the classic panel', async () => {
   const { context } = fixture();
   const messages = [], events = [];
   let status = 'created';
   Object.assign(context, {
     isLinux: false, isMovableMode: false, formatDateTimeOptions: () => ({ hour: 'numeric', minute: '2-digit', hour12: false }),
+    anim: { goToState() {} }, AnimationState: {},
     onActionFinished: () => events.push('finished'),
     displayAndSpeak: (text, done) => messages.push({ text, done }),
     ipcRenderer: { invoke: async () => status, send: name => events.push(name) },

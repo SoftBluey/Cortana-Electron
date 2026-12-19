@@ -5657,6 +5657,7 @@ function clockConfirmation(item) {
 
 async function createClockItem(item, fallback) {
     const generation = assistantRequestGeneration;
+    anim.goToState(AnimationState.THINKING);
     const status = await ipcRenderer.invoke('create-clock-item', item).catch(() => 'failed');
     if (generation !== assistantRequestGeneration) return;
     // Only fall back when we know Clock has not attempted a save.
