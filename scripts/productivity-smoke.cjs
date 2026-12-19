@@ -47,7 +47,7 @@ app.whenReady().then(async()=>{
      let staleActionRan=false;
      searchBar.value='set a 2 hour';
      showSearchPanel([{name:'Web',items:[{title:'Search the web',icon:'web',action:()=>{staleActionRan=true;}}]}]);
-     searchBar.value='set a 2 hour timer named QA';
+     searchBar.value='set a 2 hour timer named QA in Cortana';
      searchBar.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
      await new Promise(r=>setTimeout(r,200));
      const timers=await ipcRenderer.invoke('get-timers');

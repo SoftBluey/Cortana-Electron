@@ -1138,5 +1138,18 @@
   "The hands-free profile is in use.": "El perfil manos libres está en uso.",
   "Waiting for a Bluetooth headset": "Esperando unos auriculares Bluetooth",
   "Bluetooth listener unavailable": "Conexión Bluetooth no disponible",
-  "Could not set fallback button": "No se pudo configurar el botón alternativo"
+  "Could not set fallback button": "No se pudo configurar el botón alternativo",
+  "Show letters while listening": "Mostrar letras mientras escucho",
+  "Use Windows Clock for alarms and timers": "Usar Reloj de Windows para alarmas y temporizadores",
+  "Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with \"in Cortana\" to keep alarms and timers in Cortana.": "Funciona con Reloj y las notificaciones de Windows 11 en inglés. Desactiva esta opción o termina una petición en inglés con «in Cortana» para guardar las alarmas y los temporizadores en Cortana.",
+  "Your alarm is set for {time}.": "La alarma está puesta para las {time}.",
+  "Your timer is running for {duration}.": "He iniciado un temporizador de {duration}.",
+  "That name is already in use in Windows Clock.": "Ese nombre ya se usa en Reloj de Windows.",
+  "Windows Clock is busy. Try again in a moment.": "Reloj de Windows está ocupado. Inténtalo de nuevo en un momento.",
+  "I couldn't confirm the result. Check Windows Clock before trying again.": "No he podido confirmar el resultado. Comprueba Reloj de Windows antes de volver a intentarlo.",
+  "Alarm dismissed.": "Alarma descartada.",
+  "Timer dismissed.": "Temporizador descartado.",
+  "I can't see a matching Windows Clock alert.": "No veo ningún aviso de Reloj de Windows que coincida.",
+  "This command requires Windows Clock on Windows.": "Este comando requiere la aplicación Reloj de Windows en Windows.",
+  "I couldn't dismiss the Windows Clock alert.": "No he podido descartar el aviso de Reloj de Windows."
 }

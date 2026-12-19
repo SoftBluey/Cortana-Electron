@@ -1138,5 +1138,18 @@
   "The hands-free profile is in use.": "Het handsfreeprofiel is in gebruik.",
   "Waiting for a Bluetooth headset": "Wachten op een Bluetooth-headset",
   "Bluetooth listener unavailable": "Bluetooth-verbinding niet beschikbaar",
-  "Could not set fallback button": "Kan de alternatieve knop niet instellen"
+  "Could not set fallback button": "Kan de alternatieve knop niet instellen",
+  "Show letters while listening": "Letters tonen tijdens het luisteren",
+  "Use Windows Clock for alarms and timers": "Windows Klok gebruiken voor wekkers en timers",
+  "Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with \"in Cortana\" to keep alarms and timers in Cortana.": "Werkt met Klok en meldingen van Windows 11 in het Engels. Schakel dit uit of eindig een Engels verzoek met ‘in Cortana’ om wekkers en timers in Cortana te houden.",
+  "Your alarm is set for {time}.": "Je wekker staat op {time}.",
+  "Your timer is running for {duration}.": "Je timer loopt voor {duration}.",
+  "That name is already in use in Windows Clock.": "Die naam is al in gebruik in Windows Klok.",
+  "Windows Clock is busy. Try again in a moment.": "Windows Klok is bezig. Probeer het zo opnieuw.",
+  "I couldn't confirm the result. Check Windows Clock before trying again.": "Ik kon het resultaat niet bevestigen. Controleer Windows Klok voordat je het opnieuw probeert.",
+  "Alarm dismissed.": "Wekker gestopt.",
+  "Timer dismissed.": "Timer gestopt.",
+  "I can't see a matching Windows Clock alert.": "Ik zie geen bijpassende melding van Windows Klok.",
+  "This command requires Windows Clock on Windows.": "Deze opdracht vereist Windows Klok op Windows.",
+  "I couldn't dismiss the Windows Clock alert.": "Ik kon de melding van Windows Klok niet sluiten."
 }

@@ -123,7 +123,7 @@ test('a drumroll interrupted by listening stops and cannot finish the newer requ
     displayAndSpeak: (text, callback) => callback(), drumrollSound: cue(), requestSound: cue(), onSound: cue(),
     setAlertListening() {}, setSpeechDiagnosticStatus() {}, playListeningSound() {}, hideSearchPanel() {},
     getIdleMessage: () => 'Hi!', stopSpeechVisualizer() {}, renderSpeechText() {}, paintSoundlines() {}, setInterval: () => 0, clearTimeout,
-    micBtn: element, searchBar: element, recognitionEngine: 'sherpa-onnx',
+    micBtn: element, searchBar: element, recognitionEngine: 'sherpa-onnx', useListeningLetters: false,
     anim: { goToState: state => states.push(state) }, AnimationState: { LISTENING_BEGIN: 'listening' },
   });
   f.context.document.getElementById = () => element;

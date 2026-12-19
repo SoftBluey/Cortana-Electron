@@ -1138,5 +1138,18 @@
   "The hands-free profile is in use.": "Le profil mains libres est déjà utilisé.",
   "Waiting for a Bluetooth headset": "En attente d’un casque Bluetooth",
   "Bluetooth listener unavailable": "Connexion Bluetooth indisponible",
-  "Could not set fallback button": "Impossible de configurer le bouton de secours"
+  "Could not set fallback button": "Impossible de configurer le bouton de secours",
+  "Show letters while listening": "Afficher des lettres pendant l’écoute",
+  "Use Windows Clock for alarms and timers": "Utiliser l’Horloge Windows pour les alarmes et les minuteurs",
+  "Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with \"in Cortana\" to keep alarms and timers in Cortana.": "Fonctionne avec l’Horloge et les notifications de Windows 11 en anglais. Désactivez cette option ou terminez une demande en anglais par « in Cortana » pour garder les alarmes et les minuteurs dans Cortana.",
+  "Your alarm is set for {time}.": "Votre alarme est réglée pour {time}.",
+  "Your timer is running for {duration}.": "Le minuteur est lancé pour {duration}.",
+  "That name is already in use in Windows Clock.": "Ce nom est déjà utilisé dans l’Horloge Windows.",
+  "Windows Clock is busy. Try again in a moment.": "L’Horloge Windows est occupée. Réessayez dans un instant.",
+  "I couldn't confirm the result. Check Windows Clock before trying again.": "Je n’ai pas pu confirmer le résultat. Vérifiez l’Horloge Windows avant de réessayer.",
+  "Alarm dismissed.": "Alarme arrêtée.",
+  "Timer dismissed.": "Minuteur arrêté.",
+  "I can't see a matching Windows Clock alert.": "Je ne vois aucune alerte correspondante de l’Horloge Windows.",
+  "This command requires Windows Clock on Windows.": "Cette commande nécessite l’Horloge Windows sous Windows.",
+  "I couldn't dismiss the Windows Clock alert.": "Je n’ai pas pu fermer l’alerte de l’Horloge Windows."
 }

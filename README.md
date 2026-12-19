@@ -49,6 +49,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 ### Make her your own
 
+**Listening animation.** Miss the little string of letters that used to shuffle as you spoke? Turn on **Show letters while listening** in **Settings → Personalisation**. The sound lines are still the default. Neither animation changes the words Cortana hears.
+
 **Home.** Click a suggested question to try it, or choose **See all tips** to browse the other examples. The suggestion changes when you return to Home. To hide the examples, turn off **Show command suggestions on Home** in **Settings → Personalisation**. Choose **Apps**, **Documents** or **Web** to narrow your search before typing. Click the same button again or press Esc to clear the filter.
 
 **Greetings.** Under **Settings → Personalisation → Idle Greeting**, **Standard** mixes different greetings throughout the day and sometimes uses the name you saved in the Notebook. Choose **Specific** for a favourite greeting or **Custom** to write your own.
@@ -217,7 +219,7 @@ for details.
 
 ## Community and license
 
-Thanks to [Bernd the Dev](https://github.com/berndthedev) for the translations, commands, voices and speech recognition in five more languages. Thanks to [Zeni](https://github.com/zeniweni) for Now Playing, artwork, more ways to skip a song, Bluetooth headset support and the Linux window placement fix.
+Thanks to [Bernd the Dev](https://github.com/berndthedev) for the translations, commands, voices and speech recognition in five more languages. [Zeni](https://github.com/zeniweni) built the [Windows Clock integration](https://github.com/SoftBluey/Cortana-Electron/pull/69), including alarm and timer creation and dismissal, and [reorganized Settings](https://github.com/SoftBluey/Cortana-Electron/pull/70). Thank you, Zeni, for those contributions and for Now Playing, artwork, more ways to skip a song, Bluetooth headset support and the Linux window placement fix.
 
 Come say hi to BlueySoft in [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). For bugs and feature requests, please use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues).
 

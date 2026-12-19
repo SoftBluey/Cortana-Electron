@@ -353,6 +353,7 @@ const DEFAULT_SETTINGS = {
   firstRunRelease: '',
   showHomeSuggestions: true,
   useSidebarAccent: false,
+  useListeningLetters: false,
   openAtLogin: true,
   preferredVoice: "Microsoft Zira",
   speakerDeviceId: "",
@@ -2842,7 +2843,7 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       pendingClockRequests--;
     }
   });
-  ipcMain.handle('dismiss-clock-alert', (_event, kind) => clock.dismiss(kind));
+    ipcMain.handle('dismiss-clock-alert', (event, kind) => trustedSender(event) ? clock.dismiss(kind) : 'failed');
   ipcMain.handle('media-control',(_event,payload)=>media.control(payload));
   ipcMain.handle('media-state',()=>media.state());
   ipcMain.handle('media-now-playing',()=>media.nowPlaying());

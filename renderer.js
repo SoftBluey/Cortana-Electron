@@ -59,6 +59,7 @@ let specificIdleGreeting = "What's on your mind?";
 let customIdleGreeting = '';
 let reminderSound = "notify.wav";
 let useWindowsClock = true;
+let useListeningLetters = false;
 let useEverythingSearch = false;
 let heyCortanaEnabled = false;
 let everythingPort = 80;
@@ -1424,12 +1425,23 @@ window.addEventListener('DOMContentLoaded', async () => {
         micBtn.setAttribute('aria-label', micBtn.title);
     }
 
-    // SearchUI 14393.2189, SpeechTextInputViewModel.SetupScrambleTimer and
-    // its tick callback (RVA 4ca500). This is a randomized text suffix,
-    // independent of the input device and speech engine.
+    // Earlier releases shuffled a short grey word every 250 ms.
+    function speechShuffle() {
+        const chars = 'abcdefghijklmnopqrstuvwxyz';
+        const length = 7 + Math.floor(Math.random() * 2);
+        return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+
     function paintSoundlines() {
-        if (!speechActive || !speechReady || !speechFinal || !meterTimer) return;
+        if (!speechActive || !speechReady || !meterTimer) return;
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (useListeningLetters) {
+            if (!reduced || !lines.textContent) lines.textContent = speechShuffle();
+            return;
+        }
+        if (!speechFinal) return;
+        // SearchUI 14393.2189, SpeechTextInputViewModel.SetupScrambleTimer and
+        // its tick callback (RVA 4ca500). This suffix is independent of audio.
         const native = document.documentElement.classList.contains('classic-soundlines');
         const glyphs = native ? '\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007' : '▁▂▃▄▅▆▇█';
         const steady = [1, 3, 5, 4, 2, 0, 1, 3, 6, 5, 2, 0];
@@ -1439,8 +1451,10 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     function renderSpeechText(words, live = true) {
         const label = speechReady ? localize('Listening...') : localize('Starting local speech...');
-        speechWordsEl.textContent = words ? words + (live ? ' ' : '') : label;
-        if (words && live) paintSoundlines();
+        const letters = useListeningLetters && live && speechReady;
+        lines.classList.toggle('listening-letters', letters);
+        speechWordsEl.textContent = words ? words + (live ? ' ' : '') : letters ? '' : label;
+        if (live && (words || letters)) paintSoundlines();
         else lines.textContent = '';
         speechTextEl.classList.toggle('has-words', !!words);
         setSpeechButton();
@@ -1489,8 +1503,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         hideSearchPanel();
         searchBar.placeholder = '';
         stopSpeechVisualizer();
+        meterTimer = setInterval(paintSoundlines, useListeningLetters ? 250 : 100);
         renderSpeechText('');
-        meterTimer = setInterval(paintSoundlines, 100);
     }
 
     function startSpeechRecognition() {
@@ -3073,6 +3087,8 @@ async function loadAndApplySettings() {
     additionalTour = settings.firstRunRelease === 'tour-v2-pending';
     applyHomeSuggestions(settings.showHomeSuggestions !== false);
     applySidebarAccent(settings.useSidebarAccent === true);
+    useListeningLetters = settings.useListeningLetters === true;
+    document.getElementById('listening-letters').checked = useListeningLetters;
     applySavedSpeechPreferences(settings);
     document.getElementById('recognition-mode-select').value = recognitionEngine === 'sherpa-onnx' ? 'local' : recognitionMode;
     listeningSounds = settings.listeningSounds !== false;
@@ -7334,6 +7350,14 @@ async function setupNotebookAndSystemControls() {
         target.disabled = true;
         const result = await saveSetting('useSidebarAccent', enabled);
         applySidebarAccent(result.success ? enabled : !enabled);
+        target.disabled = false;
+    };
+    document.getElementById('listening-letters').onchange = async ({ target }) => {
+        const enabled = target.checked;
+        target.disabled = true;
+        const result = await saveSetting('useListeningLetters', enabled);
+        if (result.success) useListeningLetters = enabled;
+        target.checked = useListeningLetters;
         target.disabled = false;
     };
     document.getElementById('home-suggestions').onchange = async ({ target }) => {

@@ -407,6 +407,25 @@ app.whenReady().then(async () => {
         closeSettings();
         return diagnostics.environment.arch === 'x64' && !!document.getElementById('close-to-tray-toggle');
       `);
+      await run('Listening letters and Windows Clock preferences persist independently', `
+        await showSettingsUI();
+        try {
+          const letters = document.getElementById('listening-letters');
+          const clock = document.getElementById('windows-clock-toggle');
+          if (letters.checked || clock.checked !== !isLinux || clock.closest('.setting-item').hidden !== isLinux) return false;
+          for (const enabled of [true, false]) {
+            letters.checked = enabled;
+            await letters.onchange({target: letters});
+            if (!isLinux) {
+              clock.checked = !enabled;
+              await clock.onchange({target: clock});
+            }
+            const saved = await ipcRenderer.invoke('get-settings');
+            if (saved.useListeningLetters !== enabled || (!isLinux && saved.useWindowsClock !== !enabled)) return false;
+          }
+          return true;
+        } finally { closeSettings(); }
+      `);
       await run('Ringing timers queue, type to snooze, and dismiss with the visible control', `
         const play = HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
@@ -600,7 +619,7 @@ app.whenReady().then(async () => {
           state.startupStatus.supported === false;
       `);
       fs.writeFileSync(path.join(output, `${label}-settings.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
-      for (const [section, id] of [['voice','recognition-mode-select'],['search','weather-city-input'],['system','startup-toggle']]) {
+      for (const [section, id] of [['appearance','listening-letters'],['voice','recognition-mode-select'],['notifications','skill-notifications'],['search','weather-city-input'],['system','startup-toggle']]) {
         await win.webContents.executeJavaScript(`document.getElementById('${id}').closest('.settings-section').scrollIntoView({block:'start'});`);
         await delay(100); fs.writeFileSync(path.join(output, `${label}-settings-${section}.png`), (await win.webContents.capturePage(undefined, { stayAwake: true, stayHidden: true })).toPNG());
       }
