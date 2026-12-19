@@ -25,6 +25,8 @@ Each online service handles the information it receives under its own terms and 
 
 ## What stays on your PC
 
+**Windows Clock.** On Windows, Cortana uses local UI Automation by default to enter eligible alarm times, timer durations and optional timer names in the Clock app. Clock stores these items and shows its own notifications. To keep them in Cortana, turn off **Use Windows Clock for alarms and timers** under **Settings → Notifications**. When you ask Cortana to dismiss a Clock alert, she checks visible notification banners for a matching Clock alert. She does not read notification history.
+
 Electron's app data folder stores your preferences, custom actions, Notebook profile, notes, tasks, lists, collections, reminders and timers in local JSON files. A saved AI key is stored in the settings JSON. Settings backups may contain the key too. Keep those files private. Calendar export writes a temporary local calendar file for your calendar app. Cortana tries to remove it on the next launch. Interface translations load locally from the app. Cortana does not contact a translation website.
 
 Speech diagnostics are logged locally. **Settings → Troubleshooting → Copy speech diagnostics** copies recent events and environment details to your clipboard for you to review and share. The report can include the Windows build, runtime versions, audio device details, microphone permissions, file paths, speech stages and error details. The report is designed to omit recognized speech and API keys. Review it for personal details before posting, especially paths and device names.

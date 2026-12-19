@@ -49,6 +49,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 ### Make her your own
 
+**Listening animation.** Miss the little string of letters that used to shuffle as you spoke? Turn on **Show letters while listening** in **Settings → Personalisation**. The sound lines are still the default. Neither animation changes the words Cortana hears.
+
 **Home.** Click a suggested question to try it, or choose **See all tips** to browse the other examples. The suggestion changes when you return to Home. To hide the examples, turn off **Show command suggestions on Home** in **Settings → Personalisation**. Choose **Apps**, **Documents** or **Web** to narrow your search before typing. Click the same button again or press Esc to clear the filter.
 
 **Greetings.** Under **Settings → Personalisation → Idle Greeting**, **Standard** mixes different greetings throughout the day and sometimes uses the name you saved in the Notebook. Choose **Specific** for a favourite greeting or **Custom** to write your own.
@@ -68,6 +70,10 @@ You can still select text in answers, web result snippets and text fields. Dragg
 **Collections.** Choose the books icon on the left or open **Notebook → Collections**. Start with Books, Movies & TV, Recipes, Restaurants or Shopping, or give your collection a name of your own. Save a title with an optional note and link. Choose **Add reminder** on an item to set a time. You can edit or remove it there or in Reminders. Removing the item itself leaves its scheduled reminder in Reminders. Links open in your browser. Collections stay on this computer. Cortana doesn't read your browsing history or sync your collections.
 
 **Reminders and timers.** Open **Notebook → Reminders** to see what's coming up, with the next reminder first. Choose **Add reminder** at the bottom to set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
+
+**Windows Clock.** On Windows 11 with English Clock and notifications, “set an alarm for 7 am” and “set a five minute timer named Tea” create them in Windows Clock in the background. Say “dismiss” for a ringing alarm or finished timer, or specify “dismiss the alarm” or “dismiss the timer”. Cortana handles her own ringing alerts first. Turn off **Use Windows Clock for alarms and timers** in **Settings → Notifications** to use Cortana's built-in alarms and timers by default instead.
+
+**Keeping items in Cortana.** End the request with “in Cortana” to use Cortana’s own timers and reminders. This also happens automatically if Clock isn’t installed, for timers of 24 hours or more, and for alarms that require a specific later date or sub-minute precision. Cortana’s list and cancellation commands manage local items. If a save can’t be confirmed, check Clock before retrying to avoid duplicates.
 
 ### Around the desktop
 
@@ -213,7 +219,7 @@ for details.
 
 ## Community and license
 
-Thanks to [Bernd the Dev](https://github.com/berndthedev) for the translations, commands, voices and speech recognition in five more languages. Thanks to [Zeni](https://github.com/zeniweni) for Now Playing, artwork, more ways to skip a song, Bluetooth headset support and the Linux window placement fix.
+Thanks to [Bernd the Dev](https://github.com/berndthedev) for the translations, commands, voices and speech recognition in five more languages. [Zeni](https://github.com/zeniweni) built the [Windows Clock integration](https://github.com/SoftBluey/Cortana-Electron/pull/69), including alarm and timer creation and dismissal, and [reorganized Settings](https://github.com/SoftBluey/Cortana-Electron/pull/70). Thank you, Zeni, for those contributions and for Now Playing, artwork, more ways to skip a song, Bluetooth headset support and the Linux window placement fix.
 
 Come say hi to BlueySoft in [DobiNet, our community Discord](https://discord.gg/PenwDkZNtb). For bugs and feature requests, please use [GitHub Issues](https://github.com/SoftBluey/Cortana-Electron/issues).
 

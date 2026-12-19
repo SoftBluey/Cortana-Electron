@@ -1138,5 +1138,18 @@
   "The hands-free profile is in use.": "Das Freisprechprofil wird bereits verwendet.",
   "Waiting for a Bluetooth headset": "Warte auf ein Bluetooth-Headset",
   "Bluetooth listener unavailable": "Bluetooth-Verbindung nicht verfügbar",
-  "Could not set fallback button": "Ersatztaste konnte nicht festgelegt werden"
+  "Could not set fallback button": "Ersatztaste konnte nicht festgelegt werden",
+  "Show letters while listening": "Buchstaben beim Zuhören anzeigen",
+  "Use Windows Clock for alarms and timers": "Windows-Uhr für Wecker und Timer verwenden",
+  "Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with \"in Cortana\" to keep alarms and timers in Cortana.": "Funktioniert mit der Uhr und Benachrichtigungen von Windows 11 auf Englisch. Deaktiviere diese Option oder beende eine englische Anfrage mit „in Cortana“, um Wecker und Timer in Cortana zu behalten.",
+  "Your alarm is set for {time}.": "Dein Wecker ist auf {time} gestellt.",
+  "Your timer is running for {duration}.": "Dein Timer läuft für {duration}.",
+  "That name is already in use in Windows Clock.": "Dieser Name wird bereits in der Windows-Uhr verwendet.",
+  "Windows Clock is busy. Try again in a moment.": "Die Windows-Uhr ist beschäftigt. Versuch es gleich noch einmal.",
+  "I couldn't confirm the result. Check Windows Clock before trying again.": "Ich konnte das Ergebnis nicht bestätigen. Schau vor einem erneuten Versuch in der Windows-Uhr nach.",
+  "Alarm dismissed.": "Wecker ausgeschaltet.",
+  "Timer dismissed.": "Timer ausgeschaltet.",
+  "I can't see a matching Windows Clock alert.": "Ich sehe keine passende Benachrichtigung der Windows-Uhr.",
+  "This command requires Windows Clock on Windows.": "Dieser Befehl erfordert die Windows-Uhr unter Windows.",
+  "I couldn't dismiss the Windows Clock alert.": "Ich konnte die Benachrichtigung der Windows-Uhr nicht schließen."
 }

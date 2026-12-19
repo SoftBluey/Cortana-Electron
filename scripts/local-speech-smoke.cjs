@@ -393,6 +393,36 @@ app.whenReady().then(async () => {
       _stopSpeechFromOutside();
       return immediate && document.getElementById('speech-text').hidden && !searchBar.classList.contains('speech-rendering');
     `);
+    await run('Optional listening letters appear only when ready and stay out of the transcript', `
+      const toggle=document.getElementById('listening-letters');
+      if(toggle.checked || (await ipcRenderer.invoke('get-settings')).useListeningLetters!==false) return false;
+      toggle.checked=true; await toggle.onchange({target:toggle});
+      if(!(await ipcRenderer.invoke('get-settings')).useListeningLetters) return false;
+      const send=ipcRenderer.send;
+      ipcRenderer.send=(channel,...args)=>['speech-start','speech-stop'].includes(channel)?undefined:send.call(ipcRenderer,channel,...args);
+      try {
+        await new Promise(resolve=>setTimeout(resolve,350));
+        micBtn.click();
+        const gray=document.getElementById('speech-soundlines');
+        const letters=()=>/^[a-z]{7,8}$/.test(gray.textContent) && getComputedStyle(gray).transform==='none' &&
+          !getComputedStyle(gray).fontFamily.includes('Soundlines');
+        if(gray.textContent) return false;
+        ipcRenderer.emit('speech-ready',{}, {});
+        if(!letters() || searchBar.value) return false;
+        ipcRenderer.emit('speech-result',{}, {final:false,text:'What time'});
+        await new Promise(resolve=>setTimeout(resolve,330));
+        return letters() && searchBar.value==='What time' && document.getElementById('speech-words').textContent==='What time ';
+      } finally {ipcRenderer.send=send;}
+    `);
+    fs.writeFileSync(path.join(output, `${label}-letters.png`), (await win.webContents.capturePage()).toPNG());
+    await run('Final speech clears the letters and the default can be restored', `
+      ipcRenderer.emit('speech-result',{}, {final:true,text:'What time is it'});
+      const cleared=!document.getElementById('speech-soundlines').textContent && searchBar.value==='What time is it';
+      _stopSpeechFromOutside();
+      const toggle=document.getElementById('listening-letters');
+      toggle.checked=false; await toggle.onchange({target:toggle});
+      return cleared && !(await ipcRenderer.invoke('get-settings')).useListeningLetters;
+    `);
     await run('Long live speech scrolls to a single visualizer and Enter cannot submit a partial', `
       const send=ipcRenderer.send;
       ipcRenderer.send=(channel,...args)=>['speech-start','speech-stop'].includes(channel)?undefined:send.call(ipcRenderer,channel,...args);
@@ -494,9 +524,20 @@ app.whenReady().then(async () => {
         `);
         if (compact.height > 176 || compact.height < 174 || compact.centerError > 1 || !compact.headerRing || !compact.aboveSearch ||
             (!classic && win.getBounds().height >= fullBounds.height)) throw Error(`Compact wake layout: ${JSON.stringify(compact)}`);
-        fs.writeFileSync(path.join(output, `${label}-compact.png`), (await win.webContents.capturePage({
-          x: Math.round(compact.x), y: Math.round(compact.y), width: Math.round(compact.width), height: Math.round(compact.height),
-        })).toPNG());
+        // A just-restored window can lose a compositor frame during the resize.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const frame = await win.webContents.capturePage({
+              x: Math.round(compact.x), y: Math.round(compact.y), width: Math.round(compact.width), height: Math.round(compact.height),
+            }, { stayAwake: true, stayHidden: true });
+            fs.writeFileSync(path.join(output, `${label}-compact.png`), frame.toPNG());
+            break;
+          } catch (error) {
+            if (attempt >= 2 || !/UnknownVizError/.test(error.message)) throw error;
+            win.webContents.invalidate();
+            await delay(200);
+          }
+        }
         await js(`
           const captureSize=()=>({height:appContainer.getBoundingClientRect().height, orbTop:gifDisplay.getBoundingClientRect().top,
             gap:innerHeight-document.querySelector('.search-container').getBoundingClientRect().bottom,
@@ -611,12 +652,25 @@ app.whenReady().then(async () => {
       await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
         features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
       });
-      const normalEntrances = panelMotion.enter.length;
+      // Wait for Chromium to apply the media override to the hidden window
+      // before starting a new capture or counting transitions from that capture.
+      await waitFor(() => js(`return matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        getComputedStyle(appContainer).transitionProperty === 'none';`), 'Reduced motion did not take effect');
+      const normalEntrances = await js('return window.__compactPanelMotion.enter.length;');
       holdNextWake = true;
       fireListeningFixture();
       await waitFor(() => releaseWakeResult && win.isVisible() && js("return document.body.classList.contains('slim-mode');"),
         'Reduced-motion wake did not enter the compact window');
-      if (await js('return window.__compactPanelMotion.enter.length;') !== normalEntrances) {
+      report.reducedEntrance = await js(`
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const style=getComputedStyle(appContainer);
+        return {reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          transition: style.transitionProperty, transform: style.transform, opacity: style.opacity,
+          frames: window.__compactPanelMotion.enter.slice(${normalEntrances})};
+      `);
+      const entrance = report.reducedEntrance;
+      if (!entrance.reduced || entrance.transition !== 'none' || entrance.transform !== 'none' ||
+          entrance.opacity !== '1' || entrance.frames.some(frames => frames.some(isMidSlide))) {
         throw Error('Reduced Motion animated the compact entrance');
       }
       await js(`

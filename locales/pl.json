@@ -1138,5 +1138,18 @@
   "The hands-free profile is in use.": "Profil głośnomówiący jest zajęty.",
   "Waiting for a Bluetooth headset": "Oczekiwanie na słuchawki Bluetooth",
   "Bluetooth listener unavailable": "Połączenie Bluetooth niedostępne",
-  "Could not set fallback button": "Nie udało się ustawić przycisku zastępczego"
+  "Could not set fallback button": "Nie udało się ustawić przycisku zastępczego",
+  "Show letters while listening": "Pokazuj litery podczas słuchania",
+  "Use Windows Clock for alarms and timers": "Używaj aplikacji Zegar systemu Windows do alarmów i czasomierzy",
+  "Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with \"in Cortana\" to keep alarms and timers in Cortana.": "Wymaga angielskiej wersji aplikacji Zegar i powiadomień w Windows 11. Wyłącz tę opcję lub zakończ polecenie po angielsku słowami „in Cortana”, aby zachować alarmy i czasomierze w Cortanie.",
+  "Your alarm is set for {time}.": "Alarm ustawiony na {time}.",
+  "Your timer is running for {duration}.": "Czasomierz uruchomiony na {duration}.",
+  "That name is already in use in Windows Clock.": "Ta nazwa jest już używana w aplikacji Zegar.",
+  "Windows Clock is busy. Try again in a moment.": "Aplikacja Zegar jest zajęta. Spróbuj ponownie za chwilę.",
+  "I couldn't confirm the result. Check Windows Clock before trying again.": "Nie udało się potwierdzić wyniku. Sprawdź aplikację Zegar, zanim spróbujesz ponownie.",
+  "Alarm dismissed.": "Alarm wyłączony.",
+  "Timer dismissed.": "Czasomierz wyłączony.",
+  "I can't see a matching Windows Clock alert.": "Nie widzę pasującego powiadomienia z aplikacji Zegar.",
+  "This command requires Windows Clock on Windows.": "To polecenie wymaga aplikacji Zegar w systemie Windows.",
+  "I couldn't dismiss the Windows Clock alert.": "Nie udało się zamknąć powiadomienia z aplikacji Zegar."
 }

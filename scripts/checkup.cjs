@@ -180,7 +180,7 @@ app.whenReady().then(async () => {
       showReminderUI({id:first.id,initialText:'Call Nana back',initialTime:formatDateTimeForInput(new Date(Date.now()+7200000)),initialSound:first.sound});
       await onSaveReminder(); const edited=(await ipcRenderer.invoke('get-reminders'))[0];
       await ipcRenderer.invoke('remove-reminder',first.id);
-      processQuery('set an alarm for tomorrow at 7 am'); await new Promise(r=>setTimeout(r,100));
+      processQuery('set an alarm for tomorrow at 7 am in Cortana'); await new Promise(r=>setTimeout(r,100));
       const alarm=(await ipcRenderer.invoke('get-reminders'))[0];
       if (alarm) await ipcRenderer.invoke('remove-reminder',alarm.id);
       return edited.text==='Call Nana back' && alarm?.text==='Alarm';

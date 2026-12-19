@@ -267,6 +267,13 @@
                     </select>
                   </div>
                   <div class="setting-item">
+                    <label for="listening-letters">Show letters while listening</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="listening-letters" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="setting-item">
                     <label for="theme-color-picker">Theme Colour</label>
                     <input
                       type="color"
@@ -505,6 +512,14 @@
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-notifications">Notifications</h2>
+                  <div class="setting-item">
+                    <label for="windows-clock-toggle">Use Windows Clock for alarms and timers</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="windows-clock-toggle" aria-describedby="windows-clock-hint" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <p id="windows-clock-hint" class="setting-hint">Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with "in Cortana" to keep alarms and timers in Cortana.</p>
                   <div class="setting-item">
                     <label for="ring-until-dismissed">Keep alerts ringing</label>
                     <label class="toggle-switch">

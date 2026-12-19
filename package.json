@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "9.3.2",
+  "version": "9.4.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "desktopName": "com.blueysoft.CortanaElectron.desktop",
@@ -142,6 +142,14 @@
         {
           "from": "speech.ps1",
           "to": "speech.ps1"
+        },
+        {
+          "from": "create-clock-item.ps1",
+          "to": "create-clock-item.ps1"
+        },
+        {
+          "from": "dismiss-clock-alert.ps1",
+          "to": "dismiss-clock-alert.ps1"
         },
         {
           "from": "media.ps1",

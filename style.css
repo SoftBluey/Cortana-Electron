@@ -784,10 +784,11 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
     font:16px/18px var(--cortana-text-font);
 }
 #speech-soundlines:empty { display:none; }
-:root:not(.classic-soundlines) #speech-soundlines {
+#speech-soundlines.listening-letters { font:inherit; vertical-align:baseline; }
+:root:not(.classic-soundlines) #speech-soundlines:not(.listening-letters) {
     width:24px; transform:scaleX(.14); transform-origin:left center;
 }
-.classic-soundlines #speech-soundlines { font-family:'Soundlines 1607'; }
+.classic-soundlines #speech-soundlines:not(.listening-letters) { font-family:'Soundlines 1607'; }
 #app-container .search-input-wrapper:has(.mic-btn.listening) {
     display:grid;
     grid-template-columns:minmax(0,1fr) 40px;
