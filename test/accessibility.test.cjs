@@ -210,3 +210,30 @@ test('Linux Settings hides guidance for Windows-only Everything search and the Z
   assert.equal(run(false, ['Microsoft David']), 'block');
   assert.equal(run(false, ['Microsoft Zira']), 'none');
 });
+
+test('reorganized Settings keeps every control, skill anchor and spoken reply control intact', () => {
+  const settingsHtml = html.slice(html.indexOf('<div id="settings-container"'), html.indexOf('<div id="search-panel-viewport"'));
+  const ids = new Set([...settingsHtml.matchAll(/<(?:input|select|textarea|button)\b[^>]*\bid="([^"]+)"/g)].map(m => m[1]));
+  for (const id of [
+    'orb-skin', 'theme-color-picker', 'use-accent-toggle', 'sidebar-accent', 'home-suggestions',
+    'language-select', 'time-format-select', 'idle-greeting-mode-select', 'specific-greeting-select', 'custom-greeting-input',
+    'recognition-mode-select', 'speech-input-select', 'refresh-speech-inputs', 'listening-sounds-toggle', 'hey-cortana-toggle',
+    'headset-button-toggle', 'headset-fallback-select', 'headset-rfcomm-toggle',
+    'tts-engine-select', 'edge-voice-select', 'voice-select', 'install-eva-voice-btn',
+    'speaker-select', 'refresh-speakers', 'listening-speaker-select', 'pitch-slider', 'rate-slider',
+    'ring-until-dismissed', 'reminder-sound-setting', 'reminder-sound-browse-setting',
+    'search-engine-select', 'everything-toggle', 'everything-port-input', 'weather-city-input', 'weather-units-select',
+    'ai-toggle', 'ai-preset-select', 'openai-api-key-input', 'ai-model-input', 'ai-api-url-input', 'ai-system-prompt-input',
+    'add-custom-action-btn', 'startup-toggle', 'movable-toggle', 'close-to-tray-toggle', 'assistant-hotkey', 'clear-assistant-hotkey', 'hotkey-listen-toggle',
+    'install-update', 'update-button', 'copy-update', 'check-updates-button', 'first-run-replay', 'community-discord',
+    'copy-speech-diagnostics', 'reset-voice-btn', 'reset-reminder-sound-btn', 'reset-theme-btn', 'reset-all-btn',
+  ]) {
+    assert.ok(ids.has(id), 'missing settings control: ' + id);
+  }
+  for (const skill of ['skill-voice', 'skill-notifications', 'skill-search', 'skill-ai', 'skill-custom']) {
+    assert.ok(settingsHtml.includes(`id="${skill}"`), 'missing skill anchor: ' + skill);
+  }
+  const voiceSection = settingsHtml.slice(settingsHtml.indexOf('id="skill-voice"'), settingsHtml.indexOf('id="skill-notifications"'));
+  assert.ok(voiceSection.includes('id="tts-engine-select"'), 'spoken replies should live in Voice');
+  assert.ok(voiceSection.includes('id="listening-speaker-select"'), 'listening speaker should live in Voice');
+});
