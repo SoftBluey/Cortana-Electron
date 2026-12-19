@@ -58,6 +58,7 @@ let idleGreetingMode = 'random';
 let specificIdleGreeting = "What's on your mind?";
 let customIdleGreeting = '';
 let reminderSound = "notify.wav";
+let useWindowsClock = true;
 let useEverythingSearch = false;
 let heyCortanaEnabled = false;
 let everythingPort = 80;
@@ -1246,10 +1247,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (isLinux) {
         // Same layout on Linux; index.html carries replacements for wording that names Windows.
         for (const element of document.querySelectorAll('[data-linux]')) element.textContent = element.dataset.linux;
-        for (const id of ['use-accent-toggle', 'everything-toggle']) {
+        for (const id of ['use-accent-toggle', 'everything-toggle', 'windows-clock-toggle']) {
             document.getElementById(id).closest('.setting-item').hidden = true;
         }
-        for (const id of ['everything-port-container', 'voice-warning', 'eva-voice-container', 'online-speech-warning'])
+        for (const id of ['everything-port-container', 'voice-warning', 'eva-voice-container', 'online-speech-warning', 'windows-clock-hint'])
             document.getElementById(id).hidden = true;
         document.getElementById('everything-warning').style.display = 'none';
         document.getElementById('everything-hint').hidden = true;
@@ -1976,6 +1977,18 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!result.success) toggle.checked = !toggle.checked;
         toggle.disabled = false;
     };
+    document.getElementById('windows-clock-toggle').onchange = async event => {
+        const toggle = event.target;
+        toggle.disabled = true;
+        const previous = useWindowsClock;
+        useWindowsClock = toggle.checked;
+        const result = await saveSetting('useWindowsClock', useWindowsClock);
+        if (!result.success) {
+            useWindowsClock = previous;
+            toggle.checked = previous;
+        }
+        toggle.disabled = false;
+    };
 
     ipcRenderer.on('settings-force-close', () => {
         closeNotebook();
@@ -2132,7 +2145,7 @@ async function generateCategorizedResults(query, filter = '', spoken = false) {
 
     const cortanaItems = [];
 
-    const { matchedSkill, matchedCommand, text } = matchBuiltIn(query);
+    const { matchedSkill, matchedCommand, text, localClock } = matchBuiltIn(query);
 
     if (matchedSkill || matchedCommand) {
         cortanaItems.push({
@@ -2149,7 +2162,7 @@ async function generateCategorizedResults(query, filter = '', spoken = false) {
                 if (matchedSkill) {
                     executeAssistantSkill(matchedSkill);
                 } else {
-                    matchedCommand.handler(text.match(matchedCommand.regex), text);
+                    matchedCommand.handler(text.match(matchedCommand.regex), text, matchedCommand.clockCreation && useWindowsClock && !localClock && !isLinux);
                 }
             }
         });
@@ -3090,6 +3103,9 @@ async function loadAndApplySettings() {
     document.getElementById('headset-fallback-select').value = settings.headsetFallbackTrigger || '';
     ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {});
     document.getElementById('ring-until-dismissed').checked = settings.ringUntilDismissed === true;
+    useWindowsClock = !isLinux && settings.useWindowsClock !== false;
+    const windowsClockToggle = document.getElementById('windows-clock-toggle');
+    if (windowsClockToggle) windowsClockToggle.checked = useWindowsClock;
 
     startupToggle.checked = settings.openAtLogin;
     startupToggle.disabled = settings.startupStatus?.supported === false;
@@ -3866,12 +3882,12 @@ async function speak(text, onSpeechEndCallback) {
     if (feedback.dataset.settingsTarget === 'tts-engine-select') feedback.hidden = true;
     const generation = outputGeneration;
     let completed = false;
-    const finish = () => {
+    const finish = (played = false) => {
         if (completed || generation !== outputGeneration) return;
         completed = true;
         if (typeof releaseVoiceReplyHold === 'function') releaseVoiceReplyHold();
         ipcRenderer.send('tts-end');
-        if (onSpeechEndCallback) onSpeechEndCallback();
+        if (onSpeechEndCallback) onSpeechEndCallback(played);
     };
     if (!text) { finish(); return; }
     try {
@@ -3918,7 +3934,7 @@ function playGeneratedSpeech(filename, finish, generation, onFailure) {
         removeSpeechFile(filename);
         if (currentSpeechAudio === audio) { currentSpeechAudio = null; currentSpeechFilePath = null; }
     };
-    audio.onended = () => { cleanup(); finish(); };
+    audio.onended = () => { cleanup(); finish(true); };
     let fallingBack = false;
     const fallback = () => {
         if (fallingBack || generation !== outputGeneration) return;
@@ -3987,7 +4003,7 @@ function speakWindowsDefault(text, voice, finish, generation) {
         utterance.voice = voice;
         utterance.pitch = pitch;
         utterance.rate = rate;
-        utterance.onend = () => { if (generation === outputGeneration) finish(); };
+        utterance.onend = () => { if (generation === outputGeneration) finish(true); };
         utterance.onerror = () => {
             if (generation !== outputGeneration) return;
             showSpeechOutputError(window.cortana?.platform === 'linux'
@@ -5607,18 +5623,58 @@ async function controlMedia(action, confirmation, level, fromCard = false) {
 
 const timerNumberPattern = `\\d+|(?:${Object.keys(temporalNumberWords).join('|')})(?:[\\s-](?:${Object.keys(temporalNumberWords).join('|')}))*`;
 const timerUnitPattern = 'minute|min|second|sec|hour|hr';
+function clockConfirmation(item) {
+    if (item.kind === 'alarm') {
+        const time = new Date(item.at).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
+        return localize('Your alarm is set for {time}.', { time });
+    }
+    const seconds = item.ms / 1000;
+    const parts = [];
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    if (hours) parts.push(plural('{count} hour', '{count} hours', hours));
+    if (minutes) parts.push(plural('{count} minute', '{count} minutes', minutes));
+    if (seconds % 60) parts.push(plural('{count} second', '{count} seconds', seconds % 60));
+    const duration = new Intl.ListFormat(CortanaI18n.locale() || CortanaI18n.current()).format(parts);
+    return localize('Your timer is running for {duration}.', { duration });
+}
+
+async function createClockItem(item, fallback) {
+    const generation = assistantRequestGeneration;
+    const status = await ipcRenderer.invoke('create-clock-item', item).catch(() => 'failed');
+    if (generation !== assistantRequestGeneration) return;
+    // Only fall back when we know Clock has not attempted a save.
+    if (status === 'missing' || status === 'local') return fallback();
+    if (status === 'created') {
+        displayAndSpeak(clockConfirmation(item), (played) => {
+            if (generation !== assistantRequestGeneration) return;
+            onActionFinished();
+            if (played && !isMovableMode) ipcRenderer.send('close-app');
+        });
+        return;
+    }
+    const message = status === 'duplicate' ? localize('That name is already in use in Windows Clock.') :
+        status === 'busy' ? localize('Windows Clock is busy. Try again in a moment.') :
+        localize("I couldn't confirm the result. Check Windows Clock before trying again.");
+    displayAndSpeak(message, onActionFinished, {}, true);
+}
+
 const timerCommand = {
+    clockCreation: true,
     // Accept both "a timer for 15 min" and "a 15 min timer" without changing routing.
     regex: new RegExp(
         `^\\s*(?:set|start)\\s+(?:(?:a|the)\\s+)?(?:timer\\s+(?:for\\s+)?(?:about\\s+)?(${timerNumberPattern}|an?(?=\\s))[\\s-]*(${timerUnitPattern})s?|(?:about\\s+)?(${timerNumberPattern}|an?(?=\\s))[\\s-]*(${timerUnitPattern})s?\\s+timer)(?:\\s+(?:named|called)\\s+(.{1,128})|[.!]?)\\s*$`,
         'i'
     ),
-    handler: match => {
+    handler: (match, text, useClock) => {
         const amount = match[1] || match[3];
         const value = /^\d+$/.test(amount) ? Number(amount) : /^an?$/i.test(amount) ? 1 : parseTemporalNumberWords(amount);
         const unit = (match[2] || match[4]).toLowerCase();
         const multiplier = unit.startsWith('min') ? 60000 : unit.startsWith('sec') ? 1000 : 3600000;
-        return startTimer(value, unit, value * multiplier, match[5] || '');
+        const ms = value * multiplier;
+        const label = match[5] || '';
+        const local = () => startTimer(value, unit, ms, label);
+        return useClock && ms > 0 && ms <= 30 * 86400000 ? createClockItem({ kind: 'timer', ms, label }, local) : local();
     }
 };
 
@@ -5726,35 +5782,57 @@ const commands = [
         }
     },
     {
+        // Translated alert shortcuts can mean “quiet” or “OK” outside an active alert.
+        englishOnly: true,
+        windowsOnly: true,
+        regex: /^(?:dismiss|(?:dismiss|deactivate|stop|silence) (?:(?:the|my|this) )?(?:windows clock )?(alarm|timer))$/i,
+        handler: async match => {
+            const generation = assistantRequestGeneration;
+            const kind = match[1]?.toLowerCase() || 'either';
+            const status = await ipcRenderer.invoke('dismiss-clock-alert', kind).catch(() => 'failed');
+            if (generation !== assistantRequestGeneration) return;
+            const message = status === 'alarm' ? localize('Alarm dismissed.') :
+                status === 'timer' ? localize('Timer dismissed.') :
+                status === 'none' ? localize("I can't see a matching Windows Clock alert.") :
+                status === 'unsupported' ? localize('This command requires Windows Clock on Windows.') :
+                localize("I couldn't dismiss the Windows Clock alert.");
+            displayAndSpeak(message, onActionFinished, {}, !['alarm', 'timer', 'none'].includes(status));
+        }
+    },
+    {
+        clockCreation: true,
         regex: /^(?:set|create) an? alarm (?:for |at )?(.+)/i,
-        handler: (match) => {
+        handler: (match, text, useClock) => {
             const alarmText = match[1].trim().replace(/[!.?]+$/, '');
             const parsedDate = parseDateTime(alarmText);
             if (!parsedDate) {
                 displayAndSpeak(localize('Sorry, I couldn\'t understand "{text}". Try something like "set an alarm for 7 am".', { text: alarmText }), onActionFinished, {}, true);
                 return;
             }
-            const friendlyTime = parsedDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
-            anim.goToState(AnimationState.THINKING);
-            ipcRenderer.invoke('set-reminder', {
-                reminder: 'Alarm',
-                reminderTime: parsedDate.toISOString(),
-                sound: 'notify.wav'
-            }).then(result => {
-                if (result && result.success) {
-                    displayAndSpeak(localize('Alarm set for {time}.', { time: friendlyTime }), onActionFinished, {}, false);
-                } else {
-                    displayAndSpeak(
-                        (result && result.error) || localize("Sorry, I couldn't set that alarm."),
-                        onActionFinished,
-                        {},
-                        true
-                    );
-                }
-            }).catch((error) => {
-                console.error('Failed to set alarm:', error);
-                displayAndSpeak(localize("Sorry, I couldn't set that alarm."), onActionFinished, {}, true);
-            });
+            const local = () => {
+                const friendlyTime = parsedDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
+                anim.goToState(AnimationState.THINKING);
+                return ipcRenderer.invoke('set-reminder', {
+                    reminder: 'Alarm',
+                    reminderTime: parsedDate.toISOString(),
+                    sound: 'notify.wav'
+                }).then(result => {
+                    if (result && result.success) {
+                        displayAndSpeak(localize('Alarm set for {time}.', { time: friendlyTime }), onActionFinished, {}, false);
+                    } else {
+                        displayAndSpeak(
+                            (result && result.error) || localize("Sorry, I couldn't set that alarm."),
+                            onActionFinished,
+                            {},
+                            true
+                        );
+                    }
+                }).catch((error) => {
+                    console.error('Failed to set alarm:', error);
+                    displayAndSpeak(localize("Sorry, I couldn't set that alarm."), onActionFinished, {}, true);
+                });
+            };
+            return useClock ? createClockItem({ kind: 'alarm', at: parsedDate.getTime() }, local) : local();
         }
     },
     {
@@ -6027,9 +6105,17 @@ const commands = [
 // Direct queries and explicit built-in search results must agree. Only built-ins
 // see the normalized phrase. Custom actions, AI and web search use the original.
 function matchBuiltIn(query) {
-    const text = CortanaPhrases.normalize(CortanaCommandLanguage.toEnglish(query), parseTemporalNumberWords);
+    const english = CortanaCommandLanguage.toEnglish(query);
+    const unwrapped = CortanaPhrases.unwrap(english);
+    if (/ in Cortana$/i.test(unwrapped)) {
+        const text = CortanaPhrases.normalize(unwrapped.replace(/ in Cortana$/i, ''), parseTemporalNumberWords);
+        const matchedCommand = commands.find(c => c.clockCreation && c.regex.test(text));
+        if (matchedCommand) return { text, matchedCommand, localClock: true };
+    }
+    const text = CortanaPhrases.normalize(english, parseTemporalNumberWords);
     const matchedSkill = matchAssistantSkill(text);
-    return { text, matchedSkill, matchedCommand: matchedSkill ? null : commands.find(c => c.regex.test(text)) };
+    return { text, matchedSkill, matchedCommand: matchedSkill ? null : commands.find(c =>
+        c.regex.test(text) && (!c.windowsOnly || !isLinux) && (!c.englishOnly || c.regex.test(CortanaPhrases.unwrap(query)))) };
 }
 
 // Helper function to check if a command text would match any command handler
@@ -6227,13 +6313,13 @@ function processQuery(query) {
         return;
     }
 
-    const { matchedSkill, matchedCommand, text } = matchBuiltIn(query);
+    const { matchedSkill, matchedCommand, text, localClock } = matchBuiltIn(query);
     if (matchedSkill) {
         executeAssistantSkill(matchedSkill);
         return;
     }
     if (matchedCommand) {
-        matchedCommand.handler(text.match(matchedCommand.regex), text);
+        matchedCommand.handler(text.match(matchedCommand.regex), text, matchedCommand.clockCreation && useWindowsClock && !localClock && !isLinux);
         return;
     }
 

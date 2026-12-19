@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
     `);
     await run('Both reported timer phrases create equivalent persistent 15-minute timers', `
       for (const [query, label] of [['set a timer for 15 min named Tea','Tea'], ['set a 15 min timer named Oven','Oven']]) {
-        processQuery(query); await waitFor(async () => (await cortana.getTimers()).some(timer => timer.label === label));
+        processQuery(query + ' in Cortana'); await waitFor(async () => (await cortana.getTimers()).some(timer => timer.label === label));
       }
       const timers = await cortana.getTimers();
       return timers.length === 2 && timers.every(timer => timer.durationMs === 900000);
@@ -96,18 +96,18 @@ app.whenReady().then(async () => {
     await run('Invalid and duplicate timer requests preserve both running timers', `
       const before = await cortana.getTimers();
       for (const query of ['set a 0 min timer', 'set a 1000 hour timer', 'set a 5 min timer named Tea']) {
-        processQuery(query); await new Promise(r=>setTimeout(r,100));
+        processQuery(query + ' in Cortana'); await new Promise(r=>setTimeout(r,100));
       }
       const after = await cortana.getTimers();
       return JSON.stringify(before.map(({id,endTime})=>({id,endTime}))) === JSON.stringify(after.map(({id,endTime})=>({id,endTime})));
     `);
     await run('Custom actions retain precedence and built-in Execute bypasses them', `
       const previous = executeActionSequence; let custom = 0;
-      customActions = [{ trigger:'set a 15 min timer', actions:[{type:'speak',value:'Custom'}] }];
+      customActions = [{ trigger:'set a 15 min timer in Cortana', actions:[{type:'speak',value:'Custom'}] }];
       executeActionSequence = () => { custom++; };
       try {
-        processQuery('set a 15 min timer'); if(custom!==1) return false;
-        const categories = await generateCategorizedResults('set a 15 min timer'); showSearchPanel(categories);
+        processQuery('set a 15 min timer in Cortana'); if(custom!==1) return false;
+        const categories = await generateCategorizedResults('set a 15 min timer in Cortana'); showSearchPanel(categories);
         const builtIn = allPanelItems.find(item => item.el.textContent.includes('Use a built-in command'));
         if(!builtIn) return false; builtIn.action();
         await waitFor(async () => (await cortana.getTimers()).length === 3);

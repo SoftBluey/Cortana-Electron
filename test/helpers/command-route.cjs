@@ -30,6 +30,7 @@ class FixedDate extends Date {
 const calls = [];
 const record = name => (...args) => { calls.push([name, ...args]); };
 const context = vm.createContext({
+  isLinux: true, useWindowsClock: true,
   Date: FixedDate, CortanaI18n, CortanaCommandLanguage, localize: CortanaI18n.localize, plural: CortanaI18n.plural, CortanaPhrases, CortanaAlerts, CortanaLists, CortanaCollections, CortanaWeather, CortanaAirQuality,
   activeAlert: null, actOnAlert: command => { calls.push(['alert', command]); return Promise.resolve(); }, setAlertListening() {},
   // Never settles, so async handlers stop at their first IPC call.
@@ -65,6 +66,7 @@ const probes = [
   ['date', 'what is the date'], ['joke', 'tell me a joke'], ['retiled', 'retiled'], ['version', 'app version'],
   ['who-are-you', 'who are you'], ['are-you-official', 'are you official'], ['help', 'help'], ['marry-me', 'marry me'],
   ['hide-a-body', 'hide a body'], ['timer', 'set a timer for 5 minutes'], ['timer:cancel', 'cancel timer'],
+  ['alarm:dismiss', 'dismiss the alarm'],
   ['timers:show', 'show timers'], ['alarm', 'set an alarm for 7 am'], ['mute', 'mute'], ['volume-up', 'volume up'],
   ['volume-down', 'volume down'], ['media-play', 'play'], ['media-next', 'next track'], ['media-previous', 'previous track'],
   ['now-playing', 'what song is playing'], ['media-stop', 'stop'], ['lock', 'lock computer'], ['shutdown', 'shut down computer'], ['shutdown:confirm', 'yes, shut down'],

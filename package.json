@@ -144,6 +144,14 @@
           "to": "speech.ps1"
         },
         {
+          "from": "create-clock-item.ps1",
+          "to": "create-clock-item.ps1"
+        },
+        {
+          "from": "dismiss-clock-alert.ps1",
+          "to": "dismiss-clock-alert.ps1"
+        },
+        {
           "from": "media.ps1",
           "to": "media.ps1"
         },
