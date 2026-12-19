@@ -51,7 +51,11 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Home.** Click a suggested question to try it, or choose **See all tips** to browse the other examples. The suggestion changes when you return to Home. To hide the examples, turn off **Show command suggestions on Home** in **Settings → Personalisation**. Choose **Apps**, **Documents** or **Web** to narrow your search before typing. Click the same button again or press Esc to clear the filter.
 
+**Greetings.** Under **Settings → Personalisation → Idle Greeting**, **Standard** mixes different greetings throughout the day and sometimes uses the name you saved in the Notebook. Choose **Specific** for a favourite greeting or **Custom** to write your own.
+
 **Search.** Try typing part of an app’s name. You’ll see its icon when Cortana can find it. The row above the search box lets you narrow results to apps, settings, documents, folders, photos, videos, music or the web. Cortana looks a few folders deep in Desktop, Documents, Downloads, Music, Pictures and Videos. She may miss files in very large folders. On Windows, you can also connect Everything to search its index.
+
+You can still select text in answers, web result snippets and text fields. Dragging across buttons, labels and other controls won't highlight them.
 
 **Sidebar.** I’ve kept the dark Windows 10 sidebar as the default. Turn on **Use accent colour on the sidebar** in **Settings → Personalisation** for a tint that follows Cortana’s theme.
 

@@ -471,11 +471,31 @@ app.whenReady().then(async () => {
         if (notebookPage !== 'overview') return false;
         const saved = await ipcRenderer.invoke('get-notebook');
         const pages = [...document.querySelectorAll('.notebook-directory [data-page]')].map(button => button.dataset.page);
-        const correct = saved.profile.name === 'Smoke Bluey' && getIdleMessage().includes('Smoke Bluey') &&
+        const correct = saved.profile.name === 'Smoke Bluey' &&
           pages.join(',') === 'todos,reminders,collections,notes' && document.getElementById('notebook-profile-name').textContent === saved.profile.name && !document.getElementById('notebook-services') && !document.querySelector('.notebook-quick-actions');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         document.getElementById('navigation-home').click();
         return correct && document.getElementById('navigation-home').getAttribute('aria-current') === 'page';
+      `);
+      await run('Standard greetings rotate with a saved nickname and retain the random preference', `
+        if (document.getElementById('idle-greeting-mode-select').querySelector('[value=random]').textContent !== 'Standard' ||
+            (await ipcRenderer.invoke('get-settings')).idleGreetingMode !== 'random') return false;
+        const originalRandom = Math.random;
+        try {
+          const home = document.getElementById('navigation-home');
+          const greeting = () => document.querySelector('.idle-greeting')?.textContent;
+          const showGreeting = value => {
+            Math.random = () => value;
+            home.click();
+            return greeting();
+          };
+          const unnamed = showGreeting(0);
+          const next = showGreeting(0);
+          const named = showGreeting(0.999);
+          setStateIdle();
+          return named?.includes('Smoke Bluey') && unnamed && !unnamed.includes('Smoke Bluey') &&
+            next && next !== unnamed && named === greeting();
+        } finally { Math.random = originalRandom; }
       `);
       await run('Input focus notifications no longer cancel speech', `
         const originalSend = ipcRenderer.send;

@@ -68,6 +68,15 @@ body.movable-mode {
     background-color: #171717;
 }
 
+body {
+    user-select: none;
+}
+
+:is(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="url"],
+    textarea, .assistant-reply, .search-result-snippet, .search-result-url, .selectable-text, .notebook-reminder > span) {
+    user-select: text;
+}
+
 #app-container {
     /* Chrome.xaml, IsolatedLaunchFromBottomBoxStoryboard. */
     --panel-travel: 200px;
