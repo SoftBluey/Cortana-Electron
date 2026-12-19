@@ -114,6 +114,52 @@ app.whenReady().then(async () => {
     mockDesktop();
   `);
   await shot('home');
+  const dragText = async selector => {
+    const points = await js(`
+      window.getSelection().removeAllRanges();
+      const text = document.querySelector(${JSON.stringify(selector)}).firstChild;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const { left, right, top, height } = range.getClientRects()[0];
+      const y = Math.round(top + height / 2);
+      return [{ x: Math.floor(left), y }, { x: Math.ceil(right), y }];
+    `);
+    const [start, end] = points;
+    const send = (type, point, pressed = false) => win.webContents.sendInputEvent({
+      type, ...point, button: 'left', clickCount: 1, modifiers: pressed ? ['leftButtonDown'] : [],
+    });
+    send('mouseMove', start);
+    send('mouseDown', start);
+    send('mouseMove', { x: Math.round((start.x + end.x) / 2), y: start.y }, true);
+    send('mouseMove', end, true);
+    send('mouseUp', end);
+    await pause(100);
+    return js('return window.getSelection().toString();');
+  };
+  assert.equal(await dragText('.idle-greeting'), '', 'A real drag cannot highlight the Home greeting');
+  await js("setStateActive(); displayAndSpeak('Copy this reply.', () => {});");
+  await pause(400);
+  assert.equal(await dragText('.assistant-reply'), 'Copy this reply.', 'A real drag selects answer text');
+  await js("document.addEventListener('copy', event => { event.preventDefault(); window.testCopiedReply = window.getSelection().toString(); }, { once: true });");
+  win.webContents.copy();
+  await pause(100);
+  assert.equal(await js('return window.testCopiedReply;'), 'Copy this reply.', 'The reply selection reaches the native copy action');
+  await js(`
+    window.getSelection().removeAllRanges();
+    setStateIdle();
+    searchBar.value = 'Editable text';
+    searchBar.focus();
+  `);
+  for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: 'A', modifiers: ['control'] });
+  await pause(100);
+  assert.equal(await js('return searchBar.value.slice(searchBar.selectionStart, searchBar.selectionEnd);'), 'Editable text',
+    'The search field still supports keyboard selection');
+  await js('searchBar.blur(); clearSearchBar(); hideSearchPanel(); setStateIdle();');
+  await js("openNotebook('notes'); const notes = id('notebook-notes-text'); notes.value = 'Notebook draft'; notes.focus();");
+  for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: 'A', modifiers: ['control'] });
+  await win.webContents.insertText('Edited note');
+  assert.equal(await js("return id('notebook-notes-text').value;"), 'Edited note', 'Notebook notes still support selection and replacement');
+  await js('closeNotebook({ immediate: true });');
   assert.equal(await js(`
     setSearchFilter('setting');
     searchBar.value = isLinux ? 'settings' : 'display';

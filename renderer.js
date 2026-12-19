@@ -781,6 +781,7 @@ const WINDOWS_SETTINGS = [
 
 const morningMessages = [
     localize("Good morning!"),
+    localize("How's your morning going?"),
     localize("Hello there."),
     localize("Hi there!"),
     localize("Hey. What can I do for you?"),
@@ -789,6 +790,8 @@ const morningMessages = [
 ];
 
 const afternoonMessages = [
+    localize("Good afternoon."),
+    localize("How's your day going?"),
     localize("Hi there!"),
     localize("Hello!"),
     localize("Hey there."),
@@ -800,6 +803,7 @@ const afternoonMessages = [
 
 const eveningMessages = [
     localize("Good evening."),
+    localize("How was your day?"),
     localize("Hello there."),
     localize("Hi!"),
     localize("Hey. What can I do for you?"),
@@ -808,6 +812,7 @@ const eveningMessages = [
 ];
 
 const nightMessages = [
+    localize("It's getting late."),
     localize("Hello."),
     localize("Hi there!"),
     localize("How can I help?"),
@@ -843,30 +848,43 @@ const idleMessages = [
     english.localize("I'm Cortana! I can help with your day."),
 ];
 
-function getIdleMessage() {
+let lastHomeGreeting = '';
+
+function getIdleMessage(previous = '') {
     switch (idleGreetingMode) {
         case 'specific':
             return localize(specificIdleGreeting);
         case 'custom':
             return customIdleGreeting.trim() || localize("Hello!");
         case 'random':
-        default:
-            if (notebookData.profile?.name.trim()) return localize('Hi, {name}. What can I do for you?', { name: notebookData.profile.name.trim() });
+        default: {
+            const name = notebookData.profile?.name?.trim();
             const hour = new Date().getHours();
-            let pool;
+            let period;
             if (hour >= 5 && hour < 12) {
-                pool = morningMessages;
+                period = name ? [...morningMessages, localize('Good morning, {name}.', { name })] : morningMessages;
             } else if (hour >= 12 && hour < 17) {
-                pool = afternoonMessages;
+                period = name ? [...afternoonMessages, localize('Good afternoon, {name}.', { name })] : afternoonMessages;
             } else if (hour >= 17 && hour < 22) {
-                pool = eveningMessages;
+                period = name ? [...eveningMessages, localize('Good evening, {name}.', { name })] : eveningMessages;
             } else {
-                pool = nightMessages;
+                period = name ? [...nightMessages, localize('Still up, {name}?', { name })] : nightMessages;
             }
-            // Occasionally pull from the general pool for variety (1 in 4 chance)
-            if (Math.random() < 0.25) return localize(idleMessages[Math.floor(Math.random() * idleMessages.length)]);
-            return pool[Math.floor(Math.random() * pool.length)];
+            const general = idleMessages.map(message => localize(message));
+            if (name) general.push(localize('Hi, {name}. What can I do for you?', { name }));
+            const pools = Math.random() < 0.25 ? [general, period] : [period, general];
+            for (const pool of pools) {
+                const choices = [...new Set(pool)].filter(message => message !== previous);
+                if (choices.length) return choices[Math.floor(Math.random() * choices.length)];
+            }
+            return previous;
+        }
     }
+}
+
+function renderHomeGreeting(element) {
+    element.textContent = getIdleMessage(lastHomeGreeting);
+    if (appContainer.classList.contains('visible') && !firstRun?.visible) lastHomeGreeting = element.textContent;
 }
 
 const jokes = [
@@ -993,6 +1011,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     resultsDisplay = document.getElementById('results-display');
     contentWrapper = document.getElementById('content-wrapper');
     // First paint must not wait for GIF decoding, voice inventory or diagnostics.
+    const greetingPreferences = () => JSON.stringify([idleGreetingMode, specificIdleGreeting, customIdleGreeting, notebookData.profile?.name]);
+    const initialGreetingPreferences = greetingPreferences();
     const initialGreeting = document.createElement('p');
     initialGreeting.className = 'idle-greeting';
     initialGreeting.textContent = getIdleMessage();
@@ -1023,9 +1043,13 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
         appContainer.inert = false;
         if (!appContainer.classList.contains('visible')) {
+            const greeting = !document.body.classList.contains('slim-mode') && !animationContainer.inert && !firstRun?.visible &&
+                resultsDisplay.querySelector('.idle-greeting');
+            if (greeting && lastHomeGreeting) renderHomeGreeting(greeting);
             // Establish the hidden position before starting the existing slide.
             void appContainer.offsetWidth;
             appContainer.classList.add('visible');
+            if (greeting) lastHomeGreeting = greeting.textContent;
         }
         refreshVisualActivity();
     }
@@ -2005,8 +2029,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     refreshEvaVoiceStatus();
 
     // Apply the loaded nickname/greeting preference without a second text entrance.
-    if (initialGreeting.isConnected && !isBusy && animationContainer.className === 'idle')
-        initialGreeting.textContent = getIdleMessage();
+    if (initialGreeting.isConnected && !isBusy && animationContainer.className === 'idle' && greetingPreferences() !== initialGreetingPreferences)
+        renderHomeGreeting(initialGreeting);
 
     webLinkContainer.style.display = 'none';
     webLinkContainer.style.opacity = '0';
@@ -2911,7 +2935,7 @@ function closeSettings(silent = false, { switching = false, immediate = silent }
     refreshVisualActivity();
     animationContainer.style.display = '';
     if (!silent) {
-        setStateIdle();
+        setStateIdle({ refreshGreeting: true });
         settingsBtn.focus({ preventScroll: true });
     }
     if (!switching && firstRunNeeded) void openFirstRun({ resume: true });
@@ -3716,7 +3740,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
     requestSound.currentTime = 0;
 
     const p = document.createElement('p');
-    p.className = 'fade-in-item';
+    p.className = 'fade-in-item assistant-reply';
     p.textContent = text;
     resultsDisplay.appendChild(p);
 
@@ -4014,7 +4038,7 @@ function rotateHomeSuggestion() {
     for (const tip of tips.querySelectorAll('button')) tip.hidden = tip.dataset.query === example.dataset.query;
 }
 
-function setStateIdle() {
+function setStateIdle({ refreshGreeting = false } = {}) {
     if (firstRun?.visible) return;
     // Stopping capture while entering the Notebook must not invalidate its page load.
     if (document.getElementById('notebook-sidebar')?.classList.contains('visible')) return;
@@ -4025,7 +4049,7 @@ function setStateIdle() {
     contentWrapper.scrollTop = 0;
     document.getElementById('home-tips').open = false;
     if (animationContainer.className === 'idle' && document.activeElement === searchBar &&
-        anim.state === AnimationState.IDLE && !anim._isPlayingSpecial && resultsDisplay.textContent) return;
+        anim.state === AnimationState.IDLE && !anim._isPlayingSpecial && resultsDisplay.textContent && !refreshGreeting) return;
     
     if (searchResultsActive) {
         searchResultsActive = false;
@@ -4058,7 +4082,7 @@ function setStateIdle() {
 
     if (!isBusy) {
         stopTimerPanelInterval();
-        resultsDisplay.innerHTML = '';
+        const greeting = resultsDisplay.querySelector('.idle-greeting');
         if (timerEndTime) {
             const timerDisplay = document.createElement('p');
             timerDisplay.className = 'fade-in-item';
@@ -4070,12 +4094,14 @@ function setStateIdle() {
             const mins = Math.floor(remaining / 60000);
             const secs = Math.floor((remaining % 60000) / 1000);
             timerDisplay.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-            resultsDisplay.appendChild(timerDisplay);
+            resultsDisplay.replaceChildren(timerDisplay);
+        } else if (greeting && resultsDisplay.childNodes.length === 1) {
+            if (refreshGreeting) renderHomeGreeting(greeting);
         } else {
             const p = document.createElement('p');
             p.className = 'idle-greeting';
-            p.textContent = getIdleMessage();
-            resultsDisplay.appendChild(p);
+            renderHomeGreeting(p);
+            resultsDisplay.replaceChildren(p);
         }
     }
     
@@ -5919,12 +5945,12 @@ const commands = [
                 if (result.success) {
                     resultsDisplay.innerHTML = '';
                     const header = document.createElement('p');
-                    header.className = 'fade-in-item';
+                    header.className = 'fade-in-item assistant-reply';
                     header.style.fontWeight = 'bold';
                     header.textContent = result.title;
                     resultsDisplay.appendChild(header);
                     const body = document.createElement('p');
-                    body.className = 'fade-in-item';
+                    body.className = 'fade-in-item assistant-reply';
                     body.textContent = result.extract;
                     resultsDisplay.appendChild(body);
                     const link = document.createElement('a');
@@ -7090,11 +7116,15 @@ function renderCollections() {
             title.type = 'button'; title.className = 'collection-link'; title.title = item.url;
             title.setAttribute('aria-label', localize('Open {title} in your browser', { title: item.title }));
             title.onclick = () => ipcRenderer.send('open-external-link', item.url);
-        }
+        } else title.className = 'selectable-text';
         body.append(title);
         // The site name is shown unless the title already is the address.
         const details = [item.url && item.url !== CortanaCollections.link(item.title) && new URL(item.url).hostname, item.note].filter(Boolean);
-        if (details.length) body.append(secondary(details.join(' · ')));
+        if (details.length) {
+            const detail = secondary(details.join(' · '));
+            detail.classList.add('selectable-text');
+            body.append(detail);
+        }
         const remove = document.createElement('button'); remove.className = 'notebook-delete notebook-icon-button'; remove.textContent = '\uE74D'; remove.title = localize('Delete {name}', { name: item.title }); remove.setAttribute('aria-label', remove.title);
         remove.onclick = () => editCollection(collection => {
             collection.items = collection.items.filter(saved => saved.id !== item.id);
@@ -7179,6 +7209,10 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
         searchBar.placeholder = localize('Type here to search');
         // Opening the Notebook abandons any response, so Cortana must not stay raised.
         if (notebookPage === 'day' || animationContainer.className !== 'idle') setStateIdle();
+        else {
+            const greeting = resultsDisplay.querySelector('.idle-greeting');
+            if (greeting) renderHomeGreeting(greeting);
+        }
         (notebookPreviousFocus && notebookPreviousFocus.isConnected && notebookPreviousFocus !== document.body && !notebookPreviousFocus.closest('[inert]') ? notebookPreviousFocus : document.getElementById('notebook-btn')).focus({ preventScroll: true });
     }
     refreshVisualActivity();
@@ -7277,7 +7311,7 @@ async function setupNotebookAndSystemControls() {
         resetSearchInput();
         setNavigationPage('home');
         if (firstRunNeeded) void openFirstRun({ resume: true });
-        else { ipcRenderer.send('set-settings-visibility', false); searchBar.disabled = false; micBtn.disabled = false; setStateIdle(); }
+        else { ipcRenderer.send('set-settings-visibility', false); searchBar.disabled = false; micBtn.disabled = false; setStateIdle({ refreshGreeting: true }); }
     };
     document.getElementById('navigation-about').onclick = () => openNotebook('about');
     document.getElementById('navigation-feedback').onclick = () => ipcRenderer.send('open-external-link', 'https://github.com/SoftBluey/Cortana-Electron/issues');
