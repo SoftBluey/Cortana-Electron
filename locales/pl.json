@@ -1151,5 +1151,8 @@
   "Timer dismissed.": "Czasomierz wyłączony.",
   "I can't see a matching Windows Clock alert.": "Nie widzę pasującego powiadomienia z aplikacji Zegar.",
   "This command requires Windows Clock on Windows.": "To polecenie wymaga aplikacji Zegar w systemie Windows.",
-  "I couldn't dismiss the Windows Clock alert.": "Nie udało się zamknąć powiadomienia z aplikacji Zegar."
+  "I couldn't dismiss the Windows Clock alert.": "Nie udało się zamknąć powiadomienia z aplikacji Zegar.",
+  "I couldn't check Windows Clock.": "Nie udało mi się sprawdzić aplikacji Zegar systemu Windows.",
+  "{timer} is ringing.": "Dzwoni minutnik {timer}.",
+  "I don't see a ringing timer.": "Nie widzę żadnego dzwoniącego minutnika."
 }

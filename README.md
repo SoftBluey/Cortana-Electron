@@ -71,9 +71,11 @@ You can still select text in answers, web result snippets and text fields. Dragg
 
 **Reminders and timers.** Open **Notebook → Reminders** to see what's coming up, with the next reminder first. Choose **Add reminder** at the bottom to set a one-time reminder or schedule one to repeat daily, on weekdays or weekly. You can run several timers at once and name each one so it’s easy to cancel the right one. Saved reminders and timers survive restarts. Cortana needs to be running to alert you, including from the tray. If something comes due while she’s closed, you’ll get the alert when you reopen her. When a timer or reminder rings, dismiss it or snooze it. If you tend to miss the first chime, turn on **Keep alerts ringing** in Settings.
 
-**Windows Clock.** On Windows 11 with English Clock and notifications, “set an alarm for 7 am” and “set a five minute timer named Tea” create them in Windows Clock in the background. Say “dismiss” for a ringing alarm or finished timer, or specify “dismiss the alarm” or “dismiss the timer”. Cortana handles her own ringing alerts first. Turn off **Use Windows Clock for alarms and timers** in **Settings → Notifications** to use Cortana's built-in alarms and timers by default instead.
+**Windows Clock.** On Windows 11 with English Clock and notifications, “set an alarm for 7 am” and “set a five minute timer named Tea” create them in Windows Clock in the background. When the banner appears, say “stop timer” or “dismiss the alarm”. You don’t need the timer name. “Which timer is ringing?” and “show timers” read the names on live timer banners. If several timers are ringing, try “stop the Tea timer” or “stop timer two” for Timer (2). Cortana handles her own ringing timer first. Turn off **Use Windows Clock for alarms and timers** in **Settings → Notifications** to use Cortana's built-in alarms and timers by default instead.
 
-**Keeping items in Cortana.** End the request with “in Cortana” to use Cortana’s own timers and reminders. This also happens automatically if Clock isn’t installed, for timers of 24 hours or more, and for alarms that require a specific later date or sub-minute precision. Cortana’s list and cancellation commands manage local items. If a save can’t be confirmed, check Clock before retrying to avoid duplicates.
+**Finished Clock timers.** Cortana adds a short identifier such as [Cortana a3b45c67] to timer names in Clock and leaves it out when speaking. When she dismisses a timer she created in this session, she tries to remove just that card. Clock must still be open and the name, duration and reset state must match. A timer you restart, rename or dismiss yourself can remain in Clock.
+
+**Keeping items in Cortana.** End the request with “in Cortana” to use Cortana’s own timers and reminders. This also happens automatically if Clock isn’t installed, for timers of 24 hours or more, and for alarms that require a specific later date or sub-minute precision. While a Clock timer is counting down, manage it in Clock. Cortana can list and cancel her own running timers. If a save can’t be confirmed, check Clock before retrying to avoid duplicates.
 
 ### Around the desktop
 
@@ -99,7 +101,7 @@ Want to help Cortana speak another language? [Here’s how to contribute a trans
 - “Timer for half an hour” or “set a timer for two minutes and thirty seconds”.
 - “Turn the volume to seventy-five percent” or “skip to the next track”.
 - “Remind me to stretch every Friday at 3 pm”. Review the reminder and save it.
-- “Set a five minute timer named tea”. Later, ask “show timers”.
+- “Set a five minute timer named tea”. When it rings, say “stop timer”.
 - “What time is it in Tokyo?”, “weather in Chicago” or “what’s the weather tomorrow?”
 - Type `4+4` or ask “what is four plus four?”
 - “Air quality in Delhi”, or just “air quality” for your saved weather city.

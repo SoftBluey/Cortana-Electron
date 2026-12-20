@@ -2121,7 +2121,7 @@ async function onSearchInput(event) {
 }
 
 async function generateCategorizedResults(query, filter = '', spoken = false) {
-    const alertCommand = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(CortanaCommandLanguage.toEnglish(query)));
+    const alertCommand = currentAlertCommand(query);
     if (alertCommand) {
         return [{ name: 'Cortana', items: [{
             type: 'cortana', title: alertCommand.action === 'dismiss' ? localize('Dismiss alert') : localize('Snooze alert'),
@@ -5221,18 +5221,22 @@ async function cancelActiveTimer(id = activeTimerId) {
     return true;
 }
 async function cancelNamedTimer(name) {
-    const timers=await ipcRenderer.invoke('get-timers');
-    const matches=name?timers.filter(t=>t.label.toLowerCase()===name.toLowerCase().trim()):timers;
-    if(matches.length!==1) { if(!matches.length)displayAndSpeak(localize("I couldn't find that timer."),onActionFinished);else await showTimersPanel();return; }
-    if(await cancelActiveTimer(matches[0].id))displayAndSpeak(localize('Timer cancelled.'),onActionFinished);
-}
-async function showTimersPanel({announce=true} = {}) {
     const generation=assistantRequestGeneration;
-    stopTimerPanelInterval();
     const timers=await ipcRenderer.invoke('get-timers');
     if(generation!==assistantRequestGeneration)return;
+    const matches=name?timers.filter(t=>t.label.toLowerCase()===name.toLowerCase().trim()):timers;
+    if(matches.length!==1) { if(!matches.length)displayAndSpeak(localize("I couldn't find that timer."),onActionFinished);else await showTimersPanel();return; }
+    if(await cancelActiveTimer(matches[0].id) && generation===assistantRequestGeneration)displayAndSpeak(localize('Timer cancelled.'),onActionFinished);
+}
+async function showTimersPanel({announce=true,includeClock=false} = {}) {
+    const generation=assistantRequestGeneration;
+    stopTimerPanelInterval();
+    const [timers, ringing] = await Promise.all([
+        ipcRenderer.invoke('get-timers'), includeClock ? ringingTimerSummary() : '',
+    ]);
+    if(generation!==assistantRequestGeneration)return;
     resultsDisplay.replaceChildren();
-    const title=document.createElement('p');title.className='reminder-list-title';title.textContent=timers.length?localize('Your timers'):localize("You don't have any timers running.");resultsDisplay.append(title);
+    const title=document.createElement('p');title.className='reminder-list-title';title.textContent=ringing || (timers.length?localize('Your timers'):localize("You don't have any timers running."));resultsDisplay.append(title);
     const list=document.createElement('div');list.id='timer-list';list.className='reminder-list';resultsDisplay.append(list);
     const labels=[];
     for(const timer of timers) {
@@ -5246,7 +5250,11 @@ async function showTimersPanel({announce=true} = {}) {
     }
     const update=()=>{for(const {time,endTime} of labels){const seconds=Math.max(0,Math.ceil((endTime-Date.now())/1000));time.textContent=localize('{time} remaining',{time:`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}); } if(!list.isConnected)stopTimerPanelInterval();};
     update();if(timers.length)timerPanelInterval=setInterval(update,500);
-    if(announce) { anim.goToState(AnimationState.SPEAKING_BEGIN);speak(timers.length?plural('You have {count} timer running.','You have {count} timers running.',timers.length):localize("You don't have any timers running."),onActionFinished); }
+    if(announce) {
+        const count = timers.length ? plural('You have {count} timer running.','You have {count} timers running.',timers.length) : '';
+        anim.goToState(AnimationState.SPEAKING_BEGIN);
+        speak([ringing, count].filter(Boolean).join(' ') || title.textContent, onActionFinished);
+    }
 }
 
 // Local productivity commands share the same deterministic routing for typing and speech.
@@ -5657,6 +5665,7 @@ function clockConfirmation(item) {
 
 async function createClockItem(item, fallback) {
     const generation = assistantRequestGeneration;
+    anim.goToState(AnimationState.THINKING);
     const status = await ipcRenderer.invoke('create-clock-item', item).catch(() => 'failed');
     if (generation !== assistantRequestGeneration) return;
     // Only fall back when we know Clock has not attempted a save.
@@ -5673,6 +5682,27 @@ async function createClockItem(item, fallback) {
         status === 'busy' ? localize('Windows Clock is busy. Try again in a moment.') :
         localize("I couldn't confirm the result. Check Windows Clock before trying again.");
     displayAndSpeak(message, onActionFinished, {}, true);
+}
+
+async function dismissClockAlert(kind, label, fallback) {
+    const generation = assistantRequestGeneration;
+    const args = label === undefined ? [kind] : [kind, label];
+    const status = await ipcRenderer.invoke('dismiss-clock-alert', ...args).catch(() => 'failed');
+    if (generation !== assistantRequestGeneration) return;
+    if (status === 'none' && fallback) return fallback();
+    const message = status === 'alarm' ? localize('Alarm dismissed.') :
+        status === 'timer' ? localize('Timer dismissed.') :
+        status === 'none' ? localize("I can't see a matching Windows Clock alert.") :
+        status === 'unsupported' ? localize('This command requires Windows Clock on Windows.') :
+        localize("I couldn't dismiss the Windows Clock alert.");
+    displayAndSpeak(message, onActionFinished, {}, !['alarm', 'timer', 'none'].includes(status));
+}
+
+async function ringingTimerSummary() {
+    const names = isLinux ? [] : await ipcRenderer.invoke('get-ringing-clock-timers').catch(() => null);
+    if (!names) return localize("I couldn't check Windows Clock.");
+    const ringing = activeAlert?.kind === 'timer' && !activeAlert.played ? [activeAlert.label, ...names] : names;
+    return ringing.map(name => localize('{timer} is ringing.', { timer: name || localize('Timer') })).join(' ');
 }
 
 const timerCommand = {
@@ -5771,13 +5801,36 @@ const commands = [
     },
     timerCommand,
     {
+        windowsOnly: true,
+        regex: new RegExp(`^(?:stop|cancel|dismiss|silence)(?: the| my)? (?:windows clock )?timer (?:number )?(\\(\\d+\\)|${timerNumberPattern})$`, 'i'),
+        handler: match => {
+            const value = match[1].replace(/[()]/g, '');
+            const number = /^\d+$/.test(value) ? Number(value) : parseTemporalNumberWords(value);
+            if (!Number.isSafeInteger(number)) return displayAndSpeak(localize("I couldn't find that timer."), onActionFinished);
+            return dismissClockAlert('timer', `Timer (${number})`);
+        },
+    },
+    {
         regex: /^(?:cancel|stop|delete)(?: the| my)? (?:(.+?) )?timer$/i,
-        handler: match => cancelNamedTimer(match[1] || ''),
+        handler: match => {
+            const local = () => cancelNamedTimer(match[1] || '');
+            if (isLinux || /^delete /i.test(match[0])) return local();
+            if (/^(?:windows clock|this)$/i.test(match[1])) return dismissClockAlert('timer');
+            return dismissClockAlert('timer', match[1], local);
+        },
+    },
+    {
+        regex: /^(?:which|what) timers? (?:(?:is|are) (?:ringing|going off)|(?:just )?(?:went off|finished))$/i,
+        handler: async () => {
+            const generation = assistantRequestGeneration;
+            const summary = await ringingTimerSummary();
+            if (generation === assistantRequestGeneration) displayAndSpeak(summary || localize("I don't see a ringing timer."), onActionFinished);
+        },
     },
     {
         regex: /^\s*(?:(?:what|which)\s+timers?\s+do\s+i\s+have|what\s+(?:are|is)\s+my\s+timers?|what'?s\s+my\s+timers?|my\s+timers?|show\s+(?:my\s+)?timers?|list\s+(?:my\s+)?timers?|(?:active|current)\s+timers?|check\s+(?:my\s+)?timers?|how\s+long\s+is\s+left(?:\s+on\s+(?:the\s+|my\s+)?timers?)?|how\s+much\s+time\s+(?:is\s+)?left|timers?\s+status)\s*[!.?]*\s*$/i,
         handler: () => {
-            showTimersPanel();
+            return isLinux ? showTimersPanel() : showTimersPanel({ includeClock: true });
         }
     },
     {
@@ -5802,18 +5855,7 @@ const commands = [
         englishOnly: true,
         windowsOnly: true,
         regex: /^(?:dismiss|(?:dismiss|deactivate|stop|silence) (?:(?:the|my|this) )?(?:windows clock )?(alarm|timer))$/i,
-        handler: async match => {
-            const generation = assistantRequestGeneration;
-            const kind = match[1]?.toLowerCase() || 'either';
-            const status = await ipcRenderer.invoke('dismiss-clock-alert', kind).catch(() => 'failed');
-            if (generation !== assistantRequestGeneration) return;
-            const message = status === 'alarm' ? localize('Alarm dismissed.') :
-                status === 'timer' ? localize('Timer dismissed.') :
-                status === 'none' ? localize("I can't see a matching Windows Clock alert.") :
-                status === 'unsupported' ? localize('This command requires Windows Clock on Windows.') :
-                localize("I couldn't dismiss the Windows Clock alert.");
-            displayAndSpeak(message, onActionFinished, {}, !['alarm', 'timer', 'none'].includes(status));
-        }
+        handler: match => dismissClockAlert(match[1]?.toLowerCase() || 'either')
     },
     {
         clockCreation: true,
@@ -6794,7 +6836,7 @@ async function actOnAlert(command) {
 }
 
 function handleAlertQuery(query) {
-    const command = activeAlert && CortanaAlerts.parseAlertCommand(CortanaPhrases.unwrap(CortanaCommandLanguage.toEnglish(query)));
+    const command = currentAlertCommand(query);
     if (!command) return false;
     if (command.action === 'snooze') {
         const value = command.minutes;
@@ -6802,6 +6844,13 @@ function handleAlertQuery(query) {
     }
     void actOnAlert(command).finally(() => setAlertListening(false));
     return true;
+}
+
+function currentAlertCommand(query) {
+    if (!activeAlert) return null;
+    const text = CortanaPhrases.unwrap(CortanaCommandLanguage.toEnglish(query));
+    if (/ timer$/i.test(text) && (activeAlert.kind === 'reminder' || activeAlert.played)) return null;
+    return CortanaAlerts.parseAlertCommand(text);
 }
 
 function validateAndApplyActionFormState() {

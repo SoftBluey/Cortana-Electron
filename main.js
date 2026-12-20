@@ -2843,7 +2843,8 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
       pendingClockRequests--;
     }
   });
-    ipcMain.handle('dismiss-clock-alert', (event, kind) => trustedSender(event) ? clock.dismiss(kind) : 'failed');
+  ipcMain.handle('dismiss-clock-alert', (event, kind, label) => trustedSender(event) ? clock.dismiss(kind, label) : 'failed');
+  ipcMain.handle('get-ringing-clock-timers', event => trustedSender(event) ? clock.ringingTimers() : null);
   ipcMain.handle('media-control',(_event,payload)=>media.control(payload));
   ipcMain.handle('media-state',()=>media.state());
   ipcMain.handle('media-now-playing',()=>media.nowPlaying());

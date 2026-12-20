@@ -207,12 +207,92 @@ test('bare dismissal accepts either type and explicit dismissal targets only tha
   }
 });
 
+test('stop timer checks ringing timers before cancelling local ones, even with Clock creation off', async () => {
+  const { context } = fixture();
+  const calls = [];
+  let status = 'timer';
+  Object.assign(context, {
+    isLinux: false, useWindowsClock: false, onActionFinished() {}, displayAndSpeak() {},
+    cancelNamedTimer: name => calls.push(['local', name]),
+    ipcRenderer: { invoke: async (...args) => { calls.push(args); return status; } },
+  });
+  const ask = query => {
+    const { text, matchedCommand } = context.matchBuiltIn(query);
+    return matchedCommand.handler(text.match(matchedCommand.regex));
+  };
+  for (const query of ['stop timer', 'Hey Cortana, stop the timer.', 'stop my timer']) {
+    await ask(query);
+    assert.deepEqual(calls.shift(), ['dismiss-clock-alert', 'timer']);
+  }
+  for (const query of ['stop timer two', 'stop timer (2)', 'dismiss timer number 2']) {
+    await ask(query);
+    assert.deepEqual(calls.shift(), ['dismiss-clock-alert', 'timer', 'Timer (2)']);
+  }
+  status = 'none';
+  await ask('stop the Tea timer');
+  assert.deepEqual(calls.splice(0), [['dismiss-clock-alert', 'timer', 'Tea'], ['local', 'Tea']]);
+  await ask('stop timer');
+  assert.deepEqual(calls.splice(0), [['dismiss-clock-alert', 'timer'], ['local', '']]);
+  const pending = ask('stop timer');
+  context.assistantRequestGeneration++;
+  await pending;
+  status = 'failed';
+  await ask('stop timer');
+  assert.deepEqual(calls, [['dismiss-clock-alert', 'timer'], ['dismiss-clock-alert', 'timer']]);
+});
+
+test('ringing questions read timer names and ignore stale lookups', async () => {
+  const { context } = fixture();
+  const replies = [];
+  Object.assign(context, {
+    isLinux: false, activeAlert: null, onActionFinished() {}, displayAndSpeak: text => replies.push(text),
+    ipcRenderer: { invoke: async channel => {
+      assert.equal(channel, 'get-ringing-clock-timers');
+      return ['Tea', 'Timer (2)'];
+    } },
+  });
+  for (const query of ['what timers are going off?', 'which timer is ringing?', 'what timer just went off?']) {
+    const { matchedCommand } = context.matchBuiltIn(query);
+    await matchedCommand.handler();
+    assert.equal(replies.pop(), 'Tea is ringing. Timer (2) is ringing.');
+    const pending = matchedCommand.handler();
+    context.assistantRequestGeneration++;
+    await pending;
+    assert.equal(replies.length, 0);
+  }
+});
+
+test('Clock shows thinking while a timer or alarm is pending and only speaks after confirmation', async () => {
+  const { context } = fixture();
+  for (const kind of ['timer', 'alarm']) {
+    const events = [];
+    let confirm;
+    Object.assign(context, {
+      AnimationState: { THINKING: 'thinking' },
+      anim: { goToState: state => events.push(state) },
+      ipcRenderer: { invoke: channel => {
+        events.push(channel);
+        return new Promise(resolve => { confirm = resolve; });
+      } },
+      formatDateTimeOptions: () => ({}),
+      displayAndSpeak: () => events.push('reply'),
+    });
+    const item = kind === 'timer' ? { kind, ms: 60000 } : { kind, at: Date.now() + 3600000 };
+    const pending = context.createClockItem(item, assert.fail);
+    assert.deepEqual(events, ['thinking', 'create-clock-item']);
+    confirm('created');
+    await pending;
+    assert.deepEqual(events, ['thinking', 'create-clock-item', 'reply']);
+  }
+});
+
 test('Clock confirms the verified duration or alarm time before dismissing the classic panel', async () => {
   const { context } = fixture();
   const messages = [], events = [];
   let status = 'created';
   Object.assign(context, {
     isLinux: false, isMovableMode: false, formatDateTimeOptions: () => ({ hour: 'numeric', minute: '2-digit', hour12: false }),
+    anim: { goToState() {} }, AnimationState: {},
     onActionFinished: () => events.push('finished'),
     displayAndSpeak: (text, done) => messages.push({ text, done }),
     ipcRenderer: { invoke: async () => status, send: name => events.push(name) },

@@ -1151,5 +1151,8 @@
   "Timer dismissed.": "Timer gestopt.",
   "I can't see a matching Windows Clock alert.": "Ik zie geen bijpassende melding van Windows Klok.",
   "This command requires Windows Clock on Windows.": "Deze opdracht vereist Windows Klok op Windows.",
-  "I couldn't dismiss the Windows Clock alert.": "Ik kon de melding van Windows Klok niet sluiten."
+  "I couldn't dismiss the Windows Clock alert.": "Ik kon de melding van Windows Klok niet sluiten.",
+  "I couldn't check Windows Clock.": "Ik kon de Windows-klok niet controleren.",
+  "{timer} is ringing.": "{timer} gaat af.",
+  "I don't see a ringing timer.": "Ik zie geen timer die afgaat."
 }

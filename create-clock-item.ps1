@@ -2,7 +2,9 @@ param(
     [ValidateSet('Alarm','Timer')][string]$Kind,
     [string]$Time,
     [long]$Deadline,
-    [string]$EncodedLabel
+    [string]$EncodedLabel,
+    [ValidatePattern('^[a-f0-9]{8}$')][string]$TimerId,
+    [switch]$RemoveFinished
 )
 $ErrorActionPreference = 'Stop'
 $package = Get-AppxPackage -Name Microsoft.WindowsAlarms
@@ -28,11 +30,51 @@ function Invoke-Button($button) {
 function Value-Of($element) {
     $element.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
 }
-function Find-Card {
+function Find-Card([switch]$IncludeTagged) {
     $nameId = if ($Kind -eq 'Timer') { 'TimerNameText' } else { 'AlarmName' }
     foreach ($card in $clock.FindAll('Descendants', [Windows.Automation.PropertyCondition]::new(
         [Windows.Automation.AutomationElement]::AutomationIdProperty, "${Kind}ViewGrid"))) {
-        if ((Find-Control $card $nameId).Current.Name -eq $label) { return $card }
+        $value = (Find-Control $card $nameId).Current.Name
+        if ($IncludeTagged) { $value = $value -replace ' \[Cortana [a-f0-9]{8}\]$', '' }
+        if ($value -eq $label) { return $card }
+    }
+}
+
+function Finished-Card {
+    # UI Automation reuses card IDs. Require the entire tagged name, the
+    # original duration and a reset Start button, including after entering edit.
+    $cards = @($clock.FindAll('Descendants', [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::AutomationIdProperty, 'TimerViewGrid')) | Where-Object {
+        [string]::Equals((Find-Control $_ 'TimerNameText').Current.Name, $label, [StringComparison]::Ordinal)
+    })
+    if ($cards.Count -ne 1) { return }
+    $card = $cards[0]
+    if ((Find-Control $card 'TimerPlayPauseButton').Current.Name -ne 'Start') { return }
+    $duration = [TimeSpan]::ParseExact($Time, 'hh\:mm\:ss', $null)
+    $parts = foreach ($unit in 'hour','minute','second') {
+        $n = $duration.($unit + 's')
+        if ($n -eq 1) { "1 $unit" } elseif ($n) { "$n ${unit}s" }
+    }
+    if ((Find-Control $card 'TimerValueText').Current.Name -eq ($parts -join ' ')) { return $card }
+}
+
+function Remove-FinishedTimer {
+    if ($Kind -ne 'Timer' -or !$TimerId -or !$label.EndsWith(" [Cortana $TimerId]", [StringComparison]::Ordinal)) { return 'skipped' }
+    $edit = Find-Control $clock 'EditTimersButton'
+    if (!$edit -or !(Finished-Card)) { return 'skipped' }
+    Invoke-Button $edit
+    try {
+        $null = Wait-Control { Find-Control $clock 'DoneButton' }
+        $card = Finished-Card
+        if (!$card) { return 'skipped' }
+        $delete = Find-Control $card 'DeleteButton'
+        if (!$delete.Current.IsEnabled -or $delete.Current.Name -ne 'Delete') { return 'skipped' }
+        Invoke-Button $delete
+        $null = Wait-Control { !(Find-Card) }
+        return 'removed'
+    } finally {
+        $done = Find-Control $clock 'DoneButton'
+        if ($done) { Invoke-Button $done }
     }
 }
 
@@ -97,11 +139,12 @@ public sealed class ClockWindow {
         return IntPtr.Zero;
     }
 
-    public ClockWindow(string id) {
+    public ClockWindow(string id, bool existingOnly) {
         appId = id;
         previousFocus = GetForegroundWindow();
         Handle = FindClock(id);
         bool starting = Handle == IntPtr.Zero;
+        if (starting && existingOnly) return;
         minimizeAfter = starting || IsIconic(Handle) || !IsWindowVisible(Handle);
         if (starting) {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-clock:") {
@@ -144,7 +187,8 @@ public sealed class ClockWindow {
     }
 }
 '@
-$window = [ClockWindow]::new($package.PackageFamilyName + '!App')
+$window = [ClockWindow]::new($package.PackageFamilyName + '!App', $RemoveFinished.IsPresent)
+if ($window.Handle -eq [IntPtr]::Zero) { return 'skipped' }
 try {
     $clock = Wait-Control {
         $frame = [Windows.Automation.AutomationElement]::FromHandle($window.Handle)
@@ -157,7 +201,8 @@ try {
     $tab = Find-Control $clock "${Kind}Button"
     $tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $add = Wait-Control { Find-Control $clock "Add${Kind}Button" }
-    if ($label -and (Find-Card)) { return 'duplicate' }
+    if ($RemoveFinished) { return Remove-FinishedTimer }
+    if ($label -and (Find-Card -IncludeTagged)) { return 'duplicate' }
     Invoke-Button $add
     $dialog = Wait-Control { Find-Control $clock 'EditFlyout' }
     $saveAttempted = $false
@@ -166,6 +211,7 @@ try {
         $name = Value-Of (Wait-Control { $dialog.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new(
             [Windows.Automation.AutomationElement]::ClassNameProperty, 'TextBox')) })
         if (!$label) { $label = $name.Current.Value }
+        if ($Kind -eq 'Timer' -and $TimerId) { $label += " [Cortana $TimerId]" }
         if (!$label -or (Find-Card)) { return 'duplicate' }
         $picker.SetValue($Time)
         $name.SetValue($label)
@@ -185,6 +231,7 @@ try {
             if ($play.Current.Name -ne 'Start') { return 'check' }
             Invoke-Button $play
             $null = Wait-Control { $play.Current.Name -match 'Pause' }
+            if ($TimerId) { return 'created:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($label)) }
         } else {
             $toggle = Wait-Control { Find-Control $created 'AlarmToggleSwitch' }
             if ($toggle.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne 'On') { return 'check' }

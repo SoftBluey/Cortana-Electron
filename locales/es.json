@@ -1151,5 +1151,8 @@
   "Timer dismissed.": "Temporizador descartado.",
   "I can't see a matching Windows Clock alert.": "No veo ningún aviso de Reloj de Windows que coincida.",
   "This command requires Windows Clock on Windows.": "Este comando requiere la aplicación Reloj de Windows en Windows.",
-  "I couldn't dismiss the Windows Clock alert.": "No he podido descartar el aviso de Reloj de Windows."
+  "I couldn't dismiss the Windows Clock alert.": "No he podido descartar el aviso de Reloj de Windows.",
+  "I couldn't check Windows Clock.": "No pude consultar el Reloj de Windows.",
+  "{timer} is ringing.": "Está sonando {timer}.",
+  "I don't see a ringing timer.": "No veo ningún temporizador sonando."
 }

@@ -216,7 +216,7 @@ test('spoken and Enter-selected questions prefer enabled AI over web search, lik
   const code = source.slice(source.indexOf('async function generateCategorizedResults('), source.indexOf('function generateWebSuggestions('));
   const { isLoopback } = require('../lib/ai-endpoint');
   const context = vm.createContext({
-    activeAlert: null, customActions: [], matchBuiltIn: text => ({ text, matchedCommand: /^open (.+)$/i.test(text) ? {} : undefined }),
+    currentAlertCommand: () => null, customActions: [], matchBuiltIn: text => ({ text, matchedCommand: /^open (.+)$/i.test(text) ? {} : undefined }),
     navigator: { onLine: true }, aiEnabled: true, aiApiUrl: 'http://127.0.0.1:11434', isLoopback, PANEL_ICONS: {},
     isLinux: false, webResults: () => [], WINDOWS_SETTINGS: [], ipcRenderer: { invoke: async () => [] }, generateWebSuggestions: async () => [], localize,
   });
@@ -233,7 +233,7 @@ test('spoken and Enter-selected questions prefer enabled AI over web search, lik
 test('explicit web-search wording runs a web search even when AI is enabled', () => {
   const start = source.indexOf('const commands = [');
   const searches = [];
-  const context = vm.createContext({ priorityCommands: [], timerCommand: { regex: /^$/ }, performWebSearch: query => searches.push(query) });
+  const context = vm.createContext({ priorityCommands: [], timerNumberPattern: '[0-9]+', timerCommand: { regex: /^$/ }, performWebSearch: query => searches.push(query) });
   vm.runInContext(source.slice(start, source.indexOf('\n];', start) + 3) + ';this.commands = commands;', context);
   // matchBuiltIn hands commands the normalized phrase.
   const run = query => { const text = require('../lib/command-phrases').normalize(query, () => null); const command = context.commands.find(c => c.regex.test(text)); if (command) command.handler(text.match(command.regex), text); return command; };
