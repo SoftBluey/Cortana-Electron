@@ -150,6 +150,9 @@ test('WinRT built-in commands work without online consent', async () => {
   const f = fixture({ consent: false, mode: 'commands' }); await f.controller.startManual();
   assert.equal(f.instances[0].constraint.tag, 'commands');
   assert.ok(f.instances[0].constraint.words.includes('what time is it'));
+  for (const phrase of ['stop timer', 'stop the timer', 'which timer is ringing', 'what timers are going off']) {
+    assert.ok(f.instances[0].constraint.words.includes(phrase), phrase);
+  }
   assert.equal(f.events.at(-1).data.text, 'hello');
 });
 
