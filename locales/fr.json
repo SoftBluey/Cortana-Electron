@@ -1151,5 +1151,8 @@
   "Timer dismissed.": "Minuteur arrêté.",
   "I can't see a matching Windows Clock alert.": "Je ne vois aucune alerte correspondante de l’Horloge Windows.",
   "This command requires Windows Clock on Windows.": "Cette commande nécessite l’Horloge Windows sous Windows.",
-  "I couldn't dismiss the Windows Clock alert.": "Je n’ai pas pu fermer l’alerte de l’Horloge Windows."
+  "I couldn't dismiss the Windows Clock alert.": "Je n’ai pas pu fermer l’alerte de l’Horloge Windows.",
+  "I couldn't check Windows Clock.": "Je n’ai pas pu consulter l’Horloge Windows.",
+  "{timer} is ringing.": "{timer} sonne.",
+  "I don't see a ringing timer.": "Je ne vois aucun minuteur qui sonne."
 }

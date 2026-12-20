@@ -38,3 +38,47 @@ test('Clock serializes saves and distinguishes missing package from uncertain re
   finish(Error('timeout'), 'missing');
   assert.equal(await retry, 'failed');
 });
+
+test('Clock lists only valid names and rejects unsafe dismissal targets', async () => {
+  const blocked = windowsClock('.', assert.fail, 'win32');
+  for (const label of [null, '', ' ', 'a'.repeat(129), 'Tea\n', {}]) assert.equal(await blocked.dismiss('timer', label), 'failed');
+  assert.equal(await blocked.dismiss('alarm', 'Tea'), 'failed');
+  assert.deepEqual(await windowsClock('.', assert.fail, 'linux').ringingTimers(), []);
+  let result = '["Tea [Cortana 0123abcd]","Timer (2)"]';
+  const clock = windowsClock('.', (_, args, opts, cb) => {
+    assert.equal(args.at(-1), '-ListTimers');
+    cb(null, result);
+  }, 'win32');
+  assert.deepEqual(await clock.ringingTimers(), ['Tea', 'Timer (2)']);
+  for (result of ['invalid', '{}', '["bad\\n"]', '[null]']) assert.equal(await clock.ringingTimers(), null);
+});
+
+test('only a confirmed dismissal of the exact owned timer can request cleanup, once', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 100000 });
+  const removals = [];
+  const encode = name => Buffer.from(name).toString('base64');
+  let name, reply;
+  const clock = windowsClock('.', (_, args, opts, cb) => {
+    if (args.includes('-RemoveFinished')) {
+      removals.push(args);
+      return cb(Error('card changed'), '');
+    }
+    if (args.includes('-TimerId')) {
+      name = 'Tea [Cortana ' + args[args.indexOf('-TimerId') + 1] + ']';
+      return cb(null, 'created:' + encode(name));
+    }
+    cb(null, reply);
+  }, 'win32');
+  assert.equal(await clock.create({ kind: 'timer', ms: 2000, label: 'Tea' }), 'created');
+  t.mock.timers.tick(3000);
+  for (reply of ['none', 'failed', 'alarm', 'timer', 'timer:' + encode('Tea'), 'timer:' + encode('Coffee' + name.slice(3))]) {
+    await clock.dismiss('either');
+    assert.equal(removals.length, 0);
+  }
+  reply = 'timer:' + encode(name);
+  assert.equal(await clock.dismiss('timer'), 'timer');
+  assert.equal(await clock.dismiss('timer'), 'timer');
+  assert.equal(removals.length, 1);
+  assert.equal(removals[0].at(-1), encode(name));
+  assert.ok(removals[0].includes('00:00:02'));
+});

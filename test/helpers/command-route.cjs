@@ -67,6 +67,7 @@ const probes = [
   ['who-are-you', 'who are you'], ['are-you-official', 'are you official'], ['help', 'help'], ['marry-me', 'marry me'],
   ['hide-a-body', 'hide a body'], ['timer', 'set a timer for 5 minutes'], ['timer:cancel', 'cancel timer'],
   ['alarm:dismiss', 'dismiss the alarm'],
+  ['timer:number', 'stop timer two'], ['timer:ringing', 'which timer is ringing'],
   ['timers:show', 'show timers'], ['alarm', 'set an alarm for 7 am'], ['mute', 'mute'], ['volume-up', 'volume up'],
   ['volume-down', 'volume down'], ['media-play', 'play'], ['media-next', 'next track'], ['media-previous', 'previous track'],
   ['now-playing', 'what song is playing'], ['media-stop', 'stop'], ['lock', 'lock computer'], ['shutdown', 'shut down computer'], ['shutdown:confirm', 'yes, shut down'],
