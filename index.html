@@ -424,6 +424,13 @@
                     </div>
                     <p class="setting-hint" data-linux="For a separate microphone only. Requires Python 3 and a free BlueZ hands-free profile.">For a separate microphone only. Requires Handsfree Telephony to be off for this headset in Windows.</p>
                   </div>
+                  <details class="setting-hint">
+                    <summary>How the RFCOMM listener works</summary>
+                    <p data-linux="Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA). Why: PipeWire’s bluez5 backend owns the hands-free profile (UUID 0000111f) when hfp_ag is enabled and doesn’t implement voice recognition. Install Python 3, use a separate microphone and choose Set up to let Cortana configure WirePlumber. If PipeWire still owns the profile, Cortana shows “in use”. To restore the headset microphone, choose Undo setup. Cortana turns off the listener, removes its configuration file and restarts WirePlumber. If you created a separate override, remove it first. On Wayland, bind cortana-electron --listen in your compositor for global triggers.">Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA) that Windows never passes to apps. Why: when Handsfree Telephony is enabled, Windows’ built-in driver (bthhfenum.sys) owns the hands-free profile and swallows the button press. How: open the headset’s Bluetooth device properties, go to the Services tab, uncheck Handsfree Telephony, then turn this on. Use a separate microphone and A2DP stereo playback, since the headset mic is unavailable without that service.</p>
+                  </details>
+                  <button type="button" id="headset-rfcomm-setup" class="settings-button" data-linux="Set up (free hands-free profile)">Open Handsfree Telephony settings</button>
+                  <button type="button" id="headset-rfcomm-revert" class="settings-button" hidden>Undo setup (restore headset mic)</button>
+                  <p id="headset-rfcomm-setup-status" class="setting-hint" role="status"></p>
                   <p id="headset-button-status" class="setting-hint" role="status"></p>
                   <p class="setting-hint" data-linux="If the button doesn’t work, assign cortana-electron --listen to a desktop shortcut.">If Windows keeps the button press, choose a fallback button or use your Assistant keyboard shortcut.</p>
                   <div class="setting-item">

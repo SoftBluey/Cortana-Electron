@@ -2906,6 +2906,20 @@ function renderHeadsetButtonStatus(status) {
     el.textContent = parts.join(' • ');
 }
 
+async function refreshRfcommUndo() {
+    if (!isLinux) return;
+    const button = document.getElementById('headset-rfcomm-revert');
+    const state = await ipcRenderer.invoke('headset-rfcomm-setup', 'linux-status').catch(() => null);
+    button.hidden = !state?.configured;
+}
+
+function rfcommUndoMessage(stereoAvailable) {
+    if (stereoAvailable == null) return localize('Setup undone.');
+    return stereoAvailable
+        ? localize('Setup undone. Stereo playback is available.')
+        : localize('Setup undone. If stereo playback or the microphone is missing, disconnect and reconnect your headphones.');
+}
+
 async function showSettingsUI() {
     if (firstRun?.saving) return;
     firstRun?.suspend();
@@ -2938,6 +2952,7 @@ async function showSettingsUI() {
         refreshSpeechDiagnostics(),
         refreshSpeakerDevices(),
         refreshLocalSpeechInputs(),
+        refreshRfcommUndo(),
         ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {}),
     ]);
     if (!startupToggle.disabled && startupRevision === startupChangeRevision) {
@@ -7617,6 +7632,37 @@ async function setupNotebookAndSystemControls() {
             ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {});
         };
     }
+    const setupStatus = document.getElementById('headset-rfcomm-setup-status');
+    const setupButton = document.getElementById('headset-rfcomm-setup');
+    const revertButton = document.getElementById('headset-rfcomm-revert');
+    const rfcommToggle = document.getElementById('headset-rfcomm-toggle');
+    const headsetToggle = document.getElementById('headset-button-toggle');
+    const runRfcommSetup = async (action) => {
+        let result;
+        setupButton.disabled = revertButton.disabled = headsetToggle.disabled = rfcommToggle.disabled = true;
+        try {
+            result = await ipcRenderer.invoke('headset-rfcomm-setup', action);
+        } catch {
+            setupStatus.textContent = localize('Setup failed.');
+            return;
+        } finally {
+            setupButton.disabled = revertButton.disabled = headsetToggle.disabled = rfcommToggle.disabled = false;
+            await refreshRfcommUndo();
+        }
+        if (result.cancelled) return;
+        setupStatus.textContent = result.success
+            ? action === 'linux-apply' ? localize('RFCOMM listener enabled. Reconnect your headphones.')
+                : action === 'linux-revert' ? rfcommUndoMessage(result.stereoAvailable)
+                : localize('In the headset’s Services, uncheck Handsfree Telephony, then turn on the RFCOMM listener.')
+            : localize(result.error || 'Setup failed.');
+        if (typeof result.rfcommEnabled === 'boolean') {
+            rfcommToggle.checked = result.rfcommEnabled;
+            if (result.rfcommEnabled) headsetToggle.checked = true;
+            ipcRenderer.invoke('get-headset-button-status').then(renderHeadsetButtonStatus).catch(() => {});
+        }
+    };
+    setupButton.onclick = () => runRfcommSetup(isLinux ? 'linux-apply' : 'open-windows');
+    revertButton.onclick = () => runRfcommSetup('linux-revert');
     document.getElementById('headset-fallback-select').onchange = async event => {
         const select = event.target;
         const key = select.value;
