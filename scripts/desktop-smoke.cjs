@@ -313,6 +313,18 @@ app.whenReady().then(async () => {
   `);
   await shot('headset');
   assert.equal(await js(`
+    const setup = id('headset-rfcomm-setup');
+    const undo = id('headset-rfcomm-revert');
+    const help = setup.previousElementSibling;
+    help.open = true;
+    help.scrollIntoView({ block: 'start' });
+    setup.focus({ preventScroll: true });
+    const state = await cortana.headsetRfcommSetup('linux-status');
+    return help.open && setup === document.activeElement &&
+      (isLinux ? undo.hidden === !state.configured : !state.success && undo.hidden);
+  `), true, 'Headset help and setup are accessible without changing the Bluetooth profile');
+  await shot('headset-setup');
+  assert.equal(await js(`
     const toggle = id('headset-button-toggle');
     const direct = id('headset-rfcomm-toggle');
     const output = id('listening-speaker-select');

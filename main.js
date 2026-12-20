@@ -1835,6 +1835,7 @@ function registerIpcHandlers() {
       });
     }), capabilities: speech?.capabilities(), headsetButton: headsetButton?.status() ?? null, events: diagnosticEvents, logPath: diagnosticsFile }));
   ipcMain.handle('headset-rfcomm-setup', async (event, action) => {
+    if (!trustedSender(event)) return { success: false, error: localize('Setup failed.') };
     const confirm = async (message, detail, button) => (await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender) || undefined, {
       type: 'question', buttons: [button, localize('Cancel')], defaultId: 1, cancelId: 1, message, detail, noLink: true,
     })).response === 0;
@@ -1847,20 +1848,17 @@ function registerIpcHandlers() {
         return { success: true };
       }
       if (action === 'linux-status' && isLinux) {
-        const file = await fs.stat(dropIn).catch(error => {
-          if (error.code !== 'ENOENT') throw error;
-          return null;
-        });
-        return { success: true, configured: !!file?.isFile() };
+        return { success: true, configured: await linux.hasRfcommConfig(dropIn) };
       }
       if (action === 'linux-apply' && isLinux) {
         if (!await confirm(localize('Free the hands-free profile for Cortana?'),
           localize('This creates {file}, restarts WirePlumber, then turns on the headset assistant button and RFCOMM listener. Your headphones may disconnect after WirePlumber restarts. The headset microphone stops working until you undo it. Use a separate microphone.', { file: dropIn }), localize('Set up'))) return { success: false, cancelled: true };
-        return await linux.applyRfcommSetup(dropIn, restart, setSettings, atomicWriteFile);
+        return await linux.applyRfcommSetup(dropIn, restart, setSettings);
       }
       if (action === 'linux-revert' && isLinux) {
         if (!await confirm(localize('Restore the headset microphone?'),
           localize('This turns off the RFCOMM listener, removes {file} and restarts WirePlumber. Your headphones may disconnect after WirePlumber restarts.', { file: dropIn }), localize('Restore'))) return { success: false, cancelled: true };
+        if (!await linux.hasRfcommConfig(dropIn)) return { success: false, error: localize('Setup failed.') };
         const before = await linux.bluetoothProfiles();
         const saved = await setSettings({ headsetRfcommHfp: false });
         if (!saved.success) return saved;
@@ -1868,7 +1866,7 @@ function registerIpcHandlers() {
           if (headsetButton && !await headsetButton.waitForRfcommStop()) {
             return { success: false, rfcommEnabled: false, error: localize('The RFCOMM listener is still stopping. Try Undo setup again.') };
           }
-          await fs.rm(dropIn, { force: true });
+          if (await linux.hasRfcommConfig(dropIn)) await fs.unlink(dropIn);
           const error = await restart();
           if (error) return { success: false, error, rfcommEnabled: false };
           const stereoAvailable = await linux.restoreBluetoothStereo(before);

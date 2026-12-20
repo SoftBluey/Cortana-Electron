@@ -1004,6 +1004,7 @@
   "Could not save your setup. Please try again.": "Could not save your setup. Please try again.",
   "Could not save your setup. Your entries are still here; try again.": "Could not save your setup. Your entries are still here; try again.",
   "Cortana could not access the default playback device. Check that pactl is installed.": "Cortana could not access the default playback device. Check that pactl is installed.",
+  "I left {file} alone because it contains a different configuration.": "I left {file} alone because it contains a different configuration.",
   "{reason} Recovery failed: {detail}": "{reason} Recovery failed: {detail}",
   "List names can be up to 80 characters.": "List names can be up to 80 characters.",
   "You already have a {list} list.": "You already have a {list} list.",
