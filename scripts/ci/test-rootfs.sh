@@ -15,13 +15,14 @@ finish() {
 }
 trap finish EXIT
 if [[ $DISTRO == mint-* ]]; then
-  # Restart curl so a dropped transfer resumes from the bytes already saved.
-  for attempt in 1 2 3; do
-    if curl -fLSs --continue-at - --connect-timeout 20 --max-time 240 "$IMAGE" -o "$work/mint.iso"; then
+  # Resume the same pinned ISO on another Mint mirror if a transfer stalls.
+  iso=${IMAGE#*/stable/}
+  for url in "https://mirror.csclub.uwaterloo.ca/linuxmint/stable/$iso" \
+             "https://pub.linuxmint.io/stable/$iso" "$IMAGE"; do
+    if curl -fLSs --continue-at - --connect-timeout 20 --max-time 240 \
+        --speed-limit 1048576 --speed-time 45 "$url" -o "$work/mint.iso"; then
       break
     fi
-    if [[ $attempt == 3 ]]; then exit 1; fi
-    sleep "$attempt"
   done
   echo "${ISO_SHA256:?}  $work/mint.iso" | sha256sum --strict -c -
 else
