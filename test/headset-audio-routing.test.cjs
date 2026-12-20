@@ -16,6 +16,8 @@ const {
   captureShortcut,
 } = require('../lib/shortcuts');
 const {
+  bluetoothProfiles,
+  restoreBluetoothStereo,
   bluezCardNameFromInput,
   parseBluezCardProfile,
   waitForBluetoothCaptureReady,
@@ -733,7 +735,7 @@ test('parseOfonoVoiceRecognition resets on interleaved properties and cleans up 
   controller.dispose();
 });
 
-test('headset-button manages Linux RFCOMM HFP monitor lifecycle, in-use status, and missing python3', () => {
+test('headset-button manages Linux RFCOMM HFP monitor lifecycle, in-use status, and missing python3', async () => {
   const triggers = [];
   const stops = [];
   let child = null;
@@ -779,6 +781,12 @@ test('headset-button manages Linux RFCOMM HFP monitor lifecycle, in-use status, 
   assert.deepEqual(stops, ['bluetooth-hfp-rfcomm']);
 
   controller.setRfcomm(false);
+  assert.equal(controller.status().rfcommEnabled, false);
+  assert.equal(await controller.waitForRfcommStop(1), false);
+  const stopped = controller.waitForRfcommStop();
+  child.emit('close');
+  assert.equal(await stopped, true);
+  assert.equal(await controller.waitForRfcommStop(), true);
   assert.equal(controller.status().rfcommActive, false);
   assert.equal(controller.status().rfcommState, '');
 
@@ -909,4 +917,33 @@ test('headset-button exposes waylandSession and triggers fallback key when windo
     { source: 'headset-fallback', toggle: true },
   ]);
   controller.dispose();
+});
+
+test('Linux Undo recovers only a previously available stereo transport on an HFP-only card', async () => {
+  const card = { name: 'bluez_card.00_11_22_33_44_55', profiles: { 'a2dp-sink-aac': { available: true } } };
+  const other = { name: 'bluez_card.11_22_33_44_55_66', profiles: { 'headset-head-unit': {} } };
+  let cards = [card, other];
+  const calls = [];
+  const run = async (tool, args) => {
+    if (tool === 'pactl') return JSON.stringify(cards);
+    calls.push([tool, ...args]);
+  };
+  const before = await bluetoothProfiles(run);
+  const wait = async () => {};
+  assert.equal(await restoreBluetoothStereo(before, run, wait), true);
+  cards = [other];
+  assert.equal(await restoreBluetoothStereo(before, run, wait), false);
+  assert.deepEqual(calls, []);
+  cards.push({ ...card, profiles: { 'headset-head-unit': {}, 'a2dp-sink': { available: false } } });
+  let polls = 0;
+  assert.equal(await restoreBluetoothStereo(before, run, async () => {
+    if (++polls === 6) cards = [other, card];
+  }), true);
+  assert.deepEqual(calls, [['bluetoothctl', 'connect', '00:11:22:33:44:55', '0000110b-0000-1000-8000-00805f9b34fb']]);
+});
+
+test('Linux Undo handles unavailable profile tools without reporting stereo recovery', async () => {
+  const unavailable = async () => { throw new Error('ENOENT'); };
+  const before = await bluetoothProfiles(unavailable);
+  assert.equal(await restoreBluetoothStereo(before, unavailable, async () => {}), null);
 });

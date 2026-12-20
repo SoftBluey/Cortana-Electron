@@ -32,6 +32,7 @@ api.getAppVersion = (...args) => ipcRenderer.invoke('get-app-version',...args);
 api.getEdgeVoices = (...args) => ipcRenderer.invoke('get-edge-voices',...args);
 api.getHotkeyStatus = (...args) => ipcRenderer.invoke('get-hotkey-status',...args);
 api.getHeadsetButtonStatus = () => ipcRenderer.invoke('get-headset-button-status');
+api.headsetRfcommSetup = action => ipcRenderer.invoke('headset-rfcomm-setup', action);
 api.setHeadsetFallbackTrigger = key => ipcRenderer.invoke('set-headset-fallback-trigger', key);
 api.getLocalSpeechInputs = () => ipcRenderer.invoke('get-local-speech-inputs');
 api.getSpeechModelStatus = () => ipcRenderer.invoke('get-speech-model-status');
