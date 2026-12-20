@@ -44,6 +44,8 @@ const wakeWaveFile = path.join(output, `${label}-wake.wav`);
 synthesize('Hey Cortana. What time is it', wakeWaveFile);
 const fastWakeFile = path.join(output, `${label}-wake-continuous.wav`);
 synthesize('Hey Cortana what time is it', fastWakeFile);
+const stopTimerFile = path.join(output, `${label}-wake-stop-timer.wav`);
+synthesize('Hey Cortana stop timer', stopTimerFile);
 const loneWakeFile = path.join(output, `${label}-wake-phrase.wav`);
 synthesize('Hey Cortana', loneWakeFile, 'Microsoft David');
 const lookalikeFile = path.join(output, `${label}-wake-lookalike.wav`);
@@ -197,6 +199,9 @@ app.whenReady().then(async () => {
         const lookalike = await host.run('wake-wave', { waveFile: lookalikeFile }).result;
         if (lookalike.detected !== false) throw Error('The wake model activated for the lookalike phrase.');
         checks.push('The wake model ignores “Hey Corona”');
+        const timer = await host.run('wake-wave', { waveFile: stopTimerFile }).result;
+        if (!timer.wakeDetected || !/^stop timer[?.!]?$/i.test(timer.text)) throw Error('Wake recognition lost the stop timer command.');
+        checks.push('Same-breath wake retains the full stop timer request');
         for (const file of [fastWakeFile, delayedWakeFile]) {
           const partials = [];
           const output = await host.run('wake-wave', { waveFile: file, onPartial: text => { if (text) partials.push(text); } }).result;

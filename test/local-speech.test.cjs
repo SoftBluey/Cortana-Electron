@@ -255,7 +255,9 @@ test('wake handoff prefers a brief acoustic pause but keeps a same-breath comman
   const offset = 2 * sampleRate;
   const keyword = { start_time: 2, timestamps: [0.2, 0.5] };
   const direct = wakeCommandStart(keyword, [{ offset, samples: phrase }], offset + phrase.length, sampleRate);
-  assert.equal(direct, offset + sampleRate / 2);
+  assert.equal(direct, offset + sampleRate / 2 - 640);
+  const stale = wakeCommandStart({ timestamps: [0.1] }, [{ offset, samples: phrase }], offset + phrase.length, sampleRate);
+  assert.equal(stale, offset + phrase.length - Math.round(sampleRate * 0.64));
   phrase.fill(0, 8960); // The audio remains quiet after the last token.
   const frames = [
     { offset, samples: phrase.subarray(0, 9600) },
