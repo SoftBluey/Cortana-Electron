@@ -1,30 +1,92 @@
-param([Parameter(Mandatory = $true)][string]$OutputPath)
+param(
+    [string]$OutputPath = '',
+    [switch]$EvaServer
+)
 
 $ErrorActionPreference = 'Stop'
-[Console]::InputEncoding = [System.Text.Encoding]::UTF8
-$request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8NoBom
+[Console]::OutputEncoding = $utf8NoBom
 
-if ($request.bundledEva) {
+function Initialize-BundledEva {
     # A private SAPI token for this process only. Never change the system voice list.
     $root = Join-Path $PSScriptRoot 'voice\eva'
     Add-Type -Path (Join-Path $root 'EvaToken.cs')
     $token = [EvaToken]::Create((Join-Path $root 'model'))
     $speaker = New-Object -ComObject SAPI.SpVoice
+    $speaker.AllowAudioOutputFormatChangesOnNextSet = $false
+    $speaker.Voice = $token
+    if ($speaker.Voice.Id -ne 'CortanaElectron_Eva_enUS') { throw 'Eva token unavailable' }
+    return $speaker
+}
+
+function Invoke-EvaSpeak([object]$Speaker, [string]$Text, [double]$Pitch) {
+    if ($Pitch -eq 1) {
+        [void]$Speaker.Speak($Text, 16) # SPF_IS_NOT_XML
+    } else {
+        $absmiddle = [int][Math]::Round(10 * ($Pitch - 1))
+        $escaped = [Security.SecurityElement]::Escape($Text)
+        [void]$Speaker.Speak(('<pitch absmiddle="{0}">{1}</pitch>' -f $absmiddle, $escaped), 136)
+    }
+}
+
+if ($EvaServer) {
+    $speaker = Initialize-BundledEva
+    # Warm the SAPI voice graph and PowerShell/JIT path in memory before ready so
+    # the user's very first mixed reply hits steady-state latency.
+    $warmMem = New-Object -ComObject SAPI.SpMemoryStream
+    try {
+        $warmMem.Format.Type = 18 # SAFT16kHz16BitMono
+        $speaker.AudioOutputStream = $warmMem
+        Invoke-EvaSpeak $speaker 'OK' 1
+        [void]$warmMem.GetData()
+    } finally {
+        $speaker.AudioOutputStream = $null
+        [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($warmMem)
+    }
+    [Console]::Out.WriteLine('{"ready":true}')
+    [Console]::Out.Flush()
+    while ($null -ne ($line = [Console]::In.ReadLine())) {
+        if (-not $line.Trim()) { continue }
+        $id = $null
+        try {
+            $req = $line | ConvertFrom-Json
+            $id = [int64]$req.id
+            $mem = New-Object -ComObject SAPI.SpMemoryStream
+            try {
+                $mem.Format.Type = 18 # SAFT16kHz16BitMono
+                $speaker.AudioOutputStream = $mem
+                Invoke-EvaSpeak $speaker ([string]$req.text) ([double]$req.pitch)
+                $bytes = [byte[]]$mem.GetData()
+                if (-not $bytes -or $bytes.Length -eq 0 -or ($bytes.Length % 2) -ne 0) {
+                    throw 'Invalid Eva audio'
+                }
+                $b64 = [Convert]::ToBase64String($bytes)
+                [Console]::Out.WriteLine(('{"id":' + $id + ',"ok":true,"pcmBase64":"' + $b64 + '"}'))
+            } finally {
+                $speaker.AudioOutputStream = $null
+                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($mem)
+            }
+        } catch {
+            $idJson = if ($null -ne $id) { [string]$id } else { 'null' }
+            [Console]::Out.WriteLine(('{"id":' + $idJson + ',"ok":false,"error":"Eva synthesis failed"}'))
+        }
+        [Console]::Out.Flush()
+    }
+    return
+}
+
+if (-not $OutputPath) { throw 'OutputPath is required.' }
+$request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+
+if ($request.bundledEva) {
+    $speaker = Initialize-BundledEva
     $file = New-Object -ComObject SAPI.SpFileStream
     $file.Format.Type = 18 # SAFT16kHz16BitMono
     $file.Open($OutputPath, 3, $false)
     try {
-        $speaker.AllowAudioOutputFormatChangesOnNextSet = $false
         $speaker.AudioOutputStream = $file
-        $speaker.Voice = $token
-        if ($speaker.Voice.Id -ne 'CortanaElectron_Eva_enUS') { throw 'Eva token unavailable' }
-        if ($request.pitch -eq 1) {
-            [void]$speaker.Speak([string]$request.text, 16) # SPF_IS_NOT_XML
-        } else {
-            $pitch = [int][Math]::Round(10 * ($request.pitch - 1))
-            $text = [Security.SecurityElement]::Escape([string]$request.text)
-            [void]$speaker.Speak(('<pitch absmiddle="{0}">{1}</pitch>' -f $pitch, $text), 136)
-        }
+        Invoke-EvaSpeak $speaker ([string]$request.text) ([double]$request.pitch)
     } finally { $file.Close() }
     return
 }

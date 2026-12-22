@@ -7,7 +7,10 @@ const vm = require('node:vm');
 const phrases = require('../lib/eva-phrases.json');
 const { promptParts } = require('../lib/eva-prompts');
 const { renderEva, wave, pcm } = require('../lib/eva-audio');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const { loadClips, verifyBank } = require('../lib/eva-bank');
+const { createEvaHost } = require('../lib/eva-host');
 const policy = require('../lib/voice-policy');
 
 test('renderer and main agree on the English Eva gate and pronunciation', () => {
@@ -110,4 +113,93 @@ test('a fabricated local index cannot authorize WAVs', async t => {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'index.json'), '{}');
   await assert.rejects(loadClips([{ id: 3100000119 }], undefined, root), /checksum/);
+});
+
+test('Eva bank clip cache honors AbortSignal and renderEva trims excessive lead-in silence', async () => {
+  const first = await loadClips([{ id: 3100000119 }]);
+  assert.equal(first.length, 1);
+  const aborted = new AbortController();
+  aborted.abort();
+  await assert.rejects(loadClips([{ id: 3100000119 }], aborted.signal), { name: 'AbortError' });
+  const result = await renderEva("I'm listening.", null, assert.fail, new AbortController().signal, async () => [tone(1100)]);
+  const samples = pcm(result.wav);
+  let onsetMs = 0;
+  while (onsetMs * 32 < samples.length && samples.readInt16LE(onsetMs * 32) === 0) onsetMs++;
+  assert.ok(onsetMs <= 25, `Expected trimmed lead-in silence <= 25 ms, got ${onsetMs} ms`);
+});
+
+function fakeEvaProcess(responder) {
+  const proc = new EventEmitter();
+  proc.stdin = new PassThrough();
+  proc.stdout = new PassThrough();
+  proc.stderr = new PassThrough();
+  proc.killed = false;
+  proc.kill = () => { proc.killed = true; proc.emit('exit', 0); };
+  let buf = '';
+  proc.stdin.setEncoding('utf8');
+  proc.stdin.on('data', chunk => {
+    buf += chunk;
+    let idx;
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line) responder(JSON.parse(line), proc);
+    }
+  });
+  queueMicrotask(() => proc.stdout.write('{"ready":true}\n'));
+  return proc;
+}
+
+test('warm Eva host reuses one worker, handles aborts cleanly, and fails queued jobs on crash', async () => {
+  let spawns = 0;
+  let lastProc;
+  const host = createEvaHost({
+    script: 'fake.ps1',
+    idleMs: 0,
+    abortDrainMs: 200,
+    spawnProcess: () => {
+      spawns++;
+      lastProc = fakeEvaProcess((req, proc) => {
+        const samples = Buffer.alloc(640);
+        samples.writeInt16LE(req.id * 100, 0);
+        if (req.text === 'slow') {
+          setTimeout(() => {
+            if (!proc.killed) proc.stdout.write(JSON.stringify({ id: req.id, ok: true, pcmBase64: samples.toString('base64') }) + '\n');
+          }, 25);
+          return;
+        }
+        if (req.text === 'crash') {
+          proc.stdout.write('not-json\n');
+          return;
+        }
+        proc.stdout.write(JSON.stringify({ id: req.id, ok: true, pcmBase64: samples.toString('base64') }) + '\n');
+      });
+      return lastProc;
+    },
+  });
+
+  const wav1 = await host.synthesize('10:27 AM', 1, new AbortController().signal);
+  const wav2 = await host.synthesize('10:28 AM', 1.2, new AbortController().signal);
+  assert.equal(spawns, 1);
+  assert.equal(pcm(wav1).readInt16LE(0), 100);
+  assert.equal(pcm(wav2).readInt16LE(0), 200);
+
+  // Aborting an in-flight call rejects immediately but lets the fast utterance drain so the warm host stays alive.
+  const controller = new AbortController();
+  const cancelled = host.synthesize('slow', 1, controller.signal);
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  const wav3 = await host.synthesize('after abort', 1, new AbortController().signal);
+  assert.equal(spawns, 1);
+  assert.equal(pcm(wav3).readInt16LE(0), 400);
+
+  // A worker crash rejects both active and queued requests instead of hanging.
+  const crashing = host.synthesize('crash', 1, new AbortController().signal);
+  const queued = host.synthesize('queued', 1, new AbortController().signal);
+  await assert.rejects(crashing, /Invalid Eva host response/);
+  await assert.rejects(queued, /Invalid Eva host response/);
+  assert.equal(host.running, false);
+
+  host.dispose();
 });
