@@ -1947,6 +1947,40 @@ function registerIpcHandlers() {
         execFile('explorer.exe', ['shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}'], { windowsHide: false }, () => {});
         return { success: true };
       }
+      if (action === 'win32-etw-status' && process.platform === 'win32') {
+        const installedScript = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'CortanaElectron', 'hfp-rfcomm.ps1');
+        try {
+          await fs.access(installedScript);
+          return { success: true, configured: true };
+        } catch {
+          return { success: true, configured: false };
+        }
+      }
+      if ((action === 'win32-etw-apply' || action === 'win32-etw-revert') && process.platform === 'win32') {
+        const scriptPath = app.isPackaged ? path.join(process.resourcesPath, 'hfp-rfcomm.ps1') : path.join(__dirname, 'hfp-rfcomm.ps1');
+        const flag = action === 'win32-etw-apply' ? '-InstallEtwService' : '-UninstallEtwService';
+        const installedScript = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'CortanaElectron', 'hfp-rfcomm.ps1');
+        const targetScript = action === 'win32-etw-revert' ? installedScript : scriptPath;
+        const psQuote = value => "'" + String(value).replace(/'/g, "''") + "'";
+        const quotedScript = psQuote('"' + targetScript.replace(/"/g, '') + '"');
+        const elevateCmd = `$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',${quotedScript},'${flag}'); exit $p.ExitCode`;
+        const runElevated = () => new Promise(resolve => {
+          execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', elevateCmd], { windowsHide: true, timeout: 60000 }, (error, _stdout, stderr) => {
+            if (!error) return resolve({ success: true });
+            const msg = String(stderr || error.message || '');
+            if (/canceled by the user|cancelled by the user/i.test(msg)) return resolve({ success: false, cancelled: true });
+            resolve({ success: false, error: localize('Setup failed.') });
+          });
+        });
+        const result = await runElevated();
+        if (!result.success) return result;
+        if (action === 'win32-etw-apply') {
+          const saved = await setSettings({ headsetAssistantButton: true, headsetRfcommHfp: true });
+          if (!saved.success) return saved;
+          return { success: true, rfcommEnabled: true };
+        }
+        return { success: true };
+      }
       if (action === 'linux-status' && isLinux) {
         return { success: true, configured: await linux.hasRfcommConfig(dropIn) };
       }
