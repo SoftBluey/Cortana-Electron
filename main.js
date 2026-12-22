@@ -448,12 +448,21 @@ function normalizeAccentColor(raw) {
 }
 
 const { loadClips, verifyModel } = require('./lib/eva-bank');
+const { createEvaHost } = require('./lib/eva-host');
 const evaRoot = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice', 'eva');
+const evaScript = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
+const evaHost = process.platform === 'win32' ? createEvaHost({ script: evaScript }) : null;
 const evaClips = (parts, signal) => loadClips(parts, signal, path.join(evaRoot, 'recordings'));
 let evaReady;
 function checkEvaModel() {
   if (!evaReady) evaReady = verifyModel(evaRoot).catch(error => { evaReady = null; throw error; });
   return evaReady;
+}
+function warmEva() {
+  if (process.platform !== 'win32' || !evaHost) return;
+  if (CortanaI18n.current() !== 'en' || settings.ttsEngine !== 'system') return;
+  if (!isEva({ name: settings.preferredVoice, lang: 'en-US' })) return;
+  checkEvaModel().then(() => evaHost.warm()).catch(() => {});
 }
 
 function readLogRetry(logPath, done) {
@@ -1164,6 +1173,7 @@ if (gotTheLock) {
     headsetButton?.dispose();
     globalShortcut.unregisterAll();
     windowsSynthesis?.abort();
+    evaHost?.dispose();
     clearInterval(appScanInterval);
     updater.stop();
     speechModelDownload?.controller.abort();
@@ -2724,29 +2734,53 @@ ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   const controller = new AbortController();
   windowsSynthesis = controller;
   const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
-  const script = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
-  const synthesize = (text) => new Promise((resolve, reject) => {
+  const script = evaScript;
+  const synthesizeOneShot = (text) => new Promise((resolve, reject) => {
     const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, filename],
       { windowsHide: true, timeout: 15000, signal: controller.signal }, error => error ? reject(error) : resolve());
     child.stdin.on('error', () => {}); // The child can close stdin when a reply is cancelled.
     child.stdin.end(JSON.stringify({ text, voice, language, pitch, rate, bundledEva: eva }), 'utf8');
   });
+  const synthesizeEvaBuffer = async (slot) => {
+    if (evaHost) {
+      try {
+        return await evaHost.synthesize(slot, pitch, controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError') throw error;
+      }
+    }
+    await synthesizeOneShot(slot);
+    return fs.readFile(filename, { signal: controller.signal });
+  };
   try {
     let reply;
+    let slotSynthFailed = false;
     if (eva) await checkEvaModel();
     if (eva && pitch === 1) {
       try {
         reply = await renderEva(text, evaPrompt, async slot => {
-          await synthesize(slot);
-          return fs.readFile(filename, { signal: controller.signal });
+          try {
+            return await synthesizeEvaBuffer(slot);
+          } catch (error) {
+            slotSynthFailed = true;
+            throw error;
+          }
         }, controller.signal, evaClips);
-      } catch {
-        // Fall back to the complete text if a clip or slot cannot be rendered.
+      } catch (error) {
+        // Fall back to the complete text if a clip or segment cannot be rendered,
+        // without retrying synthesis twice after a cancellation or engine failure.
         controller.signal.throwIfAborted();
+        if (slotSynthFailed) throw error;
       }
     }
-    if (reply) await fs.writeFile(filename, reply.wav, { signal: controller.signal });
-    else await synthesize(text);
+    if (reply) {
+      await fs.writeFile(filename, reply.wav, { signal: controller.signal });
+    } else if (eva) {
+      const wav = await synthesizeEvaBuffer(text);
+      await fs.writeFile(filename, wav, { signal: controller.signal });
+    } else {
+      await synthesizeOneShot(text);
+    }
     const size = (await fs.stat(filename)).size;
     if (controller.signal.aborted || size <= 44) throw new Error('No speech audio');
     generatedTtsFiles.add(filename);
@@ -3170,6 +3204,7 @@ function createWindow() {
       setTimeout(() => {
         if (app.isQuitting) return;
         speech.initialize();
+        warmEva();
         speech.setWake(settings.heyCortana).catch(error => logSpeech('wake-startup-failed', errorDetails(error)));
         if (activateOnStart) activateAssistant({ startListening: true, toggle: false, source: 'cli-trigger' });
       }, 500);
