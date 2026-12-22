@@ -1,6 +1,6 @@
 {
   "name": "cortana-electron",
-  "version": "9.4.0",
+  "version": "9.5.0",
   "description": "An Electron app to bring Cortana back to your desktop!",
   "main": "main.js",
   "desktopName": "com.blueysoft.CortanaElectron.desktop",
@@ -139,6 +139,10 @@
         "node_modules/sherpa-onnx-win-*/**"
       ],
       "extraResources": [
+        {
+          "from": "voice/eva",
+          "to": "voice/eva"
+        },
         {
           "from": "speech.ps1",
           "to": "speech.ps1"

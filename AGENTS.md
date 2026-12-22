@@ -269,6 +269,15 @@ when falling back, including unavailable Eva preferences. Prefer regular Zira ov
 Zira Desktop when resolving a local default. Updates must not install or replace
 Windows voice assets or silently change speech consent/audio settings.
 
+The Windows package carries `voice/eva` as app data outside ASAR. Use its
+process-local SAPI token without writing voice registrations. Keep the language
+gate in `lib/voice-policy.js`, exact wording in `lib/eva-phrases.json` and
+phone cuts in `lib/eva-prompts.js`. Main verifies files with `lib/eva-bank.js`
+and assembles a single WAV with `lib/eva-audio.js`. Never accept recording paths
+from the renderer or use automatic transcripts as substitution rules. Keep raw
+traces, profiles and generated samples private. See [Eva verification](CONTRIBUTING.md#eva-verification)
+for the source and packaged checks.
+
 Windows startup belongs to the installed NSIS app and uses its own executable
 and `--hidden`. Development and diagnostic runs must not register Electron for
 startup. Respect entries disabled in Windows Startup Apps; explicit re-enabling

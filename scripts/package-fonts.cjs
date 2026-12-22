@@ -3,7 +3,11 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { files, readVerified } = require('../lib/classic-assets');
 
-module.exports = async ({ appOutDir }) => {
+module.exports = async ({ appOutDir, electronPlatformName }) => {
+  if (electronPlatformName === 'win32') {
+    const count = await require('../lib/eva-bank').verifyBank(path.join(appOutDir, 'resources', 'voice', 'eva'));
+    console.log('Verified the packaged Eva model and ' + count + ' recordings.');
+  }
   const source = path.join(__dirname, '..', 'build', 'Cortana-1607');
   const destination = path.join(appOutDir, 'resources', 'Cortana-1607');
   await fs.mkdir(destination, { recursive: true });

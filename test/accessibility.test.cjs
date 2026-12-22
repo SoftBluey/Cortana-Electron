@@ -221,7 +221,7 @@ test('reorganized Settings keeps every control, skill anchor and spoken reply co
     'language-select', 'time-format-select', 'idle-greeting-mode-select', 'specific-greeting-select', 'custom-greeting-input',
     'recognition-mode-select', 'speech-input-select', 'refresh-speech-inputs', 'listening-sounds-toggle', 'hey-cortana-toggle',
     'headset-button-toggle', 'headset-fallback-select', 'headset-rfcomm-toggle',
-    'tts-engine-select', 'edge-voice-select', 'voice-select', 'install-eva-voice-btn',
+    'tts-engine-select', 'edge-voice-select', 'voice-select', 'preview-eva-voice-btn',
     'speaker-select', 'refresh-speakers', 'listening-speaker-select', 'pitch-slider', 'rate-slider',
     'ring-until-dismissed', 'reminder-sound-setting', 'reminder-sound-browse-setting',
     'search-engine-select', 'everything-toggle', 'everything-port-input', 'weather-city-input', 'weather-units-select',

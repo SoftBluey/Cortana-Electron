@@ -231,3 +231,50 @@ test('speak keeps Bluetooth reply routing hold active until playback finishes, w
   vm.runInContext('cancelSpeechOutput()', f.context);
   assert.equal(holdActive, false);
 });
+
+test('a missing local recording falls back to the chosen Eva voice without a device error', async () => {
+  const f = fixture();
+  f.context.window.cortana = { platform: 'win32' };
+  f.context.preferredVoiceName = 'Microsoft Eva Mobile';
+  f.voices([{ name: f.context.preferredVoiceName, lang: 'en-US' }]);
+  const calls = [];
+  f.context.ipcRenderer.invoke = async (channel, value) => {
+    calls.push([channel, value]);
+    return { success: channel === 'tts-begin' };
+  };
+  await vm.runInContext("speak('The local time is 4:05 PM', undefined, 'clock')", f.context);
+  assert.deepEqual(calls.map(([channel]) => channel), ['tts-begin', 'synthesize-windows-tts']);
+  assert.equal(calls[1][1].evaPrompt, 'clock');
+  assert.equal(calls[1][1].routed, false);
+  assert.equal(f.utterances[0].text, 'The local time is 4 oh 5 P M');
+  assert.equal(f.utterances[0].voice.name, f.context.preferredVoiceName);
+  assert.equal(f.errors.length, 0);
+  f.context.pitch = 1.3;
+  await vm.runInContext("speak('Got it.')", f.context);
+  assert.equal(calls.length, 4);
+  assert.equal(calls[3][1].pitch, 1.3);
+  assert.equal(f.utterances[1].pitch, 1.3);
+});
+
+test('cancelling a pending Eva reply releases its late file and never plays or finishes', async () => {
+  const f = fixture();
+  f.context.window.cortana = { platform: 'win32', fileUrl: value => value };
+  f.context.preferredVoiceName = 'Microsoft Eva Mobile';
+  f.voices([{ name: f.context.preferredVoiceName, lang: 'en-US' }]);
+  const released = [];
+  let pending;
+  f.context.ipcRenderer.invoke = async (channel, value) => {
+    if (channel === 'synthesize-windows-tts') return new Promise(resolve => { pending = resolve; });
+    if (channel === 'release-tts-file') released.push(value);
+    return { success: true };
+  };
+  const speaking = vm.runInContext("speak('Opening Calendar...', () => { globalThis.finished = true; })", f.context);
+  await new Promise(resolve => setImmediate(resolve));
+  vm.runInContext('cancelSpeechOutput()', f.context);
+  pending({ success: true, filePath: 'obsolete.wav' });
+  await speaking;
+  assert.deepEqual(released, ['obsolete.wav']);
+  assert.equal(f.context.finished, undefined);
+  assert.equal(f.utterances.length, 0);
+  assert.equal(f.errors.length, 0);
+});

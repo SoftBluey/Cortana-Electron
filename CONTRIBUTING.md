@@ -262,3 +262,13 @@ On Windows the first source launch prepares the WinRT bindings. On Windows and L
 For a microphone startup or release problem, `npm run speech:smoke -- --capture-probe --native-only` briefly opens the real default microphone and reports capture and release stages. For a misheard command, include the recognition engine, how you started listening, and what you expected to happen. The app’s **Copy speech diagnostics** button provides a report you can review before posting. Settings files can contain provider keys, so keep them out of bug reports.
 
 The [speech research notes](ROADMAP.md) cover the WinRT dictation experiments, model comparisons and Bluetooth findings. They also explain which observations came from recorded samples and which still need someone at a microphone or listening on a headset.
+
+## Eva verification
+
+The Windows build copies `voice/eva` into `resources/voice/eva`. Keep the 25 model files and the 870 decoded en-US assistant WAVs byte-for-byte intact. The index digest in `lib/eva-bank.js` pins the recording set. `lib/eva-model.json` pins the model and the read-only token helper. Keep the helper LF-terminated and review its digest after any edit. The Windows afterPack hook verifies the copied files. No external extraction folder, installed Eva token, Python, codec, download or registry edit is needed to speak.
+
+In English, use **Settings → Voice → Preview Eva**. Select **Windows (offline)** and **Microsoft Eva Mobile** for regular replies. The helper uses Windows PowerShell 5.1 and Windows SAPI to synthesize plain text from the app's voice data. At pitch 1, verified phrases and dynamic slots can share a single audio file, microphone hold, output device and cancellation lifecycle. Other pitches synthesize the whole reply. Speed is applied by the media player. Edge still takes precedence when selected and available.
+
+Only map complete phrases with known wording. For dynamic values, mark the last safe phone boundary before the example value and listen for leakage. Preserve the actual data in one native speech segment. Recheck the full reply when changing a cut.
+
+Run `node --test test/eva.test.cjs test/speech-output.test.cjs` for portable fixtures and bank verification. On Windows, run `npx --no-install electron scripts/eva-smoke.cjs` and repeat with `--classic`. These checks hide registered Eva entries from the test renderer, mute app output, use a disposable profile and save pre-playback WAVs for review in `.verification`. For the packaged app use `--diagnostic-smoke --skip-speech --diagnostic-eva --mute-audio`. This tests media playback for fixed and mixed replies without opening the microphone.

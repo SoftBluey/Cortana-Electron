@@ -17,7 +17,7 @@ let allPanelItems = [];
 let reminderContainer, reminderTextInput, reminderTimeInput, reminderSoundInput, reminderSaveBtn, reminderCancelBtn, reminderSoundBrowseBtn;
 
 let settingsContainer, settingsBtn, settingsBackBtn, voiceSelect, startupToggle, startupWarning, voiceWarning, searchEngineSelect, themeColorPicker, movableToggle, pitchSlider, rateSlider, resetVoiceBtn, resetReminderSoundBtn, resetThemeBtn, resetAllBtn, reminderSoundSettingInput, reminderSoundBrowseSettingBtn, reminderSoundResetSettingBtn;
-let evaVoiceContainer, evaVoiceStatus, installEvaVoiceBtn;
+let evaVoiceContainer, evaVoiceStatus, previewEvaVoiceBtn;
 let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
@@ -1287,7 +1287,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     resetAllBtn = document.getElementById('reset-all-btn');
     evaVoiceContainer = document.getElementById('eva-voice-container');
     evaVoiceStatus = document.getElementById('eva-voice-status');
-    installEvaVoiceBtn = document.getElementById('install-eva-voice-btn');
+    previewEvaVoiceBtn = document.getElementById('preview-eva-voice-btn');
 
     speechDeviceEl = document.getElementById('speech-input-device');
     speechStatusEl = document.getElementById('speech-recognition-status');
@@ -1850,7 +1850,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     resetReminderSoundBtn.addEventListener('click', onResetReminderSound);
     resetThemeBtn.addEventListener('click', onResetThemeColors);
     resetAllBtn.addEventListener('click', onResetAllSettings);
-    installEvaVoiceBtn.addEventListener('click', onInstallEvaVoice);
+    previewEvaVoiceBtn.addEventListener('click', onPreviewEvaVoice);
     
     aiToggle.addEventListener('change', onAIChanged);
     openaiApiKeyInput.addEventListener('input', onOpenAIKeyChanged);
@@ -3568,31 +3568,19 @@ async function onResetAllSettings() {
 }
 
 async function refreshEvaVoiceStatus() {
-    if (isLinux) return;
-    if (!evaVoiceContainer || !evaVoiceStatus) return;
-    let status;
-    try {
-        status = await ipcRenderer.invoke('eva-voice-status');
-    } catch (err) {
-        return;
-    }
+    if (isLinux || CortanaI18n.current() !== 'en' || !evaVoiceContainer || !evaVoiceStatus) return;
+    const status = await ipcRenderer.invoke('eva-voice-status').catch(() => null);
+    if (!status) return;
     evaVoiceContainer.style.display = 'flex';
-    evaVoiceStatus.style.color = '#a2a2a2';
-    if (status.installed) {
-        evaVoiceStatus.textContent = localize('Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.');
-    } else {
-        evaVoiceStatus.textContent = localize('Not installed. The download provides Eva for spoken replies, not speech recognition.');
-    }
-    installEvaVoiceBtn.hidden = status.installed;
+    previewEvaVoiceBtn.disabled = !status.bundled;
+    evaVoiceStatus.textContent = status.recordings
+        ? localize('Eva recordings are ready. Select Microsoft Eva Mobile and set pitch to 1 to hear them in matching replies.')
+        : localize('Some Eva voice files are missing or damaged. Repair the app to restore them.');
 }
 
-function onInstallEvaVoice() {
-    if (!installEvaVoiceBtn || !evaVoiceStatus) return;
-    ipcRenderer.send('install-eva-voice');
-    evaVoiceStatus.textContent = localize('Opening the Eva voice download page...');
-    evaVoiceStatus.style.color = '#a2a2a2';
-    evaVoiceStatus.style.display = 'block';
-    setTimeout(refreshEvaVoiceStatus, 3000);
+function onPreviewEvaVoice() {
+    const time = new Date().toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions());
+    speak(localize('The time is {time}', { time }), undefined, 'previewEva');
 }
 
 function onVoiceChanged() {
@@ -3840,7 +3828,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
                     searchBar.placeholder = localize('Type here to search');
                     // AnimationManager already advances ERROR through the idle transition.
                     // Restarting it here can replay the transition when speech finishes.
-                });
+                }, options.evaPrompt);
             }, 500);
         };
 
@@ -3849,13 +3837,13 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
         setTimeout(handleErrorEnd, 2500);
     } else {
         anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
-        speak(text, callback);
+        speak(text, callback, options.evaPrompt);
     }
 }
 
 function setupTTS() {
     function populateAndSetVoices() {
-        availableVoices = window.speechSynthesis.getVoices();
+        availableVoices = CortanaVoicePolicy.withEva(window.speechSynthesis.getVoices(), window.cortana?.platform);
         if (availableVoices.length === 0) return;
 
         voiceSelect.innerHTML = '';
@@ -3927,7 +3915,7 @@ function cancelSpeechOutput({ keepReplyHold = false } = {}) {
     ipcRenderer.send('tts-end');
 }
 
-async function speak(text, onSpeechEndCallback) {
+async function speak(text, onSpeechEndCallback, evaPrompt) {
     cancelSpeechOutput({ keepReplyHold: true });
     const feedback = document.getElementById('speech-feedback');
     if (feedback.dataset.settingsTarget === 'tts-engine-select') feedback.hidden = true;
@@ -3948,15 +3936,15 @@ async function speak(text, onSpeechEndCallback) {
         if (typeof resetCaptureRouting === 'function') resetCaptureRouting({ keepReplyHold: true });
         else speakerOutput.setMicActive(false);
         if (generation !== outputGeneration) return;
-        if (ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation);
-        else await speakSystem(text, finish, generation);
+        if (evaPrompt !== 'previewEva' && ttsEngine === 'edge' && navigator.onLine) await speakEdge(text, finish, generation, evaPrompt);
+        else await speakSystem(text, finish, generation, evaPrompt);
     } catch (error) {
         console.error('Speech output failed:', error);
         finish();
     }
 }
 
-async function speakEdge(text, finish, generation) {
+async function speakEdge(text, finish, generation, evaPrompt) {
     const linux = window.cortana?.platform === 'linux';
     let result;
     try { result = await ipcRenderer.invoke('synthesize-edge-tts', { text, voice: CortanaVoicePolicy.edgeVoice(edgeVoice), pitch, rate }); }
@@ -3967,20 +3955,24 @@ async function speakEdge(text, finish, generation) {
         showSpeechOutputError(linux
             ? localize('The selected Edge voice is unavailable. Using your offline system voice for this reply.')
             : localize('The selected Edge voice is unavailable. Using your Windows voice for this reply.'));
-        return speakSystem(text, finish, generation);
+        return speakSystem(text, finish, generation, evaPrompt);
     }
     playGeneratedSpeech(result.filePath, finish, generation, () => {
         showSpeechOutputError(linux
             ? localize('The selected Edge voice could not play. Using your offline system voice for this reply.')
             : localize('The selected Edge voice could not play. Using your Windows voice for this reply.'));
-        void speakSystem(text, finish, generation);
+        void speakSystem(text, finish, generation, evaPrompt);
     });
 }
 
-function playGeneratedSpeech(filename, finish, generation, onFailure) {
+function playGeneratedSpeech(filename, finish, generation, onFailure, playbackRate = 1) {
     currentSpeechFilePath = filename;
     const audio = new Audio(window.cortana.fileUrl(filename));
     currentSpeechAudio = audio;
+    if (playbackRate !== 1) {
+        audio.preservesPitch = true;
+        audio.playbackRate = playbackRate;
+    }
     const cleanup = () => {
         removeSpeechFile(filename);
         if (currentSpeechAudio === audio) { currentSpeechAudio = null; currentSpeechFilePath = null; }
@@ -4007,34 +3999,41 @@ function showSpeechOutputError(message) {
     feedback.hidden = false;
 }
 
-async function speakSystem(text, finish, generation = outputGeneration) {
+async function speakSystem(text, finish, generation = outputGeneration, evaPrompt) {
     try {
         // Windows can expose its voices after first paint. Wait only for this reply,
         // and release the listener immediately when the reply is cancelled.
         const voices = await CortanaVoicePolicy.waitForVoices(window.speechSynthesis, { signal: outputAbort.signal });
         if (generation !== outputGeneration) return;
-        availableVoices = voices;
-        currentVoice = resolveVoice(voices, preferredVoiceName);
-        if (!currentVoice) {
+        availableVoices = CortanaVoicePolicy.withEva(voices, window.cortana?.platform);
+        currentVoice = resolveVoice(availableVoices, preferredVoiceName);
+        const voice = evaPrompt === 'previewEva' ? availableVoices.find(v => CortanaVoicePolicy.isEva(v)) : currentVoice;
+        if (!voice) {
             showSpeechOutputError(window.cortana?.platform === 'linux'
                 ? localize('No offline voice is available. Check that Speech Dispatcher and a voice are installed.')
                 : localize('No Windows voice is available for spoken replies. Choose a voice in Settings or check your installed Windows speech languages.'));
             finish();
             return;
         }
-        const voice = currentVoice;
+        const eva = window.cortana?.platform === 'win32' && CortanaVoicePolicy.isEva(voice);
+        if (eva) text = CortanaVoicePolicy.evaPronunciation(text);
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
         const needsRoutedOutput = Boolean(speakerOutput.resolution?.().sinkId || speakerOutput.selected || speakerOutput.listeningSelected);
-        if (window.cortana?.platform !== 'linux' && needsRoutedOutput) {
+        if (window.cortana?.platform !== 'linux' && (needsRoutedOutput || eva)) {
             const fallback = () => {
-                showSpeechOutputError(localize('The Windows voice could not play through the selected speaker. Using Windows default for this reply.'));
+                if (voice.bundled) {
+                    showSpeechOutputError(localize('Eva could not play this reply. Check your speaker or choose a different voice.'));
+                    finish();
+                    return;
+                }
+                if (needsRoutedOutput) showSpeechOutputError(localize('The Windows voice could not play through the selected speaker. Using Windows default for this reply.'));
                 useDefault();
             };
             const result = await ipcRenderer.invoke('synthesize-windows-tts', {
-                text, voice: voice.name, language: voice.lang, pitch, rate, routed: true,
+                text, voice: voice.name, language: voice.lang, pitch, rate, routed: needsRoutedOutput, evaPrompt,
             }).catch(() => ({ success: false }));
             if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
-            if (result.success) playGeneratedSpeech(result.filePath, finish, generation, fallback);
+            if (result.success) playGeneratedSpeech(result.filePath, finish, generation, fallback, result.playbackRate);
             else fallback();
             return;
         }
@@ -4207,7 +4206,7 @@ function getSearchUrl(query) {
 async function performWebSearch(query) {
     const generation = ++assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak(localize('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.'), onActionFinished);
+        displayAndSpeak(localize('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
         return;
     }
     searchResultsActive = true;
@@ -4271,7 +4270,7 @@ async function performWebSearch(query) {
         requestSound.currentTime = 0;
         speak(localize('I found results for {query}.', { query }), () => {
             onActionFinished();
-        });
+        }, 'results');
     } else {
         const p = document.createElement('p');
         p.className = 'fade-in-item';
@@ -4351,7 +4350,7 @@ function presentAssistantResponse(response) {
         onActionFinished();
         buttons.forEach(button => { button.disabled = false; });
     };
-    displayAndSpeak(text, onFinished, { showWebLink }, isError);
+    displayAndSpeak(text, onFinished, response.evaPrompt ? { showWebLink, evaPrompt: response.evaPrompt } : { showWebLink }, isError);
     if (choices.length > 0) resultsDisplay.firstChild.style.marginBottom = '10px';
     choices.forEach(choice => {
         const button = document.createElement('button');
@@ -4573,7 +4572,7 @@ async function getWeather(location, period, exact) {
     const generation = assistantRequestGeneration;
     location = location.trim().replace(/[?!.]+$/, '');
     if (!navigator.onLine) {
-        displayAndSpeak(localize('Weather needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished);
+        displayAndSpeak(localize('Weather needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished, { evaPrompt: 'offline' });
         return;
     }
     let responseText;
@@ -4702,7 +4701,7 @@ async function findWeatherPlace(location, generation) {
 async function getAirQuality(location, exact = false) {
     const generation = assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak(localize('Air quality needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished);
+        displayAndSpeak(localize('Air quality needs an internet connection. Local commands and your Notebook still work offline.'), onActionFinished, { evaPrompt: 'offline' });
         return;
     }
     try {
@@ -4759,7 +4758,9 @@ async function getLocationTimeResponse(rawInput) {
 
 function getLocalTimeResponse() {
     const now = new Date();
-    return createAssistantResponse(localize('The local time is {time}', { time: now.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()) }), { showWebLink: true });
+    const response = createAssistantResponse(localize('The local time is {time}', { time: now.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()) }), { showWebLink: true });
+    response.evaPrompt = 'clock';
+    return response;
 }
 
 function getDate() {
@@ -5051,7 +5052,7 @@ async function onSaveReminder() {
     searchBar.disabled = false; searchBar.placeholder = localize('Type here to search'); clearSearchBar(); setStateActive();
     const text = wasEditing ? localize("Done. I've updated your reminder.") :
         localize('OK. I\'ll remind you to "{reminder}" on {time}.', { reminder, time: reminderDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) });
-    displayAndSpeak(text, onActionFinished, {}, false);
+    displayAndSpeak(text, onActionFinished, { evaPrompt: wasEditing ? 'updateReminder' : undefined }, false);
 }
 
 async function handleOpenApplication(appName, silent = false) {
@@ -5261,7 +5262,7 @@ async function cancelNamedTimer(name) {
     if(generation!==assistantRequestGeneration)return;
     const matches=name?timers.filter(t=>t.label.toLowerCase()===name.toLowerCase().trim()):timers;
     if(matches.length!==1) { if(!matches.length)displayAndSpeak(localize("I couldn't find that timer."),onActionFinished);else await showTimersPanel();return; }
-    if(await cancelActiveTimer(matches[0].id) && generation===assistantRequestGeneration)displayAndSpeak(localize('Timer cancelled.'),onActionFinished);
+    if(await cancelActiveTimer(matches[0].id) && generation===assistantRequestGeneration)displayAndSpeak(localize('Timer cancelled.'),onActionFinished,{ evaPrompt: 'cancelTimer' });
 }
 async function showTimersPanel({announce=true,includeClock=false} = {}) {
     const generation=assistantRequestGeneration;
@@ -5445,7 +5446,7 @@ const priorityCommands = [
         handler: () => {
             displayAndSpeak(localize("Sure, what would you like me to remind you about?"), () => {
                 showReminderUI({});
-            }, {}, false);
+            }, { evaPrompt: 'reminder' }, false);
         }
     },
     {
@@ -5673,7 +5674,8 @@ async function controlMedia(action, confirmation, level, fromCard = false) {
                 return;
             }
         }
-        displayAndSpeak(result.success ? confirmation : (result.error || localize("I couldn't control your media or volume. Try again.")), onActionFinished, {}, !result.success);
+        const evaPrompt = result.success ? { next: 'next', prev: 'prev', mute: 'mute', setvolume: 'volume' }[action] : undefined;
+        displayAndSpeak(result.success ? confirmation : (result.error || localize("I couldn't control your media or volume. Try again.")), onActionFinished, { evaPrompt }, !result.success);
     } catch (_) {
         if (generation !== assistantRequestGeneration) return;
         displayAndSpeak(localize("I couldn't control your media or volume. Try again."), onActionFinished, {}, true);
@@ -5710,7 +5712,7 @@ async function createClockItem(item, fallback) {
             if (generation !== assistantRequestGeneration) return;
             onActionFinished();
             if (played && !isMovableMode) ipcRenderer.send('close-app');
-        });
+        }, { evaPrompt: item.kind === 'timer' ? 'timer' : undefined });
         return;
     }
     const message = status === 'duplicate' ? localize('That name is already in use in Windows Clock.') :
@@ -6102,7 +6104,7 @@ const commands = [
             const generation = assistantRequestGeneration;
             const topic = (match[1] || match[2] || '').trim().replace(/[?!.]+$/, '');
             if (!navigator.onLine) {
-                displayAndSpeak(localize('Wikipedia needs an internet connection. You can still use local commands and your Notebook.'), onActionFinished);
+                displayAndSpeak(localize('Wikipedia needs an internet connection. You can still use local commands and your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
                 return;
             }
             anim.goToState(AnimationState.THINKING);
@@ -6277,7 +6279,7 @@ async function startTimer(value, unit, ms, name = '') {
     anim.goToState(AnimationState.SPEAKING_BEGIN);
     speak(name ? localize('{name}: Timer set for {duration}.', { name, duration: amount }) : localize('Timer set for {duration}.', { duration: amount }), () => {
       onActionFinished();
-    });
+    }, 'timer');
 
     resultsDisplay.innerHTML = '';
     const timerDisplay = document.createElement('p');
