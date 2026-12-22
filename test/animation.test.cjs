@@ -240,3 +240,84 @@ test('weather and air quality start thinking before the location lookup resolves
   await vm.runInNewContext(lookup + ';findWeatherPlace("London", 1)', context);
   assert.deepEqual(events, ['thinking', 'fetch']);
 });
+
+test('GifRenderer playbackRate scales frame delays without altering authored frames', () => {
+  const { result, timers } = renderer();
+  result.playbackRate = 0.5;
+  result.start(true);
+  assert.equal(timers[0].delay, 180);
+  timers[0].callback();
+  assert.equal(timers[1].delay, 60);
+  assert.equal(result.frames[0].delay, 90);
+  assert.equal(result.frames[1].delay, 30);
+});
+
+test('idle loop plays middle and end slower than the start', async () => {
+  const { result, states, pending, playback } = manager();
+  const rates = [];
+  const origLoad = result.renderer.load.bind(result.renderer);
+  result.renderer.load = file => origLoad(file);
+  const idle = result.goToState(states.IDLE);
+  for (let i = 0; i < 3; i++) {
+    pending[i].resolve();
+    await (i === 0 ? idle : new Promise(resolve => setImmediate(resolve)));
+    rates.push({ file: pending[i].file, rate: result.renderer.playbackRate });
+    playback[i]();
+  }
+  assert.equal(rates[0].file, 'circle_idle_mid.gif');
+  assert.equal(rates[1].file, 'circle_idle_end.gif');
+  assert.equal(rates[2].file, 'circle_idle_start.gif');
+  assert.ok(rates[0].rate < 1 && rates[1].rate < 1 && rates[2].rate < 1);
+  assert.ok(rates[0].rate < rates[2].rate, 'idle_mid should be slower than idle_start');
+  assert.ok(rates[1].rate < rates[2].rate, 'idle_end should be slower than idle_start');
+});
+
+test('hop easter egg transitions from each idle phase through its matching b34 clip and back to idle', async () => {
+  const cases = [
+    { steps: 0, transition: 'circle_idle_mid_to_hop.gif' },
+    { steps: 1, transition: 'circle_idle_end_to_hop.gif' },
+    { steps: 2, transition: 'circle_idle_start_to_hop.gif' },
+  ];
+  for (const { steps, transition } of cases) {
+    const { result, states, pending, playback } = manager();
+    const idle = result.goToState(states.IDLE);
+    pending[0].resolve(); await idle;
+    for (let i = 0; i < steps; i++) {
+      playback[i]();
+      pending[i + 1].resolve();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    const base = pending.length;
+    const hop = result.goToState(states.HOP);
+    assert.equal(pending[base].file, transition);
+    pending[base].resolve(); await hop;
+    playback[base]();
+    assert.equal(pending[base + 1].file, 'circle_hop.gif');
+    pending[base + 1].resolve(); await new Promise(resolve => setImmediate(resolve));
+    playback[base + 1]();
+    assert.equal(pending[base + 2].file, 'circle_transition_idle.gif');
+    pending[base + 2].resolve(); await new Promise(resolve => setImmediate(resolve));
+    playback[base + 2]();
+    assert.equal(pending[base + 3].file, 'circle_idle_mid.gif');
+    pending[base + 3].resolve();
+  }
+});
+
+test('hop outside idle plays circle_hop directly and Miantuan stays on miantuan_hop', async () => {
+  const ring = manager();
+  const hop = ring.result.goToState(ring.states.HOP);
+  assert.equal(ring.pending[0].file, 'circle_hop.gif');
+  ring.pending[0].resolve(); await hop;
+  ring.playback[0]();
+  assert.equal(ring.pending[1].file, 'circle_transition_idle.gif');
+  ring.pending[1].resolve(); await new Promise(resolve => setImmediate(resolve));
+
+  const miantuan = manager();
+  miantuan.result.setSkin('miantuan');
+  const mHop = miantuan.result.goToState(miantuan.states.HOP);
+  assert.equal(miantuan.pending[0].file, 'miantuan_hop.gif');
+  miantuan.pending[0].resolve(); await mHop;
+  miantuan.playback[0]();
+  assert.equal(miantuan.pending[1].file, 'miantuan_idle.gif');
+  miantuan.pending[1].resolve();
+});
