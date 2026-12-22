@@ -175,7 +175,17 @@ const ANIMATION_FILES = {
   idle_start: 'circle_idle_start.gif',
   idle_mid: 'circle_idle_mid.gif',
   idle_end: 'circle_idle_end.gif',
+  idle_start_to_hop: 'circle_idle_start_to_hop.gif',
+  idle_mid_to_hop: 'circle_idle_mid_to_hop.gif',
+  idle_end_to_hop: 'circle_idle_end_to_hop.gif',
 };
+
+const IDLE_PLAYBACK_RATES = {
+  idle_start: 0.85,
+  idle_mid: 0.72,
+  idle_end: 0.72,
+};
+const IDLE_TO_HOP_STATES = ['idle_start_to_hop', 'idle_mid_to_hop', 'idle_end_to_hop'];
 
 const MIANTUAN_ALIASES = {
   listening_begin: 'listening', speaking_begin: 'speaking', transition_to_idle: 'idle',
@@ -309,6 +319,7 @@ class GifRenderer {
     this.maxLoops = 0;
     this.onComplete = null;
     this.onLoop = null;
+    this.playbackRate = 1;
     this.themeColor = { r: 0, g: 120, b: 215 };
     this.gifWidth = 0;
     this.gifHeight = 0;
@@ -321,6 +332,7 @@ class GifRenderer {
     const decoded = await loadAnimation(filename, height);
     if (generation !== this._loadGeneration) return;
     this.stop(); this._lastFrame = null;
+    this.playbackRate = 1;
     this.frames = decoded.frames; this.gifWidth = decoded.gifWidth; this.gifHeight = decoded.gifHeight;
     if (this.canvas.width !== this.gifWidth || this.canvas.height !== this.gifHeight) {
       this.canvas.width = this.gifWidth; this.canvas.height = this.gifHeight;
@@ -370,7 +382,7 @@ class GifRenderer {
       return;
     }
     const now = performance.now();
-    const delay = this.frames[this.currentIndex].delay;
+    const delay = this.frames[this.currentIndex].delay / (this.playbackRate || 1);
     // Carry small timer lateness forward without adding render time to every frame.
     // After a long stall or a hidden window, resume gently rather than racing old frames.
     if (this._nextFrameAt == null || now - this._nextFrameAt > delay) this._nextFrameAt = now;
@@ -509,6 +521,13 @@ class AnimationManager {
         state = this.state === 'thinking' ? 'finished_thinking' : 'listening_end';
       }
     } else if (state === AnimationState.WORKING || state === AnimationState.AUDIO) state = AnimationState.THINKING;
+    const idleToHopState = this.skin !== 'miantuan' && state === AnimationState.HOP && this._idlePlaying
+      ? IDLE_TO_HOP_STATES[this._idleCycleIndex]
+      : null;
+    if (idleToHopState) {
+      options = { ...options, nextState: AnimationState.HOP };
+      state = idleToHopState;
+    }
     if (this.state === state && !this._isPlayingSpecial && !options.nextState &&
         [AnimationState.ENTRANCE, AnimationState.RESUME, AnimationState.IDLE, AnimationState.STATIC, AnimationState.LISTENING,
           AnimationState.SPEAKING, AnimationState.THINKING].includes(state)) return;
@@ -641,6 +660,7 @@ class AnimationManager {
 
     await this.renderer.load(path.join(appRoot, file));
     if (generation !== this._generation) return;
+    this.renderer.playbackRate = IDLE_PLAYBACK_RATES[key] || 1;
     prefetchAnimation(ANIMATION_FILES[files[(this._idleCycleIndex + 1) % files.length]]);
     this.renderer.playOneShot(() => {
       if (this._destroyed || !this._idlePlaying) return;
@@ -3828,7 +3848,7 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
         playCue(errorSound, { rewind: false, isCurrent: current });
         setTimeout(handleErrorEnd, 2500);
     } else {
-        anim.goToState(AnimationState.SPEAKING_BEGIN);
+        anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
         speak(text, callback);
     }
 }
@@ -6139,7 +6159,9 @@ const commands = [
         handler: () => {
             const responses = [localize("You're welcome."), localize("Happy to help."), localize("Of course.")];
             const response = responses[Math.floor(Math.random() * responses.length)];
-            displayAndSpeak(response, onActionFinished, {}, false);
+            displayAndSpeak(response, () => {
+                isBusy = false;
+            }, { animationState: AnimationState.HOP }, false);
         }
     },
     {
