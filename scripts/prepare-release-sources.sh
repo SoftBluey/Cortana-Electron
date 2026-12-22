@@ -12,7 +12,7 @@ cd -- "$(dirname -- "$0")/.."
 node -e '
   const app = require("./package.json");
   const lock = require("./package-lock.json");
-  if (app.devDependencies.electron !== "45.6.0" || app.build.toolsets.nsis !== "1.2.1" ||
+  if (app.devDependencies.electron !== "45.8.2" || app.build.toolsets.nsis !== "1.2.1" ||
       lock.packages["node_modules/app-builder-lib"].version !== "26.18.0") {
     throw new Error("Update the release source pins and instructions for the changed toolchain.");
   }
@@ -35,7 +35,7 @@ done < scripts/release-sources/sources.tsv
 
 cp scripts/release-sources/{README.md,sources.tsv} "$bundle/"
 cp build/third-party-licenses/{NSIS-COPYING.txt,LGPL-2.1.txt} "$bundle/"
-cp "$cache"/{chromium-ffmpeg-9db86ce5.tar.gz,electron-45.6.0-source.tar.gz,nsis-3.12-source.tar.gz,nsis-windows.sh,7z1900-src.7z} "$bundle/sources/"
+cp "$cache"/{chromium-ffmpeg-9db86ce5.tar.gz,electron-45.8.2-source.tar.gz,nsis-3.12-source.tar.gz,nsis-windows.sh,7z1900-src.7z} "$bundle/sources/"
 
 # Copy the corresponding plug-in sources without the loose distribution DLLs.
 7z x -y "-o$work/stdutils" "$cache/StdUtils.2018-10-27.zip" 'Contrib/StdUtils/StdUtils.2018-10-27.Sources.tar' >/dev/null

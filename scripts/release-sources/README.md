@@ -1,6 +1,6 @@
 # FFmpeg and Windows Setup source materials
 
-This companion covers the FFmpeg shared libraries in Electron 45.6.0 and the
+This companion covers the FFmpeg shared libraries in Electron 45.8.2 and the
 open-source Windows installer components described below. Cortana Electron's
 application source and the AppImage runtime companion are separate downloads.
 Check these files with `sha256sum --strict -c SOURCES.sha256`. `sources.tsv`
@@ -9,14 +9,14 @@ identifies the original upstream downloads and their SHA-256 digests.
 ## FFmpeg
 
 The Windows package uses `ffmpeg.dll`. The Linux packages use `libffmpeg.so`.
-They come from Electron 45.6.0, commit
-`9625a12dad58798ec40064167d6c9cd2d64e7e43`, with Chromium 156.0.8078.114.
+They come from Electron 45.8.2, commit
+`829b69e8cb3579771a0412e5ba35f46aabc55de8`, with Chromium 156.0.8078.159.
 The FFmpeg source archive is Chromium's fork at
 `9db86ce5b5b454dfc96c435f9f0723012980c37f` with its GN build files and license
 texts. Electron's source archive supplies its `DEPS`, patch series under
 `patches/ffmpeg/`, configuration under `build/args/` and build instructions under
 `docs/development/`. The shipped builds use shared FFmpeg with Chrome branding
-and proprietary codecs enabled. [Electron source](https://github.com/electron/electron/tree/v45.6.0) · [Chromium DEPS](https://github.com/chromium/chromium/blob/156.0.8078.114/DEPS) · [FFmpeg license information](https://ffmpeg.org/legal.html)
+and proprietary codecs enabled. [Electron source](https://github.com/electron/electron/tree/v45.8.2) · [Chromium DEPS](https://github.com/chromium/chromium/blob/156.0.8078.159/DEPS) · [FFmpeg license information](https://ffmpeg.org/legal.html)
 
 To rebuild on Windows or Linux x64, follow the platform prerequisites and
 manual Electron checkout instructions in the bundled `build-instructions-gn.md`.
@@ -25,7 +25,7 @@ build hooks apply Electron's patches.
 
 ```sh
 gclient config --name src/electron --unmanaged https://github.com/electron/electron
-gclient sync --with_branch_heads --with_tags --revision src/electron@9625a12dad58798ec40064167d6c9cd2d64e7e43
+gclient sync --with_branch_heads --with_tags --revision src/electron@829b69e8cb3579771a0412e5ba35f46aabc55de8
 cd src
 gn args out/Release
 ```
@@ -39,9 +39,9 @@ target_cpu = "x64"
 
 Build the `third_party/ffmpeg:ffmpeg` target with
 `ninja -C out/Release third_party/ffmpeg:ffmpeg`. The published release also
-offers `ffmpeg-v45.6.0-win32-x64.zip` and `ffmpeg-v45.6.0-linux-x64.zip` as
+offers `ffmpeg-v45.8.2-win32-x64.zip` and `ffmpeg-v45.8.2-linux-x64.zip` as
 alternate shared libraries built with `build/args/ffmpeg.gn`. These alternate
-libraries use different codec settings. [Electron v45.6.0 downloads](https://github.com/electron/electron/releases/tag/v45.6.0)
+libraries use different codec settings. [Electron v45.8.2 downloads](https://github.com/electron/electron/releases/tag/v45.8.2)
 
 With Cortana closed, work on a disposable copy of the package. Replace
 `ffmpeg.dll` beside `Cortana Electron.exe` on Windows or `libffmpeg.so` beside
