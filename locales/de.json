@@ -1116,7 +1116,6 @@
   "F15": "F15",
   "F16": "F16",
   "Direct Bluetooth RFCOMM listener": "Direkte Bluetooth-Verbindung (RFCOMM)",
-  "For a separate microphone only. Requires Handsfree Telephony to be off for this headset in Windows.": "Nur mit separatem Mikrofon. Die Freisprechtelefonie für dieses Headset muss in Windows ausgeschaltet sein.",
   "If Windows keeps the button press, choose a fallback button or use your Assistant keyboard shortcut.": "Wenn Windows den Tastendruck abfängt, wähle eine Ersatztaste oder verwende dein Tastenkürzel.",
   "For a separate microphone only. Requires Python 3 and a free BlueZ hands-free profile.": "Nur mit separatem Mikrofon. Erfordert Python 3 und ein freies BlueZ-Freisprechprofil.",
   "If the button doesn’t work, assign cortana-electron --listen to a desktop shortcut.": "Falls die Taste nicht funktioniert, lege cortana-electron --listen als Tastenkürzel fest.",
@@ -1155,5 +1154,11 @@
   "Eva recordings are ready. Select Microsoft Eva Mobile and set pitch to 1 to hear them in matching replies.": "Die Aufnahmen sind bereit. Wähle Microsoft Eva Mobile und die Tonhöhe 1, um sie bei passenden Antworten zu hören.",
   "Preview Eva": "Eva anhören",
   "Some Eva voice files are missing or damaged. Repair the app to restore them.": "Einige Eva-Sprachdateien fehlen oder sind beschädigt. Repariere die App, um sie wiederherzustellen.",
-  "The time is {time}": "Es ist {time} Uhr"
+  "The time is {time}": "Es ist {time} Uhr",
+  "Keeps the headset mic working when Cortana runs as Administrator (ETW). Otherwise, turn off Handsfree Telephony and use a separate microphone.": "Das Headset-Mikrofon bleibt funktionsfähig, wenn Cortana als Administrator läuft (ETW). Schalte andernfalls die Freisprechtelefonie aus und verwende ein separates Mikrofon.",
+  "Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA) that Windows never passes to apps. Why: when Handsfree Telephony is enabled, Windows’ built-in driver (bthhfenum.sys) owns the hands-free profile and swallows the button press. When Cortana runs as Administrator, it passively listens to Windows Bluetooth ETW traces so Handsfree Telephony and the headset mic keep working. Without Administrator privileges, open the headset’s Bluetooth device properties, go to the Services tab, uncheck Handsfree Telephony, turn this on, and use a separate microphone with A2DP stereo playback.": "",
+  "Remove background helper": "",
+  "Background helper installed. Press your headset button without running as Administrator.": "",
+  "Background helper removed.": "",
+  "Install background helper (one-time admin)": ""
 }

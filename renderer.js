@@ -3041,10 +3041,14 @@ function renderHeadsetButtonStatus(status) {
 }
 
 async function refreshRfcommUndo() {
-    if (!isLinux) return;
     const button = document.getElementById('headset-rfcomm-revert');
-    const state = await ipcRenderer.invoke('headset-rfcomm-setup', 'linux-status').catch(() => null);
+    const action = isLinux ? 'linux-status' : 'win32-etw-status';
+    const state = await ipcRenderer.invoke('headset-rfcomm-setup', action).catch(() => null);
     button.hidden = !state?.configured;
+    if (!isLinux) {
+        const etwButton = document.getElementById('headset-etw-setup');
+        if (etwButton) etwButton.hidden = Boolean(state?.configured);
+    }
 }
 
 function rfcommUndoMessage(stereoAvailable) {
@@ -7819,12 +7823,14 @@ async function setupNotebookAndSystemControls() {
     }
     const setupStatus = document.getElementById('headset-rfcomm-setup-status');
     const setupButton = document.getElementById('headset-rfcomm-setup');
+    const etwSetupButton = document.getElementById('headset-etw-setup');
     const revertButton = document.getElementById('headset-rfcomm-revert');
     const rfcommToggle = document.getElementById('headset-rfcomm-toggle');
     const headsetToggle = document.getElementById('headset-button-toggle');
     const runRfcommSetup = async (action) => {
         let result;
         setupButton.disabled = revertButton.disabled = headsetToggle.disabled = rfcommToggle.disabled = true;
+        if (etwSetupButton) etwSetupButton.disabled = true;
         try {
             result = await ipcRenderer.invoke('headset-rfcomm-setup', action);
         } catch {
@@ -7832,12 +7838,15 @@ async function setupNotebookAndSystemControls() {
             return;
         } finally {
             setupButton.disabled = revertButton.disabled = headsetToggle.disabled = rfcommToggle.disabled = false;
+            if (etwSetupButton) etwSetupButton.disabled = false;
             await refreshRfcommUndo();
         }
         if (result.cancelled) return;
         setupStatus.textContent = result.success
             ? action === 'linux-apply' ? localize('RFCOMM listener enabled. Reconnect your headphones.')
                 : action === 'linux-revert' ? rfcommUndoMessage(result.stereoAvailable)
+                : action === 'win32-etw-apply' ? localize('Background helper installed. Press your headset button without running as Administrator.')
+                : action === 'win32-etw-revert' ? localize('Background helper removed.')
                 : localize('In the headset’s Services, uncheck Handsfree Telephony, then turn on the RFCOMM listener.')
             : localize(result.error || 'Setup failed.');
         if (typeof result.rfcommEnabled === 'boolean') {
@@ -7847,7 +7856,8 @@ async function setupNotebookAndSystemControls() {
         }
     };
     setupButton.onclick = () => runRfcommSetup(isLinux ? 'linux-apply' : 'open-windows');
-    revertButton.onclick = () => runRfcommSetup('linux-revert');
+    if (etwSetupButton) etwSetupButton.onclick = () => runRfcommSetup('win32-etw-apply');
+    revertButton.onclick = () => runRfcommSetup(isLinux ? 'linux-revert' : 'win32-etw-revert');
     document.getElementById('headset-fallback-select').onchange = async event => {
         const select = event.target;
         const key = select.value;

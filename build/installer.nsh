@@ -16,3 +16,8 @@
     ${endIf}
   !endif
 !macroend
+
+!macro customUnInstall
+  IfFileExists "$PROGRAMFILES64\CortanaElectron\hfp-rfcomm.ps1" 0 +2
+    nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PROGRAMFILES64\CortanaElectron\hfp-rfcomm.ps1" -UninstallEtwService'
+!macroend
