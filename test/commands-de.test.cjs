@@ -312,7 +312,7 @@ const families = {
   'wrap.hey-cortana': ['Hey Cortana, what time is it?', 'Hey Cortana, wie spät ist es?', 'Hallo Cortana, wie viel Uhr ist es?'],
   'wrap.could-you': ['Could you please set a timer for 5 minutes?', 'Kannst du bitte einen Timer auf 5 Minuten stellen?', 'Könntest du mal einen Timer für 5 Minuten stellen?'],
   'wrap.please': ['add Milch to my Einkaufsliste list, please', 'Füge bitte Milch zur Einkaufsliste hinzu', 'Setz Milch auf die Einkaufsliste, bitte'],
-  'none.unknown': ['sing me a song', 'Sing mir ein Lied', 'Erzähl mir eine Geschichte'],
+  'none.unknown': ['tell me a story', 'Sing mir ein Lied', 'Erzähl mir eine Geschichte'],
   'none.bare-meeting': ['schedule a meeting', 'Plane ein Meeting', 'Erstelle einen Termin'],
 };
 

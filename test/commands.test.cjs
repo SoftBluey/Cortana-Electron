@@ -233,7 +233,7 @@ test('spoken and Enter-selected questions prefer enabled AI over web search, lik
 test('explicit web-search wording runs a web search even when AI is enabled', () => {
   const start = source.indexOf('const commands = [');
   const searches = [];
-  const context = vm.createContext({ priorityCommands: [], timerNumberPattern: '[0-9]+', timerCommand: { regex: /^$/ }, performWebSearch: query => searches.push(query) });
+  const context = vm.createContext({ priorityCommands: [], timerNumberPattern: '[0-9]+', timerCommand: { regex: /^$/ }, CortanaEasterEggs: require('../lib/easter-eggs'), performWebSearch: query => searches.push(query) });
   vm.runInContext(source.slice(start, source.indexOf('\n];', start) + 3) + ';this.commands = commands;', context);
   // matchBuiltIn hands commands the normalized phrase.
   const run = query => { const text = require('../lib/command-phrases').normalize(query, () => null); const command = context.commands.find(c => c.regex.test(text)); if (command) command.handler(text.match(command.regex), text); return command; };
@@ -325,7 +325,7 @@ function routeFixture() {
   const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
   const context = vm.createContext({
     CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
-    CortanaAirQuality: require('../lib/air-quality-command'), CortanaWeather: require('../lib/weather-command'), showMyDay() {}, showTimersPanel() {}, showReminders() {},
+    CortanaAirQuality: require('../lib/air-quality-command'), CortanaWeather: require('../lib/weather-command'), CortanaEasterEggs: require('../lib/easter-eggs'), showMyDay() {}, showTimersPanel() {}, showReminders() {},
   });
   vm.runInContext(temporal + between('function matchCalculation(', 'async function executeAssistantSkill(')
     + between('const priorityCommands =', 'async function startTimer('), context);

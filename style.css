@@ -483,9 +483,14 @@ body.slim-mode #animation-container #circle-canvas {
 
 #animation-container.active #content-wrapper {
     top: 84px;
+    left: 0;
+    width: 100%;
+    padding: 0 16px 20px;
     overflow-y: auto;
     overflow-x: hidden;
-    padding-bottom: 20px;
+}
+#animation-container.active #content-wrapper:has(.search-results-panel, .now-playing-card) {
+    padding-inline: 0;
 }
 
 #animation-container.active #results-display {
@@ -499,9 +504,11 @@ body.slim-mode #animation-container #circle-canvas {
 #animation-container.active:has(#results-display > p:only-child) #content-wrapper {
     top: 96px;
 }
-#animation-container.active #results-display > p.fade-in-item:only-child:not(#timer-display) {
+#animation-container.active #results-display > p.fade-in-item:not(#timer-display),
+#animation-container.active #results-display > p.assistant-reply {
     width: 100%;
     text-align: left;
+    align-self: flex-start;
     font: 400 20px/1.35 var(--cortana-text-font);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -2212,5 +2219,117 @@ body.slim-mode #music-note { display:none; }
 #tour-answer:not(:empty) { color: var(--text-color); font-size: 17px; }
 
 .item-reminders { font-size: 13px; margin-top: 6px; }
+.speech-model-path {
+    overflow-wrap: anywhere;
+    margin-bottom: 6px;
+}
+.speech-model-location-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.speech-model-location-actions .settings-button {
+    width: auto;
+    margin: 0;
+}
 .item-reminders button { font: inherit; color: inherit; padding: 5px 8px; background: #8883; border: 0; margin: 4px 5px 0 0; cursor: pointer; }
 .item-reminders button:hover { background: #8886; }
+
+/* Docked classic-mode resize handles keep the bottom-left corner pinned. */
+.classic-resize-handle {
+    display: none;
+    position: absolute;
+    z-index: 100;
+    -webkit-app-region: no-drag;
+    touch-action: none;
+}
+body:not(.movable-mode):not(.slim-mode) .classic-resize-handle {
+    display: block;
+}
+#classic-resize-top {
+    top: 0;
+    left: 0;
+    right: 14px;
+    height: 8px;
+    cursor: ns-resize;
+}
+#classic-resize-right {
+    top: 14px;
+    right: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: ew-resize;
+}
+#classic-resize-corner {
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nesw-resize;
+}
+#classic-resize-top::after,
+#classic-resize-right::after,
+#classic-resize-corner::after {
+    content: '';
+    position: absolute;
+    opacity: 0;
+    background: var(--primary-color);
+    transition: opacity 120ms ease;
+    pointer-events: none;
+}
+#classic-resize-top::after {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+}
+#classic-resize-right::after {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2px;
+}
+#classic-resize-corner::after {
+    top: 0;
+    right: 0;
+    width: 10px;
+    height: 10px;
+    background: linear-gradient(225deg, var(--primary-color) 0 42%, transparent 42%);
+}
+.classic-resize-handle:hover::after,
+.classic-resize-handle.dragging::after {
+    opacity: 0.9;
+}
+
+/* Keep wide docked/movable views balanced while keeping replies left-aligned
+   and scrollbars flush on the right edge. */
+@media (min-width: 560px) {
+    .now-playing-card {
+        max-width: 560px;
+        margin-inline: auto;
+    }
+    #animation-container.active #results-display > p.fade-in-item:not(#timer-display),
+    #animation-container.active #results-display > p.assistant-reply {
+        max-width: 68ch;
+        margin-inline: 0;
+    }
+    .settings-content {
+        padding-inline: max(16px, calc((100% - 640px) / 2));
+    }
+    .notebook-content {
+        padding-inline: max(12px, calc((100% - 640px) / 2));
+    }
+    #first-run-panel .first-run-scroll {
+        padding-inline: max(0px, calc((100% - 560px) / 2));
+    }
+    #first-run-panel .first-run-actions {
+        padding-inline: max(12px, calc((100% - 560px) / 2));
+    }
+}
+@media (min-width: 640px) {
+    #collection-cards,
+    #collection-starters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

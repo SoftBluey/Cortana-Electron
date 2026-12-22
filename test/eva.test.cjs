@@ -9,9 +9,19 @@ const { promptParts } = require('../lib/eva-prompts');
 const { renderEva, wave, pcm } = require('../lib/eva-audio');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const { loadClips, verifyBank } = require('../lib/eva-bank');
+const { evaPresent, loadClips, verifyBank } = require('../lib/eva-bank');
 const { createEvaHost } = require('../lib/eva-host');
 const policy = require('../lib/voice-policy');
+
+test('Eva becomes cleanly optional when voice/eva is absent', () => {
+  const missing = path.join(os.tmpdir(), 'cortana-nonexistent-eva-' + process.pid);
+  assert.equal(evaPresent(missing), false);
+  assert.equal(evaPresent(os.tmpdir()), true);
+  const zira = [{ name: 'Microsoft Zira', lang: 'en-US' }];
+  assert.deepEqual(policy.withEva(zira, 'win32', 'en', false), zira);
+  assert.equal(policy.withEva(zira, 'win32', 'en', true).some(v => policy.isEva(v, 'en')), true);
+  assert.equal(policy.resolveVoice(policy.withEva(zira, 'win32', 'en', false), 'Microsoft Eva Mobile').name, 'Microsoft Zira');
+});
 
 test('renderer and main agree on the English Eva gate and pronunciation', () => {
   const browser = {};

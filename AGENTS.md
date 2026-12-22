@@ -236,8 +236,8 @@ multilingual Nemotron model (es/de/fr/nl/pl, selected per stream with the
 `language` option) is never bundled or added to `extraResources`. Installed
 copies download it only after an explicit click in Voice settings, through the
 `download-speech-model` IPC, into `%LOCALAPPDATA%\Cortana Electron\speech-models`
-or `$XDG_CACHE_HOME/cortana-electron/speech-models` (default `~/.cache`), outside
-`userData`. Each file is checksum-verified before it is renamed into place.
+or `$XDG_DATA_HOME/cortana-electron/speech-models` (default `~/.local/share`), outside
+`userData` and wipeable caches (existing complete copies under `~/.cache` are still read). Each file is checksum-verified before it is renamed into place.
 `npm run speech:prepare -- --language=<code>|all` fetches it into `.speech-models`
 for source runs. The English wake model serves every language.
 Only the required Windows capture binary belongs in the package. Use Windows

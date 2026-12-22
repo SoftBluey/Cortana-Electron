@@ -312,7 +312,7 @@ const cases = {
   'wrap.hey-cortana': [['Oye Cortana, ¿qué hora es?', 'what time is it'], ['hola cortana que hora es', 'what time is it']],
   'wrap.could-you': [['¿Podrías poner un temporizador de 5 minutos, por favor?', 'set a timer for 5 minutes'], ['¿Me puedes poner un temporizador de cinco minutos?', 'set a timer for 5 minutes']],
   'wrap.please': [['añade leche a mi lista de la compra, por favor', 'add leche to my compra list'], ['Por favor, añade leche a la lista de la compra', 'add leche to my compra list']],
-  'none.unknown': [['cántame una canción', 'sing me a song'], ['canta algo', 'sing me a song']],
+  'none.unknown': [['cuéntame una historia', 'tell me a story'], ['canta algo', 'tell me a story']],
   'none.bare-meeting': [['programa una reunión', 'schedule a meeting'], ['crea un evento', 'schedule a meeting']],
 };
 

@@ -5,8 +5,12 @@ const { files, readVerified } = require('../lib/classic-assets');
 
 module.exports = async ({ appOutDir, electronPlatformName }) => {
   if (electronPlatformName === 'win32') {
-    const count = await require('../lib/eva-bank').verifyBank(path.join(appOutDir, 'resources', 'voice', 'eva'));
-    console.log('Verified the packaged Eva model and ' + count + ' recordings.');
+    if (process.env.CORTANA_WITHOUT_EVA === '1') {
+      console.log('Skipping packaged Eva verification (CORTANA_WITHOUT_EVA=1).');
+    } else {
+      const count = await require('../lib/eva-bank').verifyBank(path.join(appOutDir, 'resources', 'voice', 'eva'));
+      console.log('Verified the packaged Eva model and ' + count + ' recordings.');
+    }
   }
   const source = path.join(__dirname, '..', 'build', 'Cortana-1607');
   const destination = path.join(appOutDir, 'resources', 'Cortana-1607');

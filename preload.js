@@ -37,6 +37,7 @@ api.setHeadsetFallbackTrigger = key => ipcRenderer.invoke('set-headset-fallback-
 api.getLocalSpeechInputs = () => ipcRenderer.invoke('get-local-speech-inputs');
 api.getSpeechModelStatus = () => ipcRenderer.invoke('get-speech-model-status');
 api.downloadSpeechModel = language => ipcRenderer.invoke('download-speech-model', language);
+api.selectSpeechModelDir = request => ipcRenderer.invoke('select-speech-model-dir', request);
 api.cancelSpeechModelDownload = () => ipcRenderer.send('cancel-speech-model-download');
 api.onSpeechModelProgress = callback => { const listener = (_event, value) => callback(value); ipcRenderer.on('speech-model-progress', listener); return () => ipcRenderer.removeListener('speech-model-progress', listener); };
 api.getNotebook = (...args) => ipcRenderer.invoke('get-notebook',...args);
@@ -77,6 +78,7 @@ api.ttsBegin = (...args) => ipcRenderer.invoke('tts-begin',...args);
 api.wikipediaLookup = (...args) => ipcRenderer.invoke('wikipedia-lookup',...args);
 api.closeApp = (...args) => ipcRenderer.send('close-app',...args);
 api.expandWakeWindow = complete => ipcRenderer.invoke('expand-wake-window', complete === true);
+api.resizeClassicWindow = request => ipcRenderer.invoke('resize-classic-window', request);
 api.hideWindow = (...args) => ipcRenderer.send('hide-window',...args);
 api.rendererReady = phase => ipcRenderer.send('renderer-ready', phase === 'paint' ? 'paint' : 'interactive');
 api.openExternalLink = (...args) => ipcRenderer.send('open-external-link',...args);
