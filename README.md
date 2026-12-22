@@ -47,6 +47,8 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Spoken replies.** By default, Cortana sends the text of her replies to Microsoft’s Edge voice service to read aloud. If you’d rather use an offline voice like Zira, choose **Windows (offline)** under **Spoken replies**. The list depends on which voices you have installed. You can also pick a **Speaker** for replies, chimes and alerts.
 
+**Eva on Windows.** With English selected, open **Settings → Voice → Preview Eva** to hear the time without changing your voice settings. To use Eva for replies, choose **Windows (offline)** and **Microsoft Eva Mobile**. Leave **Speech Pitch** at **1** to hear her original recordings mixed with newly spoken details. Try “What time is it?” or “Set a reminder”. Other pitches use regular Eva synthesis. The Windows build includes the English voice and recordings, so you don’t need a separate Eva installer.
+
 ### Make her your own
 
 **Listening animation.** Miss the little string of letters that used to shuffle as you spoke? Turn on **Show letters while listening** in **Settings → Personalisation**. The sound lines are still the default. Neither animation changes the words Cortana hears.

@@ -4,6 +4,31 @@ $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
 
+if ($request.bundledEva) {
+    # A private SAPI token for this process only. Never change the system voice list.
+    $root = Join-Path $PSScriptRoot 'voice\eva'
+    Add-Type -Path (Join-Path $root 'EvaToken.cs')
+    $token = [EvaToken]::Create((Join-Path $root 'model'))
+    $speaker = New-Object -ComObject SAPI.SpVoice
+    $file = New-Object -ComObject SAPI.SpFileStream
+    $file.Format.Type = 18 # SAFT16kHz16BitMono
+    $file.Open($OutputPath, 3, $false)
+    try {
+        $speaker.AllowAudioOutputFormatChangesOnNextSet = $false
+        $speaker.AudioOutputStream = $file
+        $speaker.Voice = $token
+        if ($speaker.Voice.Id -ne 'CortanaElectron_Eva_enUS') { throw 'Eva token unavailable' }
+        if ($request.pitch -eq 1) {
+            [void]$speaker.Speak([string]$request.text, 16) # SPF_IS_NOT_XML
+        } else {
+            $pitch = [int][Math]::Round(10 * ($request.pitch - 1))
+            $text = [Security.SecurityElement]::Escape([string]$request.text)
+            [void]$speaker.Speak(('<pitch absmiddle="{0}">{1}</pitch>' -f $pitch, $text), 136)
+        }
+    } finally { $file.Close() }
+    return
+}
+
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $synthType = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime]
 $streamType = [Windows.Media.SpeechSynthesis.SpeechSynthesisStream, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime]

@@ -211,7 +211,6 @@
   "Documents": "Dokumente",
   "Doing well. What's on your mind?": "Mir geht’s gut. Was beschäftigt dich?",
   "Done. I've updated your reminder.": "Erledigt. Ich habe deine Erinnerung aktualisiert.",
-  "Download Eva voice installer": "Installer für die Eva-Stimme herunterladen",
   "Download and install": "Herunterladen und installieren",
   "Download and install the update from its release page.": "Lade das Update von der Release-Seite herunter und installiere es.",
   "Download speech model for {language} ({size} MB)": "Sprachmodell für {language} herunterladen ({size} MB)",
@@ -348,7 +347,6 @@
   "Idle Greeting": "Begrüßung im Leerlauf",
   "If the page didn’t open, copy the link into your browser.": "Falls sich die Seite nicht geöffnet hat, kopier den Link in deinen Browser.",
   "Imperial (°F, mph)": "Imperial (°F, mph)",
-  "Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.": "Installiert (Microsoft Eva Mobile). Eventuell ist ein Neustart nötig, bevor sie in der Stimmenliste erscheint.",
   "Instructions for AI replies": "Anweisungen für KI-Antworten",
   "Invalid AI API URL.": "Ungültige KI-API-URL.",
   "Invalid application name.": "Ungültiger Anwendungsname.",
@@ -450,7 +448,6 @@
   "No upcoming reminders.": "Keine anstehenden Erinnerungen.",
   "No — I'm a third-party remake by BlueySoft, not affiliated with Microsoft. I'm here because someone had fond memories of me.": "Nein – ich bin ein inoffizieller Nachbau von BlueySoft und gehöre nicht zu Microsoft. Ich bin hier, weil jemand schöne Erinnerungen an mich hatte.",
   "None": "Keine",
-  "Not installed. The download provides Eva for spoken replies, not speech recognition.": "Nicht installiert. Der Download liefert Eva für gesprochene Antworten, nicht für die Spracherkennung.",
   "Not interested": "Kein Interesse",
   "Not much. What can I do for you?": "Nicht viel. Was kann ich für dich tun?",
   "Not saved": "Nicht gespeichert",
@@ -488,7 +485,6 @@
   "Open {title} in your browser": "{title} im Browser öffnen",
   "OpenAI": "OpenAI",
   "OpenRouter": "OpenRouter",
-  "Opening the Eva voice download page...": "Die Downloadseite für die Eva-Stimme wird geöffnet...",
   "Opening {app}...": "{app} wird geöffnet...",
   "Opening {folder}.": "Ich öffne {folder}.",
   "Optional answers from your chosen provider when a built-in command does not match. Online providers receive those questions; local providers need their server running. Built-in commands still work with this off.": "Optionale Antworten deines gewählten Anbieters, wenn kein integrierter Befehl passt. Online-Anbieter erhalten diese Fragen, bei lokalen Anbietern muss der Server laufen. Integrierte Befehle funktionieren auch, wenn das hier aus ist.",
@@ -1154,5 +1150,10 @@
   "I couldn't dismiss the Windows Clock alert.": "Ich konnte die Benachrichtigung der Windows-Uhr nicht schließen.",
   "I couldn't check Windows Clock.": "Ich konnte die Windows-Uhr nicht überprüfen.",
   "{timer} is ringing.": "{timer} klingelt.",
-  "I don't see a ringing timer.": "Ich sehe keinen klingelnden Timer."
+  "I don't see a ringing timer.": "Ich sehe keinen klingelnden Timer.",
+  "Eva could not play this reply. Check your speaker or choose a different voice.": "Eva konnte diese Antwort nicht wiedergeben. Prüfe deinen Lautsprecher oder wähle eine andere Stimme.",
+  "Eva recordings are ready. Select Microsoft Eva Mobile and set pitch to 1 to hear them in matching replies.": "Die Aufnahmen sind bereit. Wähle Microsoft Eva Mobile und die Tonhöhe 1, um sie bei passenden Antworten zu hören.",
+  "Preview Eva": "Eva anhören",
+  "Some Eva voice files are missing or damaged. Repair the app to restore them.": "Einige Eva-Sprachdateien fehlen oder sind beschädigt. Repariere die App, um sie wiederherzustellen.",
+  "The time is {time}": "Es ist {time} Uhr"
 }

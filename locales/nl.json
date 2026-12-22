@@ -211,7 +211,6 @@
   "Documents": "Documenten",
   "Doing well. What's on your mind?": "Prima. Wat houdt je bezig?",
   "Done. I've updated your reminder.": "Klaar. Ik heb je herinnering bijgewerkt.",
-  "Download Eva voice installer": "Installatieprogramma voor Eva downloaden",
   "Download and install": "Downloaden en installeren",
   "Download and install the update from its release page.": "Download en installeer de update vanaf de releasepagina.",
   "Download speech model for {language} ({size} MB)": "Spraakmodel voor het {language} downloaden ({size} MB)",
@@ -348,7 +347,6 @@
   "Idle Greeting": "Begroeting",
   "If the page didn’t open, copy the link into your browser.": "Is de pagina niet geopend? Kopieer de link dan naar je browser.",
   "Imperial (°F, mph)": "Imperiaal (°F, mph)",
-  "Installed (Microsoft Eva Mobile). A restart may be needed before it appears in the voice list.": "Geïnstalleerd (Microsoft Eva Mobile). Misschien moet je opnieuw opstarten voordat de stem in de lijst verschijnt.",
   "Instructions for AI replies": "Instructies voor AI-antwoorden",
   "Invalid AI API URL.": "Ongeldige URL voor de AI-API.",
   "Invalid application name.": "Ongeldige toepassingsnaam.",
@@ -450,7 +448,6 @@
   "No upcoming reminders.": "Geen komende herinneringen.",
   "No — I'm a third-party remake by BlueySoft, not affiliated with Microsoft. I'm here because someone had fond memories of me.": "Nee, ik ben een onofficiële remake van BlueySoft en heb niets met Microsoft te maken. Ik ben er omdat iemand goede herinneringen aan me had.",
   "None": "Geen",
-  "Not installed. The download provides Eva for spoken replies, not speech recognition.": "Niet geïnstalleerd. Met de download krijg je Eva voor gesproken antwoorden, niet voor spraakherkenning.",
   "Not interested": "Geen interesse",
   "Not much. What can I do for you?": "Niks bijzonders. Wat kan ik voor je doen?",
   "Not saved": "Niet opgeslagen",
@@ -488,7 +485,6 @@
   "Open {title} in your browser": "{title} openen in je browser",
   "OpenAI": "OpenAI",
   "OpenRouter": "OpenRouter",
-  "Opening the Eva voice download page...": "De downloadpagina voor de Eva-stem wordt geopend...",
   "Opening {app}...": "{app} wordt geopend...",
   "Opening {folder}.": "Ik open je {folder}.",
   "Optional answers from your chosen provider when a built-in command does not match. Online providers receive those questions; local providers need their server running. Built-in commands still work with this off.": "Optionele antwoorden van de provider die je kiest als geen ingebouwde opdracht past. Online providers ontvangen die vragen; voor lokale providers moet hun server draaien. Ingebouwde opdrachten werken ook als dit uitstaat.",
@@ -1154,5 +1150,10 @@
   "I couldn't dismiss the Windows Clock alert.": "Ik kon de melding van Windows Klok niet sluiten.",
   "I couldn't check Windows Clock.": "Ik kon de Windows-klok niet controleren.",
   "{timer} is ringing.": "{timer} gaat af.",
-  "I don't see a ringing timer.": "Ik zie geen timer die afgaat."
+  "I don't see a ringing timer.": "Ik zie geen timer die afgaat.",
+  "Eva could not play this reply. Check your speaker or choose a different voice.": "Eva kon dit antwoord niet afspelen. Controleer de luidspreker of kies een andere stem.",
+  "Eva recordings are ready. Select Microsoft Eva Mobile and set pitch to 1 to hear them in matching replies.": "De opnamen staan klaar. Kies Microsoft Eva Mobile en stel de toonhoogte in op 1 om ze bij passende antwoorden te horen.",
+  "Preview Eva": "Eva beluisteren",
+  "Some Eva voice files are missing or damaged. Repair the app to restore them.": "Sommige spraakbestanden van Eva ontbreken of zijn beschadigd. Herstel de app om ze terug te zetten.",
+  "The time is {time}": "Het is {time}"
 }

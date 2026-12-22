@@ -23,6 +23,8 @@ function hasControlChars(str) {
 const isLinux = process.platform === 'linux';
 const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath() : undefined;
 const CortanaI18n = require('./lib/i18n');
+const { isEva } = require('./lib/voice-policy');
+const { renderEva } = require('./lib/eva-audio');
 const { localize, plural } = CortanaI18n;
 // The language comes from the saved setting, or the system languages when it is 'auto'.
 const LOCALES_FOLDER = path.join(__dirname, 'locales');
@@ -91,7 +93,7 @@ const { pathToFileURL } = require("node:url");
 const https = require("https");
 const http = require("http");
 const crypto = require("crypto");
-const { exec, execFile, spawn, execSync } = require("child_process");
+const { exec, execFile, spawn } = require("child_process");
 const animations = require('./lib/animation-loader').createAnimationLoader();
 app.on('will-quit', () => animations.dispose());
 const fs = require("fs/promises");
@@ -445,29 +447,13 @@ function normalizeAccentColor(raw) {
   return '#' + hex.substring(0, 6);
 }
 
-const EVA_TTS_DIR = path.join(process.env.WINDIR || 'C:\\Windows', 'Speech_OneCore', 'Engines', 'TTS', 'en-US');
-const EVA_REG_TOKEN = "MSTTS_V110_enUS_EvaM";
-const EVA_TOKEN_PATH = `HKLM\\SOFTWARE\\Microsoft\\Speech\\Voices\\Tokens\\${EVA_REG_TOKEN}`;
-
-function getEvaVoiceStatus() {
-  let registryPresent = false;
-  try {
-    const out = execSync(`reg query "${EVA_TOKEN_PATH}"`, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 3000,
-      windowsHide: true,
-    });
-    registryPresent = out.includes(EVA_REG_TOKEN);
-  } catch (_) {
-    registryPresent = false;
-  }
-  const filesPresent = fssync.existsSync(path.join(EVA_TTS_DIR, "M1033Eva.INI"));
-  return {
-    installed: registryPresent && filesPresent,
-    registryPresent,
-    filesPresent,
-  };
+const { loadClips, verifyModel } = require('./lib/eva-bank');
+const evaRoot = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice', 'eva');
+const evaClips = (parts, signal) => loadClips(parts, signal, path.join(evaRoot, 'recordings'));
+let evaReady;
+function checkEvaModel() {
+  if (!evaReady) evaReady = verifyModel(evaRoot).catch(error => { evaReady = null; throw error; });
+  return evaReady;
 }
 
 function readLogRetry(logPath, done) {
@@ -2570,15 +2556,13 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     return true;
   });
 
-  ipcMain.handle("eva-voice-status", () => {
-    return isLinux ? { installed: false } : getEvaVoiceStatus();
-  });
-
-  ipcMain.on("install-eva-voice", () => {
-    if (isLinux) return;
-    shell.openExternal(
-      "https://1drv.ms/u/c/cc24422cfecfe7e7/IQAX0v0tjg8NTpyzs86pQkGMAQC965RCdWrZ5ZDlgwgrxWk?e=PunN2I"
-    );
+  ipcMain.handle("eva-voice-status", async () => {
+    if (process.platform !== 'win32') return { bundled: false };
+    try { await checkEvaModel(); } catch { return { bundled: false }; }
+    try {
+      await evaClips([{ id: 3100000119 }, { id: 3100000120 }]);
+      return { bundled: true, recordings: true };
+    } catch { return { bundled: true, recordings: false }; }
   });
 
   const regionAliases = {
@@ -2726,9 +2710,11 @@ const VALID_TTS_VOICES = [
 
 ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   if (isLinux) return { success: false };
-  const { text, voice, language, pitch, rate, routed } = request || {};
+  const { text, voice, language, pitch, rate, routed, evaPrompt } = request || {};
+  const eva = process.platform === 'win32' && typeof voice === 'string' && typeof language === 'string' &&
+    isEva({ name: voice, lang: language });
   const valid = event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame &&
-    (settings.speakerDeviceId || settings.listeningSpeakerDeviceId || routed === true) && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
+    (settings.speakerDeviceId || settings.listeningSpeakerDeviceId || routed === true || eva) && typeof text === 'string' && text.trim() && text.length <= MAX_TTS_TEXT_LENGTH &&
     typeof voice === 'string' && voice.length > 0 && voice.length <= 256 &&
     typeof language === 'string' && /^[a-z0-9-]{1,64}$/i.test(language) &&
     [pitch, rate].every(value => Number.isFinite(value) && value >= 0.1 && value <= 2);
@@ -2739,17 +2725,33 @@ ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   windowsSynthesis = controller;
   const filename = path.join(os.tmpdir(), 'cortana-tts-' + crypto.randomUUID() + '.wav');
   const script = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
+  const synthesize = (text) => new Promise((resolve, reject) => {
+    const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, filename],
+      { windowsHide: true, timeout: 15000, signal: controller.signal }, error => error ? reject(error) : resolve());
+    child.stdin.on('error', () => {}); // The child can close stdin when a reply is cancelled.
+    child.stdin.end(JSON.stringify({ text, voice, language, pitch, rate, bundledEva: eva }), 'utf8');
+  });
   try {
-    await new Promise((resolve, reject) => {
-      const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, filename],
-        { windowsHide: true, timeout: 15000, signal: controller.signal }, error => error ? reject(error) : resolve());
-      child.stdin.on('error', () => {}); // The child can close stdin when a reply is cancelled.
-      child.stdin.end(JSON.stringify({ text, voice, language, pitch, rate }), 'utf8');
-    });
+    let reply;
+    if (eva) await checkEvaModel();
+    if (eva && pitch === 1) {
+      try {
+        reply = await renderEva(text, evaPrompt, async slot => {
+          await synthesize(slot);
+          return fs.readFile(filename, { signal: controller.signal });
+        }, controller.signal, evaClips);
+      } catch {
+        // Fall back to the complete text if a clip or slot cannot be rendered.
+        controller.signal.throwIfAborted();
+      }
+    }
+    if (reply) await fs.writeFile(filename, reply.wav, { signal: controller.signal });
+    else await synthesize(text);
     const size = (await fs.stat(filename)).size;
     if (controller.signal.aborted || size <= 44) throw new Error('No speech audio');
     generatedTtsFiles.add(filename);
-    return { success: true, filePath: filename };
+    return { success: true, filePath: filename, playbackRate: eva ? (reply?.playbackRate || 1) * rate : 1,
+      evaMode: eva ? (reply?.mode || 'synthesized') : undefined };
   } catch (_) {
     await fs.unlink(filename).catch(() => {});
     return { success: false };
