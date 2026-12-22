@@ -6,7 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { LANGUAGES } = require('../lib/i18n');
 const { SPEECH_MODELS, ENGLISH_MODEL, MULTILINGUAL_MODEL, MODEL_ID, MODEL_FILES, speechModelFor, speechModelCache,
-  modelDirectory, modelSize, recognizerConfig } = require('../lib/speech-model');
+  legacySpeechModelCache, modelDirectory, modelSize, recognizerConfig } = require('../lib/speech-model');
 const { downloadSpeechModel } = require('../lib/speech-download');
 const { requestModel } = require('../lib/local-speech-worker');
 const { stripWakePhrase, formatTranscript } = require('../lib/local-speech');
@@ -65,19 +65,27 @@ test('each app language selects its recognizer and stream language', () => {
   assert.throws(() => requestedModels(['--language=xx']), /Unknown speech language/);
 });
 
-test('downloaded models live in a per-user cache, outside the profile and read-only resources', () => {
+test('downloaded models live in persistent per-user storage, outside the profile, cache and read-only resources', () => {
   assert.equal(speechModelCache({ platform: 'win32', env: { LOCALAPPDATA: 'C:\\Users\\Ana\\AppData\\Local' }, home: 'C:\\Users\\Ana' }),
     'C:\\Users\\Ana\\AppData\\Local\\Cortana Electron\\speech-models');
   assert.equal(speechModelCache({ platform: 'win32', env: {}, home: 'C:\\Users\\Ana' }),
     'C:\\Users\\Ana\\AppData\\Local\\Cortana Electron\\speech-models');
-  assert.equal(speechModelCache({ platform: 'linux', env: { XDG_CACHE_HOME: '/var/cache/ana' }, home: '/home/ana' }),
+  assert.equal(speechModelCache({ platform: 'linux', env: { XDG_DATA_HOME: '/var/data/ana', XDG_CACHE_HOME: '/var/cache/ana' }, home: '/home/ana' }),
+    '/var/data/ana/cortana-electron/speech-models');
+  for (const XDG_DATA_HOME of [undefined, '', 'relative/data']) {
+    assert.equal(speechModelCache({ platform: 'linux', env: { XDG_DATA_HOME, XDG_CACHE_HOME: '/var/cache/ana' }, home: '/home/ana' }),
+      '/home/ana/.local/share/cortana-electron/speech-models');
+  }
+  assert.equal(legacySpeechModelCache({ platform: 'win32', env: {}, home: 'C:\\Users\\Ana' }), null);
+  assert.equal(legacySpeechModelCache({ platform: 'linux', env: { XDG_CACHE_HOME: '/var/cache/ana' }, home: '/home/ana' }),
     '/var/cache/ana/cortana-electron/speech-models');
   for (const XDG_CACHE_HOME of [undefined, '', 'relative/cache']) {
-    assert.equal(speechModelCache({ platform: 'linux', env: { XDG_CACHE_HOME }, home: '/home/ana' }),
+    assert.equal(legacySpeechModelCache({ platform: 'linux', env: { XDG_CACHE_HOME }, home: '/home/ana' }),
       '/home/ana/.cache/cortana-electron/speech-models');
   }
-  const cache = path.join(path.sep, 'cache');
+  const cache = path.join(path.sep, 'data');
   assert.equal(modelDirectory(true, path.join(path.sep, 'app', 'resources'), MULTILINGUAL_MODEL, cache), path.join(cache, MULTILINGUAL_MODEL.id));
+  assert.equal(modelDirectory(false, undefined, MULTILINGUAL_MODEL, cache), path.join(cache, MULTILINGUAL_MODEL.id));
   assert.equal(modelDirectory(true, path.join(path.sep, 'app', 'resources')), path.join(path.sep, 'app', 'resources', 'speech-models', MODEL_ID));
   assert.equal(modelDirectory(false, undefined, MULTILINGUAL_MODEL), path.resolve(__dirname, '..', '.speech-models', MULTILINGUAL_MODEL.id));
 });

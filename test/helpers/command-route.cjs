@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const CortanaI18n = require('../../lib/i18n');
 const CortanaCommandLanguage = require('../../lib/command-language');
+const CortanaEasterEggs = require('../../lib/easter-eggs');
 const CortanaPhrases = require('../../lib/command-phrases');
 const CortanaAlerts = require('../../lib/alerts');
 const CortanaLists = require('../../lib/lists');
@@ -31,7 +32,7 @@ const calls = [];
 const record = name => (...args) => { calls.push([name, ...args]); };
 const context = vm.createContext({
   isLinux: true, useWindowsClock: true,
-  Date: FixedDate, CortanaI18n, CortanaCommandLanguage, localize: CortanaI18n.localize, plural: CortanaI18n.plural, CortanaPhrases, CortanaAlerts, CortanaLists, CortanaCollections, CortanaWeather, CortanaAirQuality,
+  Date: FixedDate, CortanaI18n, CortanaCommandLanguage, CortanaEasterEggs, localize: CortanaI18n.localize, plural: CortanaI18n.plural, CortanaPhrases, CortanaAlerts, CortanaLists, CortanaCollections, CortanaWeather, CortanaAirQuality,
   activeAlert: null, actOnAlert: command => { calls.push(['alert', command]); return Promise.resolve(); }, setAlertListening() {},
   // Never settles, so async handlers stop at their first IPC call.
   ipcRenderer: { invoke: (...args) => { calls.push(['invoke', ...args]); return new Promise(() => {}); }, send: record('send') },
@@ -65,7 +66,7 @@ const probes = [
   ['reminders:show', 'show reminders'], ['reminder', 'remind me to stretch'], ['reminder:ask', 'remind me'], ['air-quality', 'air quality in Chicago'], ['weather', 'my weather'],
   ['date', 'what is the date'], ['joke', 'tell me a joke'], ['retiled', 'retiled'], ['version', 'app version'],
   ['who-are-you', 'who are you'], ['are-you-official', 'are you official'], ['help', 'help'], ['marry-me', 'marry me'],
-  ['hide-a-body', 'hide a body'], ['timer', 'set a timer for 5 minutes'], ['timer:cancel', 'cancel timer'],
+  ['hide-a-body', 'hide a body'], ['easter-egg', 'what are you wearing'], ['timer', 'set a timer for 5 minutes'], ['timer:cancel', 'cancel timer'],
   ['alarm:dismiss', 'dismiss the alarm'],
   ['timer:number', 'stop timer two'], ['timer:ringing', 'which timer is ringing'],
   ['timers:show', 'show timers'], ['alarm', 'set an alarm for 7 am'], ['mute', 'mute'], ['volume-up', 'volume up'],

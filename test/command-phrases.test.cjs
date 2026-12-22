@@ -11,7 +11,7 @@ function fixture() {
   const save = name => (...args) => calls.push([name, ...args]);
   const context = vm.createContext({
     localize, plural, CortanaI18n: require('../lib/i18n'), CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
-    CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), showMyDay: () => calls.push(['day']),
+    CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), CortanaEasterEggs: require('../lib/easter-eggs'), showMyDay: () => calls.push(['day']),
     startTimer: save('timer'), cancelNamedTimer: save('cancel'), showTimersPanel: save('timers'),
     handleCollectionCommand: save('collection'), handleListCommand: save('list'), showReminderUI: save('remind'),
     showReminders: save('reminders'), getWeather: save('weather'), getAirQuality: save('air'), notebookData: { profile: { weatherCity: 'Seattle' } },

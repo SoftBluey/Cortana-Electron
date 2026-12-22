@@ -77,6 +77,15 @@ async function build() {
         }
       }
     }
+    if (process.platform === 'win32' && env.CORTANA_WITHOUT_EVA === '1') {
+      const pkgBuild = require('../package.json').build;
+      const filteredResources = (pkgBuild.win?.extraResources || []).filter(entry => entry.from !== 'voice/eva');
+      const overrideDir = staging ||= fs.mkdtempSync(path.join(os.tmpdir(), 'cortana-package-'));
+      const overrideFile = path.join(overrideDir, 'builder-no-eva.json');
+      fs.writeFileSync(overrideFile, JSON.stringify({ ...pkgBuild, win: { ...pkgBuild.win, extraResources: filteredResources } }));
+      args.push('--config', overrideFile);
+      console.log('Packaging Windows build without voice/eva (CORTANA_WITHOUT_EVA=1).');
+    }
     execFileSync(process.execPath, [...args, ...process.argv.slice(2)], { cwd: root, env, stdio: 'inherit' });
   } finally {
     if (staging) fs.rmSync(staging, { recursive: true, force: true });

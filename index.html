@@ -8,6 +8,9 @@
   </head>
   <body>
     <div id="app-container">
+      <div id="classic-resize-top" class="classic-resize-handle" aria-hidden="true" title="Drag to resize height (double-click to reset)"></div>
+      <div id="classic-resize-right" class="classic-resize-handle" aria-hidden="true" title="Drag to resize width (double-click to reset)"></div>
+      <div id="classic-resize-corner" class="classic-resize-handle" aria-hidden="true" title="Drag to resize (double-click to reset)"></div>
       <div class="main-container">
         <div id="drag-bar"></div>
         <nav id="cortana-navigation" aria-label="Cortana navigation">
@@ -383,6 +386,13 @@
                       <progress id="speech-model-progress" class="speech-model-progress" max="1" value="0" aria-labelledby="local-speech-model-status" hidden></progress>
                       <button id="speech-model-download-button" class="settings-button" type="button"></button>
                       <button id="speech-model-cancel-button" class="settings-button" type="button" hidden>Cancel download</button>
+                    </div>
+                    <div id="speech-model-location" hidden>
+                      <p id="speech-model-path" class="setting-hint speech-model-path"></p>
+                      <div class="speech-model-location-actions">
+                        <button id="speech-model-folder-button" class="settings-button" type="button">Change folder…</button>
+                        <button id="speech-model-reset-folder-button" class="settings-button" type="button" hidden>Use default</button>
+                      </div>
                     </div>
                     <p class="setting-hint">To keep a Bluetooth reply from cutting out, Cortana may keep the microphone open while she speaks. She discards the audio.</p>
                   </div>
@@ -875,6 +885,7 @@
     <script src="lib/commands/nl.js"></script>
     <script src="lib/commands/pl.js"></script>
     <script src="lib/command-language.js"></script>
+    <script src="lib/easter-eggs.js"></script>
     <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>

@@ -823,7 +823,7 @@ const unrelated = [
   'collection automne hiver', 'qui veut gagner des millions', "c'est quoi ce bruit", "qu'est-ce que tu racontes", 'rappel vaccin covid',
   'bonjour je cherche un plombier', 'arrêt de bus le plus proche', 'passe le sel', 'monte le son de la télé', 'tyrolienne paris',
   'stop ou encore', 'pause déjeuner', 'suivant les conditions', 'merci pour le cadeau', 'salut les copains', 'encore une fois',
-  'cinq minutes de marche', 'dans dix minutes', 'ok google', 'bon appétit', "qu'est-ce qu'il y a à la télé ce soir", 'note de frais',
+  'cinq minutes de marche', 'dans dix minutes', 'bon appétit', "qu'est-ce qu'il y a à la télé ce soir", 'note de frais',
   'ajoute-moi sur facebook', 'film de 2 heures', '3 sur 4 personnes', 'les jours de la semaine', 'tous les jours', 'heures sup',
   'quel temps pour les plantes', 'remets ça', 'éteins la lumière', 'chanson de Noël', 'qui suis-je jeu', 'dis-moi pourquoi',
   'la date de la révolution française', 'salut ça', 'ok', 'réveil matin', 'alarme maison', 'coupe du monde 2026', 'ouvre-toi sésame',

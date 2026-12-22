@@ -115,10 +115,16 @@ function localSpeechHost() {
     wakeDirectory: wakeModelDirectory(app.isPackaged, process.resourcesPath), idleMs: 15 * 60 * 1000,
   });
 }
-const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES, ENGLISH_MODEL, speechModelFor, modelSize } = require('./lib/speech-model');
+const { modelDirectory, modelAvailable, wakeModelDirectory, WAKE_FILES, ENGLISH_MODEL, speechModelFor, modelSize, speechModelCache } = require('./lib/speech-model');
 const { downloadSpeechModel } = require('./lib/speech-download');
-const speechModelDirectory = model => modelDirectory(app.isPackaged, process.resourcesPath, model);
+const speechModelDirectory = model => modelDirectory(
+  app.isPackaged,
+  process.resourcesPath,
+  model,
+  !model.bundled && settings.speechModelDir ? settings.speechModelDir : undefined,
+);
 let speechModelDownload = null;
+let speechModelMoving = false;
 const { createWriter, createSettingsSaver, createMutationQueue, validNotebook, migrateInterfaceSettings,
   migrateFirstRunSettings, migrateRecognitionSettings } = require('./lib/preferences');
 const { createUpdater } = require('./lib/updater');
@@ -324,7 +330,7 @@ function sendRendererAlert(channel, details) {
   }
 }
 // Windows 10 1607 at 100% scale, 48 for Start and 344 for the search box.
-const { classicWindowBounds } = require('./lib/classic-bounds');
+const { classicDefaultSize, clampClassicSize, classicWindowBounds } = require('./lib/classic-bounds');
 const winWidth = 392;
 const winHeight = 640;
 let isSettingsVisible = false;
@@ -368,6 +374,8 @@ const DEFAULT_SETTINGS = {
   useWindowsAccent: false,
   customActions: [],
   isMovable: false,
+  classicWidth: 0,
+  classicHeight: 0,
   pitch: 1,
   rate: 1,
   idleGreetingMode: "random",
@@ -393,6 +401,7 @@ const DEFAULT_SETTINGS = {
   recognitionMode: 'dictation',
   speechInputDeviceId: '',
   speechInputDeviceLabel: '',
+  speechModelDir: '',
   listeningSounds: true,
   everythingPort: 80,
   closeToTray: true,
@@ -447,7 +456,7 @@ function normalizeAccentColor(raw) {
   return '#' + hex.substring(0, 6);
 }
 
-const { loadClips, verifyModel } = require('./lib/eva-bank');
+const { evaPresent, loadClips, verifyModel } = require('./lib/eva-bank');
 const { createEvaHost } = require('./lib/eva-host');
 const evaRoot = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice', 'eva');
 const evaScript = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
@@ -459,7 +468,7 @@ function checkEvaModel() {
   return evaReady;
 }
 function warmEva() {
-  if (process.platform !== 'win32' || !evaHost) return;
+  if (process.platform !== 'win32' || !evaHost || !evaPresent(evaRoot)) return;
   if (CortanaI18n.current() !== 'en' || settings.ttsEngine !== 'system') return;
   if (!isEva({ name: settings.preferredVoice, lang: 'en-US' })) return;
   checkEvaModel().then(() => evaHost.warm()).catch(() => {});
@@ -786,6 +795,7 @@ const VALID_ENUMS = {
 
 function validateSettingValue(key, value) {
   if (key === 'interfaceRelease' && (!Number.isInteger(value) || value < 0)) return false;
+  if (['classicWidth', 'classicHeight'].includes(key) && (!Number.isInteger(value) || value < 0 || value > 16384)) return false;
   if (typeof DEFAULT_SETTINGS[key] === 'boolean' && typeof value !== 'boolean') return false;
   if (key === 'assistantHotkey' && (typeof value !== 'string' || value.length > 128 || /[\r\n\0]/.test(value))) return false;
   if (key === 'customActions') return Array.isArray(value) && value.length <= 50 && value.every(action =>
@@ -805,6 +815,7 @@ function validateSettingValue(key, value) {
     return typeof value === 'string' && value.length <= 256 && !/[\x00-\x1f\x7f]/.test(value);
   }
   if (key === 'speechInputDeviceId') return validSpeechInputId(value);
+  if (key === 'speechModelDir') return typeof value === 'string' && value.length <= 4096 && !/[\x00-\x1f\x7f]/.test(value) && (value === '' || path.isAbsolute(value));
   if (key === 'headsetFallbackTrigger') return validHeadsetFallbackKey(value);
   if (key === 'preferredVoice' || key === 'edgeVoice') {
     if (typeof value !== 'string') return false;
@@ -1123,8 +1134,98 @@ if (gotTheLock) {
   ipcMain.handle('get-speech-model-status', () => {
     const language = CortanaI18n.current();
     const model = speechModelFor(language) || ENGLISH_MODEL;
-    return { language, bundled: model.bundled, size: modelSize(model), downloading: speechModelDownload?.language === language,
-      available: modelAvailable(speechModelDirectory(model), model.files) };
+    const directory = speechModelDirectory(model);
+    const defaultBase = speechModelCache();
+    return {
+      language,
+      bundled: model.bundled,
+      size: modelSize(model),
+      downloading: speechModelDownload?.language === language,
+      moving: speechModelMoving,
+      available: modelAvailable(directory, model.files),
+      directory: path.dirname(directory),
+      customDirectory: settings.speechModelDir || '',
+      defaultDirectory: defaultBase,
+    };
+  });
+  ipcMain.handle('select-speech-model-dir', async (event, request = {}) => {
+    if (!trustedSender(event)) return { success: false, error: localize('Storage folder can only be changed from Cortana.') };
+    if (speechModelDownload || speechModelMoving) {
+      return { success: false, error: localize('Wait for the current speech model operation to finish.') };
+    }
+    const language = CortanaI18n.current();
+    const model = speechModelFor(language);
+    if (!model || model.bundled) return { success: false, error: localize('That speech model is not available.') };
+
+    let nextBase = '';
+    if (!request?.reset) {
+      const choice = await dialog.showOpenDialog(mainWindow, {
+        title: localize('Choose speech model folder'),
+        defaultPath: settings.speechModelDir || speechModelCache(),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (choice.canceled || !choice.filePaths?.[0]) return { success: false, cancelled: true };
+      const selected = path.resolve(choice.filePaths[0]);
+      if (!path.isAbsolute(selected) || selected.length > 4096 || /[\x00-\x1f\x7f]/.test(selected)) {
+        return { success: false, error: localize('Please choose a valid folder path.') };
+      }
+      nextBase = selected === path.resolve(speechModelCache()) ? '' : selected;
+    }
+
+    const oldModelDir = speechModelDirectory(model);
+    const newModelDir = modelDirectory(app.isPackaged, process.resourcesPath, model, nextBase || undefined);
+    if (path.resolve(oldModelDir) === path.resolve(newModelDir)) {
+      const saved = settings.speechModelDir === nextBase ? { success: true } : await saveSettings({ speechModelDir: nextBase });
+      return { success: saved.success, directory: path.dirname(newModelDir), moved: false, customDirectory: nextBase };
+    }
+
+    const hadModel = modelAvailable(oldModelDir, model.files);
+    const targetHasModel = modelAvailable(newModelDir, model.files);
+    if (!hadModel || targetHasModel) {
+      try { await fs.mkdir(path.dirname(newModelDir), { recursive: true }); }
+      catch { return { success: false, error: localize('Could not access that folder. Choose a writable folder and try again.') }; }
+      const saved = await saveSettings({ speechModelDir: nextBase });
+      if (!saved.success) return { success: false, error: localize('Could not save the folder setting. Try again.') };
+      await localSpeech?.shutdown().catch(() => {});
+      localSpeech = null;
+      if (speech.active?.kind !== 'manual') await speech.engineChanged().catch(error => logSpeech('engine-change-failed', errorDetails(error)));
+      return { success: true, directory: path.dirname(newModelDir), moved: false, reused: targetHasModel, customDirectory: nextBase };
+    }
+
+    // Move already-downloaded model files safely across drives/filesystems (copy -> verify -> switch -> remove old).
+    speechModelMoving = true;
+    try {
+      await fs.mkdir(newModelDir, { recursive: true });
+      for (const file of model.files) {
+        const src = path.join(oldModelDir, file.name);
+        const dest = path.join(newModelDir, file.name);
+        const temp = `${dest}.moving.${crypto.randomUUID()}`;
+        try {
+          await fs.copyFile(src, temp);
+          const stat = await fs.stat(temp);
+          if (stat.size !== file.size) throw new Error('Incomplete copy');
+          await fs.rename(temp, dest);
+        } catch (error) {
+          await fs.rm(temp, { force: true }).catch(() => {});
+          throw error;
+        }
+      }
+      if (!modelAvailable(newModelDir, model.files)) throw new Error('Moved model verification failed');
+      const saved = await saveSettings({ speechModelDir: nextBase });
+      if (!saved.success) throw new Error('Could not save setting');
+      // Remove the previous copy only after the new location is verified and persisted.
+      await fs.rm(oldModelDir, { recursive: true, force: true }).catch(() => {});
+      await localSpeech?.shutdown().catch(() => {});
+      localSpeech = null;
+      if (speech.active?.kind !== 'manual') await speech.engineChanged().catch(error => logSpeech('engine-change-failed', errorDetails(error)));
+      return { success: true, directory: path.dirname(newModelDir), moved: true, customDirectory: nextBase };
+    } catch (error) {
+      logSpeech('model-move-failed', errorDetails(error));
+      await fs.rm(newModelDir, { recursive: true, force: true }).catch(() => {});
+      return { success: false, error: localize('Could not move the speech model to that folder. Check free disk space and folder permissions, then try again. Your existing model was kept.') };
+    } finally {
+      speechModelMoving = false;
+    }
   });
   ipcMain.handle('download-speech-model', async (event, language) => {
     const model = typeof language === 'string' ? speechModelFor(language) : null;
@@ -1256,7 +1357,10 @@ function displayWorkArea(display) {
 
 function classicPanelBounds() {
   const display = classicDisplay();
-  return classicWindowBounds({ bounds: display.bounds, workArea: displayWorkArea(display) });
+  const customSize = settings.classicWidth > 0 && settings.classicHeight > 0
+    ? { width: settings.classicWidth, height: settings.classicHeight }
+    : undefined;
+  return classicWindowBounds({ bounds: display.bounds, workArea: displayWorkArea(display), customSize });
 }
 
 function showWindow({ wake = false } = {}) {
@@ -1900,7 +2004,7 @@ function registerIpcHandlers() {
   function validSettingsPatch(patch) {
     return patch && !Array.isArray(patch) && typeof patch === 'object' && Object.keys(patch).length > 0 &&
       Object.entries(patch).every(([key, value]) => Object.hasOwn(DEFAULT_SETTINGS, key) &&
-        !['assistantHotkey', 'customActions', 'headsetFallbackTrigger', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected'].includes(key) &&
+        !['assistantHotkey', 'classicWidth', 'classicHeight', 'customActions', 'headsetFallbackTrigger', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected', 'speechModelDir'].includes(key) &&
         typeof value === typeof DEFAULT_SETTINGS[key] && validateSettingValue(key, value));
   }
   async function setSettings(patch) {
@@ -1929,6 +2033,69 @@ function registerIpcHandlers() {
   }
   ipcMain.handle('set-settings', (_event, patch) => setSettings(patch));
   ipcMain.handle('set-setting', (_event, { key, value } = {}) => setSettings({ [key]: value }));
+
+  let classicResizeDrag = null;
+  ipcMain.handle('resize-classic-window', async (event, request = {}) => {
+    if (!trustedSender(event) || settings.isMovable || !mainWindow || mainWindow.isDestroyed()) {
+      classicResizeDrag = null;
+      return { success: false };
+    }
+    const applyBounds = async (bounds, workArea, width, height, commit) => {
+      const clamped = clampClassicSize({ bounds, workArea, customSize: { width, height } });
+      const nextBounds = {
+        x: workArea.x,
+        y: workArea.y + workArea.height - clamped.height,
+        width: clamped.width,
+        height: clamped.height,
+      };
+      mainWindow.setBounds(nextBounds);
+      if (commit) {
+        const isDefault = clamped.width === clamped.minWidth && clamped.height === clamped.minHeight;
+        const result = await saveSettings({
+          classicWidth: isDefault ? 0 : clamped.width,
+          classicHeight: isDefault ? 0 : clamped.height,
+        });
+        return { success: result.success, bounds: nextBounds, minWidth: clamped.minWidth, minHeight: clamped.minHeight, isDefault };
+      }
+      return { success: true, bounds: nextBounds, minWidth: clamped.minWidth, minHeight: clamped.minHeight };
+    };
+
+    if (request?.action === 'start') {
+      const currentBounds = mainWindow.getBounds();
+      const display = screen.getDisplayMatching(currentBounds);
+      const workArea = displayWorkArea(display);
+      const min = classicDefaultSize({ bounds: display.bounds, workArea });
+      mainWindow.setMinimumSize(min.width, min.height);
+      classicResizeDrag = {
+        axis: typeof request.axis === 'string' ? request.axis : 'xy',
+        startCursor: screen.getCursorScreenPoint(),
+        startBounds: currentBounds,
+        displayBounds: display.bounds,
+        workArea,
+      };
+      return { success: true, bounds: currentBounds, minWidth: min.width, minHeight: min.height };
+    }
+
+    if (request?.action === 'move' || request?.action === 'end') {
+      if (!classicResizeDrag) return { success: false };
+      const cursor = screen.getCursorScreenPoint();
+      const drag = classicResizeDrag;
+      if (request.action === 'end') classicResizeDrag = null;
+      const width = drag.axis.includes('x') ? drag.startBounds.width + (cursor.x - drag.startCursor.x) : drag.startBounds.width;
+      const height = drag.axis.includes('y') ? drag.startBounds.height + (drag.startCursor.y - cursor.y) : drag.startBounds.height;
+      return applyBounds(drag.displayBounds, drag.workArea, width, height, request.action === 'end');
+    }
+
+    classicResizeDrag = null;
+    const display = screen.getDisplayMatching(mainWindow.getBounds());
+    const workArea = displayWorkArea(display);
+    const min = classicDefaultSize({ bounds: display.bounds, workArea });
+    mainWindow.setMinimumSize(min.width, min.height);
+    if (request?.reset) {
+      return applyBounds(display.bounds, workArea, min.width, min.height, true);
+    }
+    return applyBounds(display.bounds, workArea, request?.width, request?.height, Boolean(request?.commit));
+  });
 
   const MAX_CUSTOM_ACTIONS = 50;
 const MAX_TRIGGER_LENGTH = 256;
@@ -2567,12 +2734,13 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
   });
 
   ipcMain.handle("eva-voice-status", async () => {
-    if (process.platform !== 'win32') return { bundled: false };
-    try { await checkEvaModel(); } catch { return { bundled: false }; }
+    if (process.platform !== 'win32') return { bundled: false, present: false, recordings: false };
+    if (!evaPresent(evaRoot)) return { bundled: false, present: false, recordings: false };
+    try { await checkEvaModel(); } catch { return { bundled: false, present: true, recordings: false }; }
     try {
       await evaClips([{ id: 3100000119 }, { id: 3100000120 }]);
-      return { bundled: true, recordings: true };
-    } catch { return { bundled: true, recordings: false }; }
+      return { bundled: true, present: true, recordings: true };
+    } catch { return { bundled: true, present: true, recordings: false }; }
   });
 
   const regionAliases = {
@@ -2755,7 +2923,10 @@ ipcMain.handle('synthesize-windows-tts', async (event, request) => {
   try {
     let reply;
     let slotSynthFailed = false;
-    if (eva) await checkEvaModel();
+    if (eva) {
+      if (!evaPresent(evaRoot)) return { success: false, evaUnavailable: true };
+      try { await checkEvaModel(); } catch { return { success: false, evaUnavailable: true }; }
+    }
     if (eva && pitch === 1) {
       try {
         reply = await renderEva(text, evaPrompt, async slot => {
@@ -3036,6 +3207,7 @@ function createWindow() {
   }
   const presentation = { useSidebarAccent: settings.useSidebarAccent, orbSkin: settings.orbSkin, themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
     firstRunComplete: settings.firstRunComplete,
+    evaPresent: process.platform === 'win32' && evaPresent(evaRoot),
     isMovable: settings.isMovable, idleGreetingMode: settings.idleGreetingMode,
     specificIdleGreeting: settings.specificIdleGreeting, customIdleGreeting: settings.customIdleGreeting,
     name: notebook.profile?.name || '' };
@@ -3065,7 +3237,9 @@ function createWindow() {
   };
 
   if (!settings.isMovable) {
-    Object.assign(winOptions, classicPanelBounds());
+    const display = classicDisplay();
+    const min = classicDefaultSize({ bounds: display.bounds, workArea: displayWorkArea(display) });
+    Object.assign(winOptions, classicPanelBounds(), { minWidth: min.width, minHeight: min.height });
   }
 
   mainWindow = new BrowserWindow({

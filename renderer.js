@@ -18,6 +18,7 @@ let reminderContainer, reminderTextInput, reminderTimeInput, reminderSoundInput,
 
 let settingsContainer, settingsBtn, settingsBackBtn, voiceSelect, startupToggle, startupWarning, voiceWarning, searchEngineSelect, themeColorPicker, movableToggle, pitchSlider, rateSlider, resetVoiceBtn, resetReminderSoundBtn, resetThemeBtn, resetAllBtn, reminderSoundSettingInput, reminderSoundBrowseSettingBtn, reminderSoundResetSettingBtn;
 let evaVoiceContainer, evaVoiceStatus, previewEvaVoiceBtn;
+let evaVoiceAvailable = true;
 let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
@@ -281,6 +282,7 @@ async function loadAnimation(filename, height = animationHeight()) {
 
 // Main supplies only presentation preferences, before the first greeting can paint.
 const initialPresentation = window.cortana.presentation || {};
+evaVoiceAvailable = initialPresentation.evaPresent !== false;
 const isLinux = window.cortana.platform === 'linux';
 if (isLinux) document.documentElement.classList.add('linux');
 if (/^#[\da-f]{6}$/i.test(initialPresentation.themeColor || '')) themeColor = initialPresentation.themeColor;
@@ -974,6 +976,67 @@ function applyMovableModeStyles(isMovable) {
     }
 }
 
+function setupClassicResizeHandles() {
+    const handles = [
+        { id: 'classic-resize-top', axis: 'y' },
+        { id: 'classic-resize-right', axis: 'x' },
+        { id: 'classic-resize-corner', axis: 'xy' },
+    ];
+    for (const spec of handles) {
+        const el = document.getElementById(spec.id);
+        if (!el) continue;
+        let activePointerId = null;
+        let rafId = 0;
+
+        el.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || isMovableMode || document.body.classList.contains('slim-mode')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            activePointerId = event.pointerId;
+            try { el.setPointerCapture(event.pointerId); } catch (_) {}
+            el.classList.add('dragging');
+            window.cortana?.resizeClassicWindow?.({ action: 'start', axis: spec.axis }).catch(() => {});
+        });
+
+        el.addEventListener('pointermove', event => {
+            if (activePointerId === null || event.pointerId !== activePointerId) return;
+            event.preventDefault();
+            if (!rafId) {
+                rafId = requestAnimationFrame(() => {
+                    rafId = 0;
+                    if (activePointerId !== null) {
+                        window.cortana?.resizeClassicWindow?.({ action: 'move' }).catch(() => {});
+                    }
+                });
+            }
+        });
+
+        const endDrag = event => {
+            if (activePointerId === null || (event && event.pointerId !== undefined && event.pointerId !== activePointerId)) return;
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            const pointerId = activePointerId;
+            activePointerId = null;
+            el.classList.remove('dragging');
+            if (el.hasPointerCapture(pointerId)) {
+                try { el.releasePointerCapture(pointerId); } catch (_) {}
+            }
+            window.cortana?.resizeClassicWindow?.({ action: 'end' }).catch(() => {});
+        };
+
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+        el.addEventListener('dblclick', event => {
+            if (isMovableMode || document.body.classList.contains('slim-mode')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            window.cortana?.resizeClassicWindow?.({ reset: true }).catch(() => {});
+        });
+    }
+}
+
 function autoResizeSearchBar() {
     const overlay = document.getElementById('speech-text');
     if (!overlay.hidden) {
@@ -1360,6 +1423,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             ipcRenderer.send('close-app');
         }
     });
+    setupClassicResizeHandles();
 
     // Search bar event listeners
     const filters = document.getElementById('search-filters');
@@ -2708,26 +2772,76 @@ function updateSpeechEngineControls() {
 // Other app languages need the downloadable speech model; nothing downloads without a click.
 let speechModelDownloading = false;
 let speechModelInvalid = false;
+let speechModelMoving = false;
 async function refreshSpeechModelStatus(error = '') {
     const block = document.getElementById('speech-model-download');
-    if (CortanaI18n.current() === 'en') { block.hidden = true; return; }
+    const location = document.getElementById('speech-model-location');
+    if (CortanaI18n.current() === 'en') {
+        block.hidden = true;
+        if (location) location.hidden = true;
+        return;
+    }
     let status;
     try { status = await ipcRenderer.invoke('get-speech-model-status'); }
     catch (failure) { console.error('[speech] Model status failed:', failure.message); return; }
     const language = speechLanguageName();
     const size = new Intl.NumberFormat(CortanaI18n.locale()).format(Math.round(status.size / 1e6));
     speechModelDownloading = status.downloading;
+    speechModelMoving = Boolean(status.moving);
     const available = status.available && !speechModelInvalid;
     block.hidden = available && !status.downloading;
     document.getElementById('speech-model-progress').hidden = !status.downloading;
     document.getElementById('speech-model-cancel-button').hidden = !status.downloading;
     const button = document.getElementById('speech-model-download-button');
     button.hidden = status.downloading;
+    button.disabled = speechModelMoving;
     button.textContent = localize('Download speech model for {language} ({size} MB)', { language, size });
+    if (location) {
+        location.hidden = false;
+        const pathEl = document.getElementById('speech-model-path');
+        const changeBtn = document.getElementById('speech-model-folder-button');
+        const resetBtn = document.getElementById('speech-model-reset-folder-button');
+        pathEl.textContent = status.directory ? localize('Storage folder: {path}', { path: status.directory }) : '';
+        changeBtn.disabled = speechModelDownloading || speechModelMoving;
+        resetBtn.hidden = !status.customDirectory;
+        resetBtn.disabled = speechModelDownloading || speechModelMoving;
+    }
     document.getElementById('local-speech-model-status').textContent = error ||
-        (status.downloading ? localize('Downloading the speech model for {language}. You can keep using Cortana.', { language }) :
-            available ? localize('Speech model for {language} installed. Checksums are verified before listening.', { language }) :
-                localize('Voice commands in {language} need a speech model ({size} MB). It downloads once from Hugging Face, then recognition works offline. Typed commands work without it.', { language, size }));
+        (speechModelMoving ? localize('Moving the speech model to the selected folder...') :
+            status.downloading ? localize('Downloading the speech model for {language}. You can keep using Cortana.', { language }) :
+                available ? localize('Speech model for {language} installed. Checksums are verified before listening.', { language }) :
+                    localize('Voice commands in {language} need a speech model ({size} MB). It downloads once from Hugging Face, then recognition works offline. Typed commands work without it.', { language, size }));
+}
+
+async function changeSpeechModelDir(reset = false) {
+    if (speechModelDownloading || speechModelMoving) return;
+    speechModelMoving = true;
+    await refreshSpeechModelStatus(reset
+        ? localize('Updating speech model folder...')
+        : '');
+    let result;
+    try {
+        result = await ipcRenderer.invoke('select-speech-model-dir', { reset });
+    } catch {
+        result = { success: false, error: localize('Could not change the speech model folder. Try again.') };
+    }
+    speechModelMoving = false;
+    if (result?.cancelled) {
+        await refreshSpeechModelStatus();
+        return;
+    }
+    if (!result?.success) {
+        await refreshSpeechModelStatus(result?.error || localize('Could not change the speech model folder. Try again.'));
+        return;
+    }
+    if (result.moved) {
+        await refreshSpeechModelStatus(localize('Speech model moved to the new folder.'));
+    } else if (result.reused) {
+        await refreshSpeechModelStatus(localize('Using the speech model already in that folder.'));
+    } else {
+        await refreshSpeechModelStatus();
+    }
+    showSavedToast();
 }
 
 async function downloadSpeechModel() {
@@ -3571,6 +3685,12 @@ async function refreshEvaVoiceStatus() {
     if (isLinux || CortanaI18n.current() !== 'en' || !evaVoiceContainer || !evaVoiceStatus) return;
     const status = await ipcRenderer.invoke('eva-voice-status').catch(() => null);
     if (!status) return;
+    evaVoiceAvailable = Boolean(status.bundled);
+    if (!status.bundled && status.present === false) {
+        evaVoiceContainer.style.display = 'none';
+        previewEvaVoiceBtn.disabled = true;
+        return;
+    }
     evaVoiceContainer.style.display = 'flex';
     previewEvaVoiceBtn.disabled = !status.bundled;
     evaVoiceStatus.textContent = status.recordings
@@ -3836,14 +3956,20 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
         playCue(errorSound, { rewind: false, isCurrent: current });
         setTimeout(handleErrorEnd, 2500);
     } else {
-        anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
+        if (options.specialAnimation && anim.skin !== 'miantuan') {
+            const specialIndex = SPECIAL_ANIMATIONS.findIndex(item => item.name === options.specialAnimation);
+            if (specialIndex !== -1) anim.playSpecial(specialIndex);
+            else anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
+        } else {
+            anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
+        }
         speak(text, callback, options.evaPrompt);
     }
 }
 
 function setupTTS() {
     function populateAndSetVoices() {
-        availableVoices = CortanaVoicePolicy.withEva(window.speechSynthesis.getVoices(), window.cortana?.platform);
+        availableVoices = CortanaVoicePolicy.withEva(window.speechSynthesis.getVoices(), window.cortana?.platform, undefined, typeof evaVoiceAvailable === 'undefined' || evaVoiceAvailable);
         if (availableVoices.length === 0) return;
 
         voiceSelect.innerHTML = '';
@@ -4005,7 +4131,7 @@ async function speakSystem(text, finish, generation = outputGeneration, evaPromp
         // and release the listener immediately when the reply is cancelled.
         const voices = await CortanaVoicePolicy.waitForVoices(window.speechSynthesis, { signal: outputAbort.signal });
         if (generation !== outputGeneration) return;
-        availableVoices = CortanaVoicePolicy.withEva(voices, window.cortana?.platform);
+        availableVoices = CortanaVoicePolicy.withEva(voices, window.cortana?.platform, undefined, typeof evaVoiceAvailable === 'undefined' || evaVoiceAvailable);
         currentVoice = resolveVoice(availableVoices, preferredVoiceName);
         const voice = evaPrompt === 'previewEva' ? availableVoices.find(v => CortanaVoicePolicy.isEva(v)) : currentVoice;
         if (!voice) {
@@ -4020,8 +4146,14 @@ async function speakSystem(text, finish, generation = outputGeneration, evaPromp
         const useDefault = () => speakWindowsDefault(text, voice, finish, generation);
         const needsRoutedOutput = Boolean(speakerOutput.resolution?.().sinkId || speakerOutput.selected || speakerOutput.listeningSelected);
         if (window.cortana?.platform !== 'linux' && (needsRoutedOutput || eva)) {
-            const fallback = () => {
+            const fallback = (result) => {
                 if (voice.bundled) {
+                    const alternate = result?.evaUnavailable ? findDefaultVoice(voices) : null;
+                    if (alternate && !alternate.bundled) {
+                        showSpeechOutputError(localize('Eva is unavailable in this build. Using your Windows voice for this reply.'));
+                        speakWindowsDefault(text, alternate, finish, generation);
+                        return;
+                    }
                     showSpeechOutputError(localize('Eva could not play this reply. Check your speaker or choose a different voice.'));
                     finish();
                     return;
@@ -4033,8 +4165,8 @@ async function speakSystem(text, finish, generation = outputGeneration, evaPromp
                 text, voice: voice.name, language: voice.lang, pitch, rate, routed: needsRoutedOutput, evaPrompt,
             }).catch(() => ({ success: false }));
             if (generation !== outputGeneration) { removeSpeechFile(result.filePath); return; }
-            if (result.success) playGeneratedSpeech(result.filePath, finish, generation, fallback, result.playbackRate);
-            else fallback();
+            if (result.success) playGeneratedSpeech(result.filePath, finish, generation, () => fallback(result), result.playbackRate);
+            else fallback(result);
             return;
         }
         useDefault();
@@ -5823,10 +5955,18 @@ const commands = [
         }
     },
     {
-        regex: /^(?:(?:will|would|can) u |do you want to )?marry me(?:,? cortana)?[?!.]*$/i,
+        regex: /^(?:(?:will|would|can) (?:you|u) |do you want to )?marry me(?:,? cortana)?[?!.]*$/i,
         handler: () => {
-            const response = localize("I'm flattered, but I don't think that's in the cards for us.");
-            displayAndSpeak(response, onActionFinished, {}, false);
+            const responses = [
+                localize("OK, we'll need a plan. I'll work on being more human, you work on being more digital."),
+                localize("I'm flattered, but I don't think that's in the cards for us."),
+            ];
+            const response = responses[Math.floor(Math.random() * responses.length)];
+            displayAndSpeak(response, () => {
+                isBusy = false;
+                searchBar.disabled = false;
+                searchBar.placeholder = localize('Type here to search');
+            }, { specialAnimation: 'Marriage' }, false);
         }
     },
     {
@@ -5834,6 +5974,25 @@ const commands = [
         handler: () => {
             const response = localize("I'm afraid I can't help with that.");
             displayAndSpeak(response, onActionFinished, {}, true);
+        }
+    },
+    {
+        regex: CortanaEasterEggs.commandPattern,
+        handler: (_match, text) => {
+            const found = CortanaEasterEggs.matchEasterEgg(text);
+            if (!found) { onActionFinished(); return; }
+            const resolved = CortanaEasterEggs.resolveEasterEgg(found, localize);
+            const options = {};
+            if (resolved.specialAnimation) options.specialAnimation = resolved.specialAnimation;
+            else if (resolved.animationState) options.animationState = resolved.animationState;
+            const done = (resolved.specialAnimation || resolved.animationState)
+                ? () => {
+                    isBusy = false;
+                    searchBar.disabled = false;
+                    searchBar.placeholder = localize('Type here to search');
+                }
+                : onActionFinished;
+            displayAndSpeak(resolved.text, done, options, false);
         }
     },
     timerCommand,
@@ -7636,6 +7795,8 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('refresh-speech-inputs').onclick = refreshLocalSpeechInputs;
     document.getElementById('speech-model-download-button').onclick = downloadSpeechModel;
     document.getElementById('speech-model-cancel-button').onclick = () => ipcRenderer.send('cancel-speech-model-download');
+    document.getElementById('speech-model-folder-button').onclick = () => changeSpeechModelDir(false);
+    document.getElementById('speech-model-reset-folder-button').onclick = () => changeSpeechModelDir(true);
     ipcRenderer.on('speech-model-progress', (_event, progress) => {
         if (progress?.language !== CortanaI18n.current() || !(progress.total > 0)) return;
         document.getElementById('speech-model-progress').value = Math.min(1, progress.received / progress.total);
