@@ -133,7 +133,7 @@ The build compiles no custom Electron runtime. It packages the locked x64 distri
 
 Ordinary pushes and pull requests use the required matrix. A manual **full** run includes every required and extended entry. All selected entries must pass, and the matrix keeps running after individual failures so their results remain visible. The extended environments are outside routine verification.
 
-The QA jobs retain selected screenshots and status reports for three days. Each QA artifact name ends with the attempt number, for example `-a2`. When rerunning a failed job, use the QA report from its successful attempt and keep the successful reports from earlier attempts for jobs that reused their outputs. The one-day **candidate** artifact holds the exact packages under test. A main-branch push or a manual, non-diagnostic run can promote the packages after the source, packaging, desktop and every selected compatibility job succeeds. The promoted artifact starts with **validated-required-** or **validated-full-** and contains the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for five days. Pull requests and single-distribution diagnostics cannot promote packages.
+The QA jobs retain selected screenshots and status reports for seven days. Each QA artifact name ends with the attempt number, for example `-a2`. When rerunning a failed job, use the QA report from its successful attempt and keep the successful reports from earlier attempts for jobs that reused their outputs. The three-day **candidate** artifact holds the exact packages under test, and full runs build the AppImage relinking source companion in a parallel **appimage-source** job. A main-branch push or a manual, non-diagnostic run can promote the packages after the source, packaging, desktop, every selected compatibility job and (for full runs) the AppImage source job succeed. The promoted artifact starts with **validated-required-** or **validated-full-** and contains the AppImage, DEB, RPM and `SHA256SUMS-linux.txt` for fourteen days. Pull requests and single-distribution diagnostics cannot promote packages.
 
 To request a run, open **Actions → Linux verification → Run workflow** and select the branch. Use **required** for routine checks, **full** to include the extended matrix, or enter one distribution ID. With the GitHub CLI:
 
@@ -171,9 +171,33 @@ bash scripts/prepare-release-sources.sh .verification/release-sources .verificat
 ```
 
 Verify the resulting archive's `.sha256` file and offer the companion beside the
-packages. The script can reuse verified downloads from its cache. Refresh the
-pins and [build and replacement guide](scripts/release-sources/README.md) when
-Electron or the NSIS toolset changes.
+packages. The script can reuse verified downloads from its cache; if a fresh
+Gitiles download of Chromium's FFmpeg tarball has a different gzip wrapper, it
+verifies the extracted file tree digest instead. Refresh the pins and
+[build and replacement guide](scripts/release-sources/README.md) when Electron
+or the NSIS toolset changes.
+
+To assemble and checksum-verify all ten release assets (including `SHA256SUMS.txt`
+and the `git archive` project source tarball) without manually gluing filenames
+together:
+
+```sh
+node scripts/prepare-release-assets.cjs \
+  --linux-dir .verification/validated-full-linux \
+  --win-setup dist/Cortana-Electron-Setup-X.Y.Z.exe \
+  --third-party-dir .verification/release-sources \
+  --out .verification/release-assets \
+  --notes .verification/release-notes.md
+```
+
+The helper checks that `package.json`, `Package.appxmanifest`, `HEAD` and
+`origin/main` agree, writes LF-terminated `SHA256SUMS.txt`, verifies every file
+and prints the suggested `gh release create --draft` command.
+
+A separate [Windows checks workflow](.github/workflows/windows-check.yml) runs
+`npm ci`, `npm run check`, `node scripts/extract-strings.cjs --check` and
+`npm test` on pull requests and `main` pushes. Installer builds, signing and
+hardware speech checks remain local.
 
 To reproduce the source job on a disposable Ubuntu desktop, install Node 22.12+, Xvfb, xauth, Openbox, x11-utils, D-Bus, PulseAudio and its utilities, then run `bash scripts/ci/linux-session.sh bash scripts/validate-linux.sh --source`. Development builds also need `rpmbuild` (the `rpm` package on Ubuntu). For a distribution-specific package failure, use the matching ID and the exact candidate from that run. The workflow's rootfs helper is intended for a disposable Linux VM with Docker, mount namespaces and sudo.
 
