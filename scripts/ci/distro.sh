@@ -16,31 +16,49 @@ check_linkage() {
   ldd "$program" | tee /tmp/linkage
   if grep -F 'not found' /tmp/linkage; then exit 1; fi
 }
+# Fail fast on stalled mirrors (e.g., openSUSE zypper) and retry cleanly
+# instead of hanging until the 20-minute job timeout cancels the matrix job.
+retry_cmd() {
+  local limit=$1 attempts=$2 delay=$3
+  shift 3
+  local i=1
+  while true; do
+    if command -v timeout >/dev/null 2>&1; then
+      if timeout --kill-after=15 "$limit" "$@"; then return 0; fi
+    else
+      if "$@"; then return 0; fi
+    fi
+    if (( i >= attempts )); then return 1; fi
+    printf 'Attempt %d/%d failed for %s; retrying in %ds...\n' "$i" "$attempts" "$1" "$delay" >&2
+    sleep "$delay"
+    i=$((i + 1))
+  done
+}
 case "$distro" in
   ubuntu-*|debian-*|mint-*)
     export DEBIAN_FRONTEND=noninteractive
     if [[ $distro == mint-* ]]; then
       grep -Fx 'ID=linuxmint' /etc/os-release
     fi
-    apt-get update -qq
-    apt-get install -y --no-install-recommends ./*.deb
+    retry_cmd 180 3 5 apt-get update -qq
+    retry_cmd 300 3 10 apt-get install -y --no-install-recommends ./*.deb
     check_linkage
     tools=(xvfb dbus-daemon pulseaudio python3 passwd util-linux desktop-file-utils fonts-dejavu-core)
-    apt-get install -y --no-install-recommends "${tools[@]}"
+    retry_cmd 300 3 10 apt-get install -y --no-install-recommends "${tools[@]}"
     ;;
   fedora-*|alma-*)
-    dnf -y --setopt=install_weak_deps=False install ./*.rpm
+    retry_cmd 300 3 10 dnf -y --setopt=install_weak_deps=False install ./*.rpm
     check_linkage
-    dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon pulseaudio python3 shadow-utils util-linux desktop-file-utils dejavu-sans-fonts
+    retry_cmd 300 3 10 dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon pulseaudio python3 shadow-utils util-linux desktop-file-utils dejavu-sans-fonts
     ;;
   leap-*|tumbleweed)
-    zypper --non-interactive refresh
-    zypper --non-interactive install --no-recommends --allow-unsigned-rpm ./*.rpm
+    retry_cmd 180 3 10 env ZYPP_MEDIA_CURL_STALL_TIMEOUT=60 zypper --non-interactive refresh
+    retry_cmd 300 3 10 env ZYPP_MEDIA_CURL_STALL_TIMEOUT=60 zypper --non-interactive install --no-recommends --allow-unsigned-rpm ./*.rpm
     check_linkage
-    zypper --non-interactive install --no-recommends xorg-x11-server-Xvfb dbus-1-daemon pipewire pipewire-pulseaudio wireplumber python3 shadow util-linux desktop-file-utils dejavu-fonts
+    retry_cmd 300 3 10 env ZYPP_MEDIA_CURL_STALL_TIMEOUT=60 zypper --non-interactive install --no-recommends xorg-x11-server-Xvfb dbus-1-daemon pipewire pipewire-pulseaudio wireplumber python3 shadow util-linux desktop-file-utils dejavu-fonts
     ;;
   arch)
-    pacman -Syu --noconfirm --needed xorg-server-xvfb dbus pulseaudio python shadow util-linux ttf-dejavu gtk3 nss alsa-lib mesa libxss libxtst libsecret libnotify xdg-utils
+    retry_cmd 300 3 10 pacman -Syu --noconfirm --needed xorg-server-xvfb dbus pulseaudio python shadow util-linux ttf-dejavu gtk3 nss alsa-lib mesa libxss libxtst libsecret libnotify xdg-utils
     ;;
   *) exit 2 ;;
 esac

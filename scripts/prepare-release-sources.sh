@@ -24,13 +24,63 @@ trap 'if [[ ${work:?} == "$out"/.sources-* ]]; then rm -rf -- "$work"; fi' EXIT
 bundle=$work/$name
 mkdir -p "$bundle/sources"
 
+ffmpeg_archive=chromium-ffmpeg-9db86ce5.tar.gz
+# Gitiles re-gzips +archive downloads non-deterministically; if the raw tarball
+# digest differs, verify the extracted content tree of all 11,114 files instead.
+ffmpeg_tree_hash=d5695af43bb6bd20558ff8f99e77e3e257314d648019fd63be12d8daef43feef
+
+verify_source() {
+  local expected=$1 filename=$2 target=$3
+  if printf '%s  %s\n' "$expected" "$target" | sha256sum --strict -c - >/dev/null 2>&1; then
+    printf '%s: OK\n' "$target"
+    return 0
+  fi
+  if [[ $filename == "$ffmpeg_archive" ]]; then
+    node -e '
+      const fs = require("node:fs");
+      const path = require("node:path");
+      const crypto = require("node:crypto");
+      const os = require("node:os");
+      const { execFileSync } = require("node:child_process");
+      const [tarPath, expectedTree] = process.argv.slice(1);
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cortana-ffmpeg-verify-"));
+      try {
+        execFileSync("tar", ["-xzf", tarPath, "-C", tmp]);
+        const files = [];
+        const walk = dir => {
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.isFile()) files.push(full);
+          }
+        };
+        walk(tmp);
+        const lines = files.map(file => {
+          const digest = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+          return digest + "  " + path.relative(tmp, file).replace(/\\/g, "/");
+        }).sort();
+        const actualTree = crypto.createHash("sha256").update(lines.join("\n") + "\n").digest("hex");
+        if (actualTree !== expectedTree) {
+          throw new Error(`FFmpeg tree hash mismatch: expected ${expectedTree}, got ${actualTree}`);
+        }
+        console.log(`${tarPath}: OK (verified extracted tree of ${files.length} files)`);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    ' "$target" "$ffmpeg_tree_hash"
+    return 0
+  fi
+  printf '%s  %s\n' "$expected" "$target" | sha256sum --strict -c -
+}
+
 while IFS=$'\t' read -r hash filename url; do
   if [[ ! -f $cache/$filename ]]; then
     curl -fLsS --retry 3 --max-time 120 "${url%$'\r'}" -o "$work/$filename"
-    printf '%s  %s\n' "$hash" "$work/$filename" | sha256sum --strict -c -
+    verify_source "$hash" "$filename" "$work/$filename"
     cp -- "$work/$filename" "$cache/$filename"
+  else
+    verify_source "$hash" "$filename" "$cache/$filename"
   fi
-  printf '%s  %s\n' "$hash" "$cache/$filename" | sha256sum --strict -c -
 done < scripts/release-sources/sources.tsv
 
 cp scripts/release-sources/{README.md,sources.tsv} "$bundle/"
