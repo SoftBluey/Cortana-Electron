@@ -11,7 +11,7 @@ function fixture() {
   const save = name => (...args) => calls.push([name, ...args]);
   const context = vm.createContext({
     localize, plural, CortanaI18n: require('../lib/i18n'), CortanaPhrases: require('../lib/command-phrases'), CortanaCommandLanguage: require('../lib/command-language'), CortanaCollections: require('../lib/collections'),
-    CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), CortanaEasterEggs: require('../lib/easter-eggs'), showMyDay: () => calls.push(['day']),
+    CortanaWeather: require('../lib/weather-command'), CortanaAirQuality: require('../lib/air-quality-command'), CortanaEasterEggs: require('../lib/easter-eggs'), CortanaCustomActions: require('../lib/custom-actions'), showMyDay: () => calls.push(['day']),
     startTimer: save('timer'), cancelNamedTimer: save('cancel'), showTimersPanel: save('timers'),
     handleCollectionCommand: save('collection'), handleListCommand: save('list'), showReminderUI: save('remind'),
     showReminders: save('reminders'), getWeather: save('weather'), getAirQuality: save('air'), notebookData: { profile: { weatherCity: 'Seattle' } },
@@ -334,4 +334,33 @@ test('turning off Use Windows Clock routes alarms and timers directly to Cortana
   context.processQuery('set an alarm for 7 am');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls.map(c => c[0]), ['set-reminder']);
+});
+
+test('flexible conversational phrasing resolves built-in commands and easter eggs without hijacking power or search queries', () => {
+  const { run, context } = fixture();
+  for (const [query, ...expected] of [
+    ['Hey, please skip to the next song', 'media', 'next', undefined],
+    ['Hi, could you pause the music for me, thanks?', 'media', 'pause', undefined],
+    ['Okay, turn the volume up a little bit', 'media', 'volup', undefined],
+    ['Hey, go ahead and lower the volume a bit please', 'media', 'voldown', undefined],
+    ['Hey, turn off the timer', 'cancel', ''],
+    ['Hey, launch notepad for me', 'open', 'notepad'],
+    ['Hey, check the weather in Seattle please', 'weather', 'Seattle', undefined, undefined],
+    ['Hey, can you put on the next track?', 'media', 'next', undefined],
+    ['Hey, go back a song please', 'media', 'prev', undefined],
+  ]) {
+    assert.deepEqual(run(query), expected, query);
+  }
+  const replies = [];
+  context.displayAndSpeak = text => replies.push(text);
+  context.onActionFinished = () => {};
+  for (const query of ['Hey, do you like Clippy?', 'Please do a barrel roll!', 'Can you dance?', 'Dance for me', 'Hey Siri']) {
+    const { matchedCommand, text } = context.matchBuiltIn(query);
+    assert.ok(matchedCommand, `expected easter egg match for "${query}"`);
+    matchedCommand.handler(text.match(matchedCommand.regex), text);
+  }
+  assert.equal(replies.length, 5);
+  for (const query of ['Hey, please lock my pc', 'Hey, please turn off my computer', 'Hey, can you sign out?', 'Hey, how to skip a song in Spotify']) {
+    assert.deepEqual(fixture().run(query), ['web', query], query);
+  }
 });

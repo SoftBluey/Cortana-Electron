@@ -670,6 +670,15 @@
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>
+                  <p class="setting-hint">Create custom phrases that run one or more steps in order, including apps, websites, built-in commands and waits.</p>
+                  <input
+                    type="search"
+                    id="custom-actions-search"
+                    class="custom-actions-search-input"
+                    placeholder="Filter custom actions..."
+                    aria-label="Filter custom actions"
+                    hidden
+                  />
                   <div id="custom-actions-list" class="reminder-list"></div>
                   <button id="add-custom-action-btn" class="settings-button">
                     Add New Action
@@ -766,7 +775,7 @@
                 </div>
               </div>
               <div id="custom-action-form-container">
-                <p class="reminder-title">Custom Action</p>
+                <p id="custom-action-form-title" class="reminder-title">Custom Action</p>
                 <div class="reminder-form">
                   <label
                     for="custom-action-trigger-input"
@@ -776,14 +785,41 @@
                   <input
                     type="text"
                     id="custom-action-trigger-input"
-                    placeholder="e.g., who made you?"
+                    placeholder="e.g., focus mode"
                   />
-                  <label class="reminder-label-gray" style="margin-top: 15px"
+                  <label
+                    for="custom-action-aliases-input"
+                    class="reminder-label-gray"
+                    >Also trigger on (optional, comma-separated)</label
+                  >
+                  <input
+                    type="text"
+                    id="custom-action-aliases-input"
+                    class="custom-action-meta-input"
+                    placeholder="e.g., start studying, work mode"
+                  />
+                  <div class="custom-action-match-row">
+                    <label for="custom-action-match-mode" class="reminder-label-gray">Match</label>
+                    <select id="custom-action-match-mode" class="custom-action-meta-select">
+                      <option value="phrase">Phrase anywhere in request</option>
+                      <option value="exact">Exact phrase only</option>
+                    </select>
+                  </div>
+                  <div class="setting-item custom-action-enabled-row">
+                    <label for="custom-action-enabled-toggle">Enabled</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="custom-action-enabled-toggle" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <p id="custom-action-trigger-hint" class="setting-hint custom-action-trigger-hint" hidden></p>
+                  <label class="reminder-label-gray" style="margin-top: 12px"
                     >Cortana will...</label
                   >
                   <div id="action-sequence-list"></div>
                   <button
                     id="add-action-to-sequence-btn"
+                    type="button"
                     class="settings-button"
                     style="margin-top: 5px"
                   >
@@ -791,8 +827,8 @@
                   </button>
                   <p id="action-sequence-warning" class="setting-warning"></p>
                   <div class="reminder-actions">
-                    <button id="custom-action-save-btn">Save</button>
-                    <button id="custom-action-cancel-btn">Cancel</button>
+                    <button id="custom-action-save-btn" type="button">Save</button>
+                    <button id="custom-action-cancel-btn" type="button">Cancel</button>
                   </div>
                 </div>
               </div>
@@ -887,6 +923,7 @@
     <script src="lib/commands/pl.js"></script>
     <script src="lib/command-language.js"></script>
     <script src="lib/easter-eggs.js"></script>
+    <script src="lib/custom-actions.js"></script>
     <script src="lib/alerts.js"></script>
     <script src="lib/ui-bridge.js"></script>
     <script src="lib/lists.js"></script>

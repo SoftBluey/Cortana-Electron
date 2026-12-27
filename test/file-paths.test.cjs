@@ -16,15 +16,10 @@ test('renderer path helper treats Windows drive and UNC paths as absolute', () =
   assert.equal(path.join('C:\\app\\assets', 'notify.wav'), 'C:\\app\\assets/notify.wav');
 });
 
-function validator() {
-  const pick = (start, end) => main.slice(main.indexOf(start), main.indexOf(end, main.indexOf(start)));
-  const code = [pick('function hasControlChars(', '\n}\n') + '\n}', pick('function isSafeFallbackAppName(', 'const AI_REQUEST_TIMEOUT_MS'),
-    pick('const MAX_CUSTOM_ACTIONS =', '// A single user-defined custom action.')].join('\n');
-  return vm.runInNewContext(code + ';validateActionStep', { URL });
-}
+const CortanaCustomActions = require('../lib/custom-actions');
 
 test('custom action paths accept real file names and URL schemes in any case', () => {
-  const valid = validator();
+  const valid = step => CortanaCustomActions.validateStep(step).valid;
   for (const step of [
     { type: 'play_sound', value: 'C:\\Users\\me\\Music\\Simon & Garfunkel\\Boxer.mp3' },
     { type: 'play_sound', value: '/home/me/Music/100% Hits/intro.ogg' },
@@ -41,17 +36,15 @@ test('custom action paths accept real file names and URL schemes in any case', (
 });
 
 test('the custom action form keeps file paths intact for saving', () => {
-  const renderer = fs.readFileSync(require.resolve('../renderer.js'), 'utf8');
-  const code = renderer.slice(renderer.indexOf('function sanitizeActionValue('), renderer.indexOf('function getCurrentActionsFromForm('));
-  const sanitize = vm.runInNewContext(code + ';sanitizeActionValue', { URL });
-  const valid = validator();
+  const valid = step => CortanaCustomActions.validateStep(step).valid;
   for (const [type, value] of [['open_app', '/home/me/Docs/R&D plan.odt'], ['play_sound', 'C:\\Users\\me\\Music\\100% Hits\\intro.mp3'],
     ['open_app', 'C:\\' + 'long folder\\'.repeat(30) + 'notes.txt']]) {
-    assert.equal(sanitize(type, ` ${value} `), value);
-    assert.equal(valid({ type, value: sanitize(type, value) }), true, value);
+    const cleaned = CortanaCustomActions.sanitizeStepForSave({ type, value: ` ${value} ` });
+    assert.equal(cleaned.value, value);
+    assert.equal(valid(cleaned), true, value);
   }
-  assert.equal(sanitize('open_url', 'HTTPS://example.com'), 'https://example.com/');
-  assert.equal(sanitize('open_url', 'javascript:alert(1)'), '');
+  assert.equal(CortanaCustomActions.sanitizeStepForSave({ type: 'open_url', value: 'HTTPS://example.com' }).value, 'https://example.com/');
+  assert.equal(CortanaCustomActions.validateStep({ type: 'open_url', value: 'javascript:alert(1)' }).valid, false);
 });
 
 test('a calendar file outlives a slow calendar app, is private and is removed at the next start', async t => {

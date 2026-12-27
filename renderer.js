@@ -23,7 +23,7 @@ let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
 let idleGreetingModeSelect, specificGreetingContainer, specificGreetingSelect, customGreetingContainer, customGreetingInput;
-let customActionFormContainer, customActionTriggerInput, customActionSaveBtn, customActionCancelBtn, customActionsList, addCustomActionBtn, actionSequenceList, actionSequenceWarning;
+let customActionFormContainer, customActionFormTitle, customActionTriggerInput, customActionAliasesInput, customActionMatchMode, customActionEnabledToggle, customActionTriggerHint, customActionSaveBtn, customActionCancelBtn, customActionsList, customActionsSearchInput, addCustomActionBtn, actionSequenceList, actionSequenceWarning;
 let aiToggle, openaiApiKeyInput, openaiApiKeyContainer;
 let aiModelInput, aiApiUrlInput, aiSystemPromptInput, aiPresetSelect, aiCustomFields, aiModelItem, aiApiUrlItem;
 let useAccentToggle;
@@ -193,6 +193,22 @@ const MIANTUAN_ALIASES = {
   static: 'idle', working: 'thinking2', bow: 'happy', error: 'error_start',
 };
 const MIANTUAN_SPECIALS = ['flip', 'happy', 'hop', 'wink'];
+const MIANTUAN_EASTER_EGG_SPECIALS = {
+  Birthday: 'happy',
+  Clippy: 'wink',
+  'Clippy Retired': 'wink',
+  Halloween: 'hop',
+  'Harry Potter': 'hop',
+  Lightbulb: 'wink',
+  Lock: 'hop',
+  Marriage: 'happy',
+  Minions: 'wink',
+  Record: 'flip',
+  Rocket: 'flip',
+  Space: 'flip',
+  'Star Wars': 'hop',
+  Trophy: 'happy',
+};
 const MIANTUAN_NEXT = {
   entrance: 'idle', resume: 'idle', listening_end: 'idle', speaking_end: 'idle',
   calm: 'idle', audio: 'audio_end', audio_end: 'idle',
@@ -701,6 +717,20 @@ class AnimationManager {
     this._isPlayingSpecial = true;
     this._currentSpecialIndex = id;
     await this._playSpecialStart(generation);
+  }
+
+  async playNamedSpecial(name) {
+    if (!name) return false;
+    if (this.skin === 'miantuan') {
+      const mapped = MIANTUAN_EASTER_EGG_SPECIALS[name] || MIANTUAN_SPECIALS[this.pickSpecial()];
+      if (!mapped) return false;
+      await this.goToState(mapped);
+      return true;
+    }
+    const specialIndex = SPECIAL_ANIMATIONS.findIndex(item => item.name === name);
+    if (specialIndex === -1) return false;
+    await this.playSpecial(specialIndex);
+    return true;
   }
 
   _stopSpecial() {
@@ -1379,10 +1409,16 @@ window.addEventListener('DOMContentLoaded', async () => {
     customGreetingInput = document.getElementById('custom-greeting-input');
 
     customActionFormContainer = document.getElementById('custom-action-form-container');
+    customActionFormTitle = document.getElementById('custom-action-form-title');
     customActionTriggerInput = document.getElementById('custom-action-trigger-input');
+    customActionAliasesInput = document.getElementById('custom-action-aliases-input');
+    customActionMatchMode = document.getElementById('custom-action-match-mode');
+    customActionEnabledToggle = document.getElementById('custom-action-enabled-toggle');
+    customActionTriggerHint = document.getElementById('custom-action-trigger-hint');
     customActionSaveBtn = document.getElementById('custom-action-save-btn');
     customActionCancelBtn = document.getElementById('custom-action-cancel-btn');
     customActionsList = document.getElementById('custom-actions-list');
+    customActionsSearchInput = document.getElementById('custom-actions-search');
     addCustomActionBtn = document.getElementById('add-custom-action-btn');
     actionSequenceList = document.getElementById('action-sequence-list');
     actionSequenceWarning = document.getElementById('action-sequence-warning');
@@ -1999,10 +2035,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     addCustomActionBtn.addEventListener('click', () => showCustomActionForm());
     customActionSaveBtn.addEventListener('click', onSaveCustomAction);
     customActionCancelBtn.addEventListener('click', hideCustomActionForm);
+    customActionTriggerInput.addEventListener('input', validateAndApplyActionFormState);
+    if (customActionAliasesInput) customActionAliasesInput.addEventListener('input', validateAndApplyActionFormState);
+    if (customActionMatchMode) customActionMatchMode.addEventListener('change', validateAndApplyActionFormState);
+    if (customActionsSearchInput) customActionsSearchInput.addEventListener('input', () => renderCustomActions());
     document.getElementById('add-action-to-sequence-btn').addEventListener('click', () => {
         const currentActions = getCurrentActionsFromForm();
-        const newAction = { type: 'open_app', value: '' };
-        renderActionSequenceUI([...currentActions, newAction]);
+        if (currentActions.length >= CortanaCustomActions.MAX_ACTION_COUNT_PER_SEQUENCE) return;
+        const newAction = { type: currentActions.length === 0 ? 'speak' : 'open_app', value: '' };
+        renderActionSequenceUI([...currentActions, newAction], { index: currentActions.length, selector: '.action-item-value-input' });
         actionSequenceList.scrollTop = actionSequenceList.scrollHeight;
     });
 
@@ -3401,51 +3442,126 @@ async function loadAndApplySettings() {
     updateAIUI();
 }
 
+function describeActionStep(step) {
+    if (!step) return localize('Action');
+    if (step.type === 'wait' && step.value) return localize('Wait {seconds}s', { seconds: step.value });
+    if (step.type === 'cortana_command' && step.value) return localize('Command: {command}', { command: step.value });
+    return actionNames[step.type] || localize('Action');
+}
+
+function testCustomAction(item) {
+    if (!item || !Array.isArray(item.actions) || item.actions.length === 0) return;
+    closeSettings(true);
+    ++assistantRequestGeneration;
+    isBusy = true;
+    setStateActive();
+    clearTimeout(blurCleanupTimer);
+    webLinkContainer.style.display = 'none';
+    webLinkContainer.style.opacity = '0';
+    resultsDisplay.innerHTML = '';
+    playCue(requestSound);
+    executeActionSequence(item.actions);
+}
+
 function renderCustomActions() {
     customActionsList.innerHTML = '';
+    if (customActionsSearchInput) {
+        customActionsSearchInput.hidden = customActions.length < 4;
+        if (customActions.length < 4) customActionsSearchInput.value = '';
+    }
+    const filter = (customActionsSearchInput?.value || '').trim().toLowerCase();
+    const visibleItems = customActions
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => {
+            if (!filter) return true;
+            const phrases = CortanaCustomActions.getTriggers(item).join(' ').toLowerCase();
+            const steps = (item.actions || []).map(a => `${a.type} ${a.value || ''}`).join(' ').toLowerCase();
+            return phrases.includes(filter) || steps.includes(filter);
+        });
+
     if (customActions.length === 0) {
         const emptyMessage = document.createElement('p');
         emptyMessage.className = 'no-items-message';
         emptyMessage.textContent = localize('No custom actions yet.');
         customActionsList.appendChild(emptyMessage);
+    } else if (visibleItems.length === 0) {
+        const emptyMessage = document.createElement('p');
+        emptyMessage.className = 'no-items-message';
+        emptyMessage.textContent = localize('No custom actions match your filter.');
+        customActionsList.appendChild(emptyMessage);
     } else {
-        customActions.forEach((item, index) => {
+        visibleItems.forEach(({ item, index }) => {
+            const isDisabled = item.enabled === false;
             const itemContainer = document.createElement('div');
-            itemContainer.className = 'custom-action-list-item fade-in-item';
-    
+            itemContainer.className = 'custom-action-list-item fade-in-item' + (isDisabled ? ' is-disabled' : '');
+
             const textContainer = document.createElement('div');
             textContainer.className = 'custom-action-text-container';
-    
+
+            const headerLine = document.createElement('div');
+            headerLine.className = 'custom-action-header-line';
+
             const triggerSpan = document.createElement('span');
             triggerSpan.className = 'custom-action-trigger';
             triggerSpan.textContent = item.trigger;
-    
+            headerLine.appendChild(triggerSpan);
+
+            if (Array.isArray(item.aliases) && item.aliases.length > 0) {
+                const aliasBadge = document.createElement('span');
+                aliasBadge.className = 'custom-action-badge';
+                aliasBadge.textContent = `+${item.aliases.length}`;
+                aliasBadge.title = item.aliases.join(', ');
+                headerLine.appendChild(aliasBadge);
+            }
+            if (item.matchMode === 'exact') {
+                const exactBadge = document.createElement('span');
+                exactBadge.className = 'custom-action-badge';
+                exactBadge.textContent = localize('Exact');
+                headerLine.appendChild(exactBadge);
+            }
+            if (isDisabled) {
+                const disabledBadge = document.createElement('span');
+                disabledBadge.className = 'custom-action-badge';
+                disabledBadge.textContent = localize('Off');
+                headerLine.appendChild(disabledBadge);
+            }
+
             const summarySpan = document.createElement('span');
             summarySpan.className = 'custom-action-summary';
-            summarySpan.textContent = item.actions.map(a => actionNames[a.type] || localize('Action')).join(' → ');
-    
+            summarySpan.textContent = item.actions.map(describeActionStep).join(' → ');
+
             const actionsContainer = document.createElement('div');
             actionsContainer.className = 'custom-action-item-actions';
-    
+
+            const testBtn = document.createElement('button');
+            testBtn.type = 'button';
+            testBtn.textContent = localize('Test');
+            testBtn.className = 'reminder-action-btn';
+            testBtn.setAttribute('aria-label', localize('Test action: {trigger}', { trigger: item.trigger }));
+            testBtn.onclick = () => testCustomAction(item);
+
             const editBtn = document.createElement('button');
+            editBtn.type = 'button';
             editBtn.textContent = localize('Edit');
             editBtn.className = 'reminder-action-btn';
+            editBtn.setAttribute('aria-label', localize('Edit action: {trigger}', { trigger: item.trigger }));
             editBtn.onclick = () => showCustomActionForm({ index, data: item });
-    
+
             const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
             deleteBtn.textContent = localize('Delete');
             deleteBtn.className = 'reminder-action-btn delete';
             deleteBtn.setAttribute('aria-label', localize('Delete action: {trigger}', { trigger: item.trigger }));
-            editBtn.setAttribute('aria-label', localize('Edit action: {trigger}', { trigger: item.trigger }));
             deleteBtn.onclick = async () => {
                 deleteBtn.disabled = true;
                 const result = await saveCustomActions(customActions.filter(action => action !== item));
                 if (result.success) { renderCustomActions(); addCustomActionBtn.focus(); showSavedToast(); }
                 else { deleteBtn.disabled = false; showSettingsError(result.error); }
             };
-    
-            textContainer.appendChild(triggerSpan);
+
+            textContainer.appendChild(headerLine);
             textContainer.appendChild(summarySpan);
+            actionsContainer.appendChild(testBtn);
             actionsContainer.appendChild(editBtn);
             actionsContainer.appendChild(deleteBtn);
             itemContainer.appendChild(textContainer);
@@ -3453,21 +3569,30 @@ function renderCustomActions() {
             customActionsList.appendChild(itemContainer);
         });
     }
+    addCustomActionBtn.disabled = customActions.length >= CortanaCustomActions.MAX_CUSTOM_ACTIONS;
 }
 
 function showCustomActionForm(options = {}) {
     const { index, data } = options;
     document.querySelector('.settings-main-content').style.display = 'none';
     customActionFormContainer.classList.add('visible');
-    
+
     if (data) {
         editingActionIndex = index;
-        customActionTriggerInput.value = data.trigger;
-        renderActionSequenceUI(data.actions);
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('Edit Custom Action');
+        customActionTriggerInput.value = data.trigger || '';
+        if (customActionAliasesInput) customActionAliasesInput.value = Array.isArray(data.aliases) ? data.aliases.join(', ') : '';
+        if (customActionMatchMode) customActionMatchMode.value = data.matchMode === 'exact' ? 'exact' : 'phrase';
+        if (customActionEnabledToggle) customActionEnabledToggle.checked = data.enabled !== false;
+        renderActionSequenceUI(data.actions || []);
     } else {
         editingActionIndex = null;
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('New Custom Action');
         customActionTriggerInput.value = '';
-        renderActionSequenceUI([]);
+        if (customActionAliasesInput) customActionAliasesInput.value = '';
+        if (customActionMatchMode) customActionMatchMode.value = 'phrase';
+        if (customActionEnabledToggle) customActionEnabledToggle.checked = true;
+        renderActionSequenceUI([{ type: 'speak', value: '' }]);
     }
     validateAndApplyActionFormState();
     customActionTriggerInput.focus();
@@ -3483,12 +3608,32 @@ function hideCustomActionForm() {
     addCustomActionBtn.focus({ preventScroll: true });
 }
 
-async function onSaveCustomAction() {
+function buildCustomActionFromForm() {
     const trigger = customActionTriggerInput.value.trim();
+    const aliases = customActionAliasesInput
+        ? CortanaCustomActions.parseAliasesInput(customActionAliasesInput.value, trigger)
+        : [];
+    const matchMode = customActionMatchMode?.value === 'exact' ? 'exact' : 'phrase';
+    const enabled = customActionEnabledToggle ? customActionEnabledToggle.checked : true;
     const actions = getCurrentActionsFromForm();
-    if (!trigger || actions.length === 0 || customActionSaveBtn.disabled) return;
+    const draft = { trigger, actions };
+    if (aliases.length > 0) draft.aliases = aliases;
+    if (matchMode === 'exact') draft.matchMode = 'exact';
+    if (!enabled) draft.enabled = false;
+    return draft;
+}
+
+async function onSaveCustomAction() {
+    if (customActionSaveBtn.disabled) return;
+    const draft = buildCustomActionFromForm();
+    const check = CortanaCustomActions.validateAction(draft, localize);
+    if (!check.valid) {
+        actionSequenceWarning.textContent = check.error;
+        actionSequenceWarning.style.display = 'block';
+        return;
+    }
+    const newAction = CortanaCustomActions.sanitizeActionForSave(draft);
     const next = customActions.slice();
-    const newAction = { trigger, actions };
     if (editingActionIndex !== null) next[editingActionIndex] = newAction;
     else next.push(newAction);
     // Keep the editable draft until persistence succeeds; prevent duplicate submissions.
@@ -3506,8 +3651,8 @@ async function onSaveCustomAction() {
     } finally {
         customActionFormContainer.inert = false;
         settingsBackBtn.disabled = false;
-        customActionSaveBtn.disabled = false;
         customActionSaveBtn.textContent = localize('Save');
+        validateAndApplyActionFormState();
     }
 }
 
@@ -3960,10 +4105,10 @@ function displayAndSpeak(text, callback, options = {}, isError = false) {
         playCue(errorSound, { rewind: false, isCurrent: current });
         setTimeout(handleErrorEnd, 2500);
     } else {
-        if (options.specialAnimation && anim.skin !== 'miantuan') {
-            const specialIndex = SPECIAL_ANIMATIONS.findIndex(item => item.name === options.specialAnimation);
-            if (specialIndex !== -1) anim.playSpecial(specialIndex);
-            else anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
+        if (options.specialAnimation) {
+            Promise.resolve(anim.playNamedSpecial(options.specialAnimation)).then(played => {
+                if (!played && current()) anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
+            });
         } else {
             anim.goToState(options.animationState || AnimationState.SPEAKING_BEGIN);
         }
@@ -5863,6 +6008,10 @@ async function dismissClockAlert(kind, label, fallback) {
     const status = await ipcRenderer.invoke('dismiss-clock-alert', ...args).catch(() => 'failed');
     if (generation !== assistantRequestGeneration) return;
     if (status === 'none' && fallback) return fallback();
+    if (status === 'cancelled') {
+        displayAndSpeak(localize('Timer cancelled.'), onActionFinished, { evaPrompt: 'cancelTimer' });
+        return;
+    }
     const message = status === 'alarm' ? localize('Alarm dismissed.') :
         status === 'timer' ? localize('Timer dismissed.') :
         status === 'none' ? localize("I can't see a matching Windows Clock alert.") :
@@ -6380,18 +6529,8 @@ function matchBuiltIn(query) {
 
 // Helper function to check if a command text would match any command handler
 function wouldCommandMatch(text) {
-    const lowerText = text.toLowerCase();
-    
-    // Check if it matches any custom action
-    const customAction = customActions.find(a => {
-        if (!a.trigger) return false;
-        const triggerLower = a.trigger.toLowerCase();
-        if (lowerText === triggerLower) return true;
-        const regex = new RegExp(`\\b${triggerLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
-        return regex.test(lowerText);
-    });
-    if (customAction) return true;
-    
+    if (CortanaCustomActions.matchCustomAction(customActions, text)) return true;
+
     const { matchedSkill, matchedCommand } = matchBuiltIn(text);
     return !!(matchedSkill || matchedCommand);
 }
@@ -6556,18 +6695,7 @@ function processQuery(query) {
     webLinkContainer.style.display = 'none';
     webLinkContainer.style.opacity = '0';
     resultsDisplay.innerHTML = '';
-    const lowerCaseQuery = query.toLowerCase();
-
-    // Check for custom actions with exact match or word boundary matching
-    // This prevents false triggers (e.g., "open chrome" won't trigger a "chrome" custom action)
-    const customAction = customActions.find(a => {
-        if (!a.trigger) return false;
-        const triggerLower = a.trigger.toLowerCase();
-        if (lowerCaseQuery === triggerLower) return true;
-        // Check if trigger appears as a complete word/phrase
-        const regex = new RegExp(`\\b${triggerLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
-        return regex.test(lowerCaseQuery);
-    });
+    const customAction = CortanaCustomActions.matchCustomAction(customActions, query);
     if (customAction && customAction.actions.length > 0) {
         executeActionSequence(customAction.actions);
         return;
@@ -6633,9 +6761,10 @@ function onSearch() {
 
 async function executeActionSequence(actions) {
     const generation = assistantRequestGeneration;
-    for (const action of actions) {
+    let builtInHandledCompletion = false;
+    for (let i = 0; i < actions.length; i++) {
+        const action = actions[i];
         if (generation !== assistantRequestGeneration) return;
-        // Validate action has required fields
         if (!action || !action.type || !action.value) {
             console.warn('Skipping invalid action:', action);
             continue;
@@ -6643,6 +6772,7 @@ async function executeActionSequence(actions) {
         try {
             switch (action.type) {
                 case 'speak':
+                    builtInHandledCompletion = false;
                     await new Promise(resolve => {
                         displayAndSpeak(action.value, resolve, {}, false);
                     });
@@ -6655,7 +6785,8 @@ async function executeActionSequence(actions) {
                     break;
                 case 'play_sound':
                     await new Promise((resolve, reject) => {
-                        const audio = new Audio(path.isAbsolute(action.value) ? window.cortana.fileUrl(action.value) : action.value);
+                        const soundPath = path.isAbsolute(action.value) ? action.value : path.join(appRoot, action.value);
+                        const audio = new Audio(window.cortana.fileUrl(soundPath));
                         const cleanup = () => {
                             audio.onended = null;
                             audio.onerror = null;
@@ -6673,14 +6804,52 @@ async function executeActionSequence(actions) {
                             .catch(error => { cleanup(); reject(error); });
                     });
                     break;
-                case 'run_command':
-                    if (!(await ipcRenderer.invoke('run-action-command', action.value)).success) throw new Error('Could not run action command');
+                case 'run_command': {
+                    const result = await ipcRenderer.invoke('run-action-command', action.value);
+                    if (!result?.success) throw new Error(result?.error || 'Could not run action command');
                     break;
+                }
+                case 'wait': {
+                    const seconds = CortanaCustomActions.parseWaitSeconds(action.value);
+                    if (seconds === null) throw new Error('Invalid wait duration');
+                    await new Promise(resolve => {
+                        const started = Date.now();
+                        const durationMs = Math.round(seconds * 1000);
+                        const tick = () => {
+                            if (generation !== assistantRequestGeneration || Date.now() - started >= durationMs) {
+                                resolve();
+                                return;
+                            }
+                            setTimeout(tick, Math.min(100, durationMs - (Date.now() - started)));
+                        };
+                        setTimeout(tick, Math.min(100, durationMs));
+                    });
+                    break;
+                }
+                case 'cortana_command': {
+                    const { matchedSkill, matchedCommand, text, localClock } = matchBuiltIn(action.value);
+                    const isFinal = i === actions.length - 1;
+                    if (matchedSkill) {
+                        builtInHandledCompletion = isFinal;
+                        await executeAssistantSkill(matchedSkill);
+                    } else if (matchedCommand) {
+                        builtInHandledCompletion = isFinal;
+                        await matchedCommand.handler(
+                            text.match(matchedCommand.regex),
+                            text,
+                            matchedCommand.clockCreation && useWindowsClock && !localClock && !isLinux
+                        );
+                    } else {
+                        throw new Error('Built-in command not recognized');
+                    }
+                    if (!isFinal && generation === assistantRequestGeneration) isBusy = true;
+                    break;
+                }
             }
         } catch (error) {
             if (generation !== assistantRequestGeneration) return;
             console.error(`Error executing action ${action.type}:`, error);
-            const step = actions.indexOf(action) + 1;
+            const step = i + 1;
             displayAndSpeak(actionNames[action.type]
                 ? localize("I couldn't finish step {step}: {action}. Check this action in Settings.", { step, action: actionNames[action.type] })
                 : localize("I couldn't finish step {step}: the action. Check this action in Settings.", { step }), onActionFinished, {}, true);
@@ -6688,22 +6857,30 @@ async function executeActionSequence(actions) {
         }
     }
     if (generation !== assistantRequestGeneration) return;
-    onActionFinished();
+    if (!builtInHandledCompletion) onActionFinished();
 }
 
-const actionNames = { speak: localize('Say something'), open_app: localize('Open an app or file'), open_url: localize('Open a website'), play_sound: localize('Play a sound'), run_command: localize('Run a command') };
+const actionNames = {
+    speak: localize('Say something'),
+    open_app: localize('Open an app or file'),
+    open_url: localize('Open a website'),
+    play_sound: localize('Play a sound'),
+    run_command: localize('Run a command'),
+    wait: localize('Wait'),
+    cortana_command: localize('Run a Cortana command'),
+};
 
 function renderActionSequenceUI(actions, focus) {
     // Rebuilding removes the focused control; restore focus to its replacement.
     const hadFocus = actionSequenceList.contains(document.activeElement);
     actionSequenceList.innerHTML = '';
-    
+
     actions.forEach((action, index) => {
         const isLastItem = index === actions.length - 1;
         const actionItem = createActionItemUI(action, index, isLastItem);
         actionSequenceList.appendChild(actionItem);
     });
-    
+
     validateAndApplyActionFormState();
     if (focus && hadFocus) (actionSequenceList.children[focus.index]?.querySelector(focus.selector) || document.getElementById('add-action-to-sequence-btn'))?.focus();
 }
@@ -6715,16 +6892,17 @@ function createActionItemUI(action, index, isLastItem) {
 
     const header = document.createElement('div');
     header.className = 'action-item-header';
-    
+
     const label = document.createElement('span');
     label.className = 'action-item-label';
     label.textContent = localize('Step {step}', { step: index + 1 });
 
     const controls = document.createElement('div');
     controls.className = 'action-item-controls';
-    
+
     if (index > 0) {
         const upBtn = document.createElement('button');
+        upBtn.type = 'button';
         upBtn.innerHTML = '&#xE70E;';
         upBtn.className = 'action-move-up';
         upBtn.setAttribute('aria-label', localize('Move step {step} up', { step: index + 1 }));
@@ -6734,6 +6912,7 @@ function createActionItemUI(action, index, isLastItem) {
 
     if (!isLastItem) {
         const downBtn = document.createElement('button');
+        downBtn.type = 'button';
         downBtn.innerHTML = '&#xE70D;';
         downBtn.className = 'action-move-down';
         downBtn.setAttribute('aria-label', localize('Move step {step} down', { step: index + 1 }));
@@ -6742,76 +6921,104 @@ function createActionItemUI(action, index, isLastItem) {
     }
 
     const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
     deleteBtn.innerHTML = '&#xE74D;';
     deleteBtn.setAttribute('aria-label', localize('Delete step {step}', { step: index + 1 }));
     deleteBtn.className = 'delete';
     deleteBtn.onclick = () => removeAction(index);
     controls.appendChild(deleteBtn);
-    
+
     header.appendChild(label);
     header.appendChild(controls);
 
     const body = document.createElement('div');
     body.className = 'action-item-body';
 
+    const primaryRow = document.createElement('div');
+    primaryRow.className = 'action-item-primary-row';
+
     const typeSelect = document.createElement('select');
     typeSelect.className = 'action-item-type-select';
-    const types = {
-        ...actionNames
-    };
-
-    // Keep a moved Say something step's type so validation can reject its position.
-    if (index > 0 && action.type !== 'speak') {
-        delete types.speak;
-    }
-
-    for (const [value, text] of Object.entries(types)) {
+    for (const [value, text] of Object.entries(actionNames)) {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = text;
         if (value === action.type) option.selected = true;
         typeSelect.appendChild(option);
     }
+    typeSelect.setAttribute('aria-label', localize('Action for step {step}', { step: index + 1 }));
     typeSelect.onchange = () => {
         const actions = getCurrentActionsFromForm();
+        if (actions[index].type === 'wait' && !actions[index].value) actions[index].value = '2';
         renderActionSequenceUI(actions, { index, selector: '.action-item-type-select' });
     };
+    primaryRow.appendChild(typeSelect);
 
     const valueInput = document.createElement('input');
-    valueInput.type = 'text';
+    valueInput.type = action.type === 'wait' ? 'number' : 'text';
+    if (action.type === 'wait') {
+        valueInput.min = '0.5';
+        valueInput.max = '60';
+        valueInput.step = '0.5';
+    }
     valueInput.className = 'action-item-value-input';
     valueInput.value = action.value || '';
-    valueInput.placeholder = ({ speak: localize('What should Cortana say?'), open_app: localize('Choose an app or file...'), open_url: 'https://example.com', play_sound: localize('Choose a sound file...'), run_command: localize('Command to run') })[action.type];
-    valueInput.setAttribute('aria-label', localize('Step {step}: {action}', { step: index + 1, action: actionNames[action.type] }));
-    typeSelect.setAttribute('aria-label', localize('Action for step {step}', { step: index + 1 }));
+    valueInput.placeholder = ({
+        speak: localize('What should Cortana say?'),
+        open_app: localize('Choose an app or file...'),
+        open_url: 'https://example.com',
+        play_sound: localize('Choose a sound file...'),
+        run_command: localize('Command to run'),
+        wait: '2',
+        cortana_command: localize('e.g., set timer for 25 minutes'),
+    })[action.type] || '';
+    valueInput.setAttribute('aria-label', localize('Step {step}: {action}', { step: index + 1, action: actionNames[action.type] || localize('Action') }));
     valueInput.oninput = validateAndApplyActionFormState;
+    primaryRow.appendChild(valueInput);
 
-    body.appendChild(typeSelect);
-    body.appendChild(valueInput);
-    
+    if (action.type === 'wait') {
+        const unit = document.createElement('span');
+        unit.className = 'action-wait-unit';
+        unit.textContent = localize('sec');
+        primaryRow.appendChild(unit);
+    }
+
     if (action.type === 'open_app' || action.type === 'play_sound') {
         const browseBtn = document.createElement('button');
+        browseBtn.type = 'button';
         browseBtn.textContent = '...';
-        browseBtn.setAttribute('aria-label', action.type === 'play_sound' ? localize('Browse for a sound for step {step}', { step: index + 1 }) : localize('Browse for an app or file for step {step}', { step: index + 1 }));
+        browseBtn.setAttribute('aria-label', action.type === 'play_sound'
+            ? localize('Browse for a sound for step {step}', { step: index + 1 })
+            : localize('Browse for an app or file for step {step}', { step: index + 1 }));
         browseBtn.className = 'action-item-browse-btn';
         browseBtn.onclick = async () => {
             let filters = [];
             if (action.type === 'open_app') {
-                filters = [{ name: localize('Applications'), extensions: ['exe', 'lnk'] }];
+                filters = isLinux
+                    ? [{ name: localize('All Files'), extensions: ['*'] }]
+                    : [
+                        { name: localize('Applications'), extensions: ['exe', 'lnk', 'bat', 'cmd', 'ps1'] },
+                        { name: localize('All Files'), extensions: ['*'] },
+                    ];
             } else if (action.type === 'play_sound') {
-                filters = [{ name: localize('Audio Files'), extensions: ['mp3', 'wav', 'ogg'] }];
+                filters = [
+                    { name: localize('Audio Files'), extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac'] },
+                    { name: localize('All Files'), extensions: ['*'] },
+                ];
             }
-            const result = await ipcRenderer.invoke('show-open-dialog', { 
+            const result = await ipcRenderer.invoke('show-open-dialog', {
                 properties: ['openFile'],
-                filters: filters
+                filters,
             });
             if (!result.canceled && result.filePaths.length > 0) {
                 valueInput.value = result.filePaths[0];
                 validateAndApplyActionFormState();
             }
         };
-        body.appendChild(browseBtn);
+        primaryRow.appendChild(browseBtn);
     }
+
+    body.appendChild(primaryRow);
 
     if (action.type === 'run_command') {
         const runCommandWarning = document.createElement('span');
@@ -6824,50 +7031,27 @@ function createActionItemUI(action, index, isLastItem) {
         body.appendChild(runCommandWarning);
     }
 
+    const stepHint = document.createElement('p');
+    stepHint.className = 'action-step-hint';
+    stepHint.hidden = true;
+    body.appendChild(stepHint);
+
+    const stepError = document.createElement('p');
+    stepError.className = 'action-step-error';
+    stepError.hidden = true;
+    body.appendChild(stepError);
+
     itemDiv.appendChild(header);
     itemDiv.appendChild(body);
     return itemDiv;
 }
 
-function sanitizeActionValue(type, value) {
-    if (typeof value !== 'string') return '';
-    const trimmed = value.trim();
-    
-    switch (type) {
-        case 'speak':
-            // Limit speech text length and remove potentially harmful characters
-            return trimmed.slice(0, 5000);
-        case 'open_url':
-            // Validate URL
-            try {
-                const url = new URL(trimmed);
-                if (['http:', 'https:'].includes(url.protocol)) {
-                    return url.toString();
-                }
-            } catch (_) {}
-            return '';
-        case 'open_app':
-        case 'play_sound':
-            // Paths are opened directly, never through a shell, so '&' and '%' are valid file-name characters.
-            return trimmed.slice(0, 4096);
-        case 'run_command':
-            // Limit command length and remove dangerous characters
-            return trimmed.slice(0, 4096).replace(/[\x00-\x1F\x7F]/g, '');
-        default:
-            return trimmed.slice(0, 4096);
-    }
-}
-
 function getCurrentActionsFromForm() {
     const actionItems = actionSequenceList.querySelectorAll('.action-item');
-    return Array.from(actionItems).map(item => {
-        const type = item.querySelector('.action-item-type-select').value;
-        const rawValue = item.querySelector('.action-item-value-input').value;
-        return {
-            type,
-            value: sanitizeActionValue(type, rawValue)
-        };
-    });
+    return Array.from(actionItems).map(item => ({
+        type: item.querySelector('.action-item-type-select').value,
+        value: item.querySelector('.action-item-value-input')?.value || '',
+    }));
 }
 
 function moveAction(index, direction) {
@@ -7058,23 +7242,78 @@ function currentAlertCommand(query) {
 function validateAndApplyActionFormState() {
     const actions = getCurrentActionsFromForm();
     const triggerText = customActionTriggerInput.value.trim();
+    const aliases = typeof customActionAliasesInput !== 'undefined' && customActionAliasesInput
+        ? CortanaCustomActions.parseAliasesInput(customActionAliasesInput.value, triggerText)
+        : [];
+    const matchMode = typeof customActionMatchMode !== 'undefined' && customActionMatchMode?.value === 'exact' ? 'exact' : 'phrase';
+
     let isValid = true;
     let warningMessage = '';
 
-    const speakActionIndex = actions.findIndex(a => a.type === 'speak');
-    if (speakActionIndex > 0) {
+    const items = actionSequenceList.querySelectorAll('.action-item');
+    actions.forEach((step, idx) => {
+        const check = CortanaCustomActions.validateStep(step, localize);
+        const errEl = items[idx]?.querySelector('.action-step-error');
+        const showInline = !check.valid && step.value.trim() !== '';
+        if (errEl) {
+            errEl.textContent = showInline ? check.error : '';
+            errEl.hidden = !showInline;
+        }
+        const hintEl = items[idx]?.querySelector('.action-step-hint');
+        if (hintEl) {
+            let hintText = '';
+            if (check.valid && step.type === 'cortana_command' && typeof matchBuiltIn === 'function') {
+                const { matchedSkill, matchedCommand } = matchBuiltIn(step.value);
+                if (!matchedSkill && !matchedCommand) {
+                    hintText = localize("Cortana doesn't recognize this built-in command yet. Try phrasing like \"mute\" or \"set timer for 25 minutes\".");
+                }
+            }
+            hintEl.textContent = hintText;
+            hintEl.hidden = !hintText;
+        }
+        if (!check.valid) {
+            isValid = false;
+            if (!warningMessage) warningMessage = check.error;
+        }
+    });
+
+    if (!actions.length) {
         isValid = false;
-        warningMessage = localize('"{action}" can only be the first step.', { action: actionNames.speak });
+        warningMessage = localize('Add a step for Cortana to carry out.');
+    } else if (actions.length > CortanaCustomActions.MAX_ACTION_COUNT_PER_SEQUENCE) {
+        isValid = false;
+        warningMessage = localize('Each custom action can have up to 20 steps.');
     }
 
-    if (!actions.length) { isValid = false; warningMessage = localize('Add a step for Cortana to carry out.'); }
-    if (actions.some(a => !a.value.trim())) {
+    if (aliases.length > CortanaCustomActions.MAX_ALIASES) {
         isValid = false;
-        if (!warningMessage) warningMessage = localize('Fill in each step before saving.');
+        warningMessage = localize('You can add up to 10 alternate phrases.');
     }
 
     if (!triggerText) {
         isValid = false;
+    } else if (triggerText.length > CortanaCustomActions.MAX_TRIGGER_LENGTH || CortanaCustomActions.hasControlChars(triggerText)) {
+        isValid = false;
+        warningMessage = localize('Trigger phrases can be up to 256 characters.');
+    }
+
+    if (typeof customActionTriggerHint !== 'undefined' && customActionTriggerHint) {
+        let hint = '';
+        if (triggerText && typeof customActions !== 'undefined' && Array.isArray(customActions)) {
+            const others = customActions.filter((_, idx) => idx !== (typeof editingActionIndex === 'number' ? editingActionIndex : -1));
+            const allNewPhrases = [triggerText, ...aliases].map(p => p.toLowerCase());
+            const dup = others.find(other => CortanaCustomActions.getTriggers(other).some(p => allNewPhrases.includes(p.toLowerCase())));
+            if (dup) {
+                hint = localize('Another custom action already uses "{trigger}".', { trigger: dup.trigger });
+            } else if (typeof matchBuiltIn === 'function') {
+                const { matchedSkill, matchedCommand } = matchBuiltIn(triggerText);
+                if (matchedSkill || matchedCommand) {
+                    hint = localize('Note: this phrase will override a built-in Cortana command.');
+                }
+            }
+        }
+        customActionTriggerHint.textContent = hint;
+        customActionTriggerHint.hidden = !hint;
     }
 
     customActionSaveBtn.disabled = !isValid;
@@ -7083,7 +7322,7 @@ function validateAndApplyActionFormState() {
 
     const addStepButton = document.getElementById('add-action-to-sequence-btn');
     if (addStepButton) {
-        addStepButton.disabled = false;
+        addStepButton.disabled = actions.length >= CortanaCustomActions.MAX_ACTION_COUNT_PER_SEQUENCE;
     }
 }
 
