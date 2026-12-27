@@ -23,6 +23,7 @@ function hasControlChars(str) {
 const isLinux = process.platform === 'linux';
 const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath() : undefined;
 const CortanaI18n = require('./lib/i18n');
+const CortanaCustomActions = require('./lib/custom-actions');
 const { isEva } = require('./lib/voice-policy');
 const { renderEva } = require('./lib/eva-audio');
 const { localize, plural } = CortanaI18n;
@@ -798,9 +799,7 @@ function validateSettingValue(key, value) {
   if (['classicWidth', 'classicHeight'].includes(key) && (!Number.isInteger(value) || value < 0 || value > 16384)) return false;
   if (typeof DEFAULT_SETTINGS[key] === 'boolean' && typeof value !== 'boolean') return false;
   if (key === 'assistantHotkey' && (typeof value !== 'string' || value.length > 128 || /[\r\n\0]/.test(value))) return false;
-  if (key === 'customActions') return Array.isArray(value) && value.length <= 50 && value.every(action =>
-    action && typeof action.trigger === 'string' && action.trigger.length <= 256 && Array.isArray(action.actions) &&
-    action.actions.length <= 20 && action.actions.every(step => step && ['speak', 'open_app', 'open_url', 'play_sound', 'run_command'].includes(step.type) && typeof step.value === 'string' && step.value.length <= 4096));
+  if (key === 'customActions') return CortanaCustomActions.validateActions(value).valid;
   if (key === 'everythingPort' && (!Number.isInteger(value) || value < 1 || value > 65535)) return false;
   if (['pitch', 'rate'].includes(key) && !Number.isFinite(value)) return false;
   if (key === 'themeColor' && (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value))) return false;
@@ -2131,84 +2130,17 @@ function registerIpcHandlers() {
     return applyBounds(display.bounds, workArea, request?.width, request?.height, Boolean(request?.commit));
   });
 
-  const MAX_CUSTOM_ACTIONS = 50;
-const MAX_TRIGGER_LENGTH = 256;
-const MAX_ACTION_COUNT_PER_SEQUENCE = 20;
-const VALID_ACTION_TYPES = new Set(['speak', 'open_app', 'open_url', 'play_sound', 'run_command']);
-
-// A single executable step inside a custom action sequence.
-// Shape: { type, value }
-function validateActionStep(step) {
-  if (typeof step !== 'object' || step === null || Array.isArray(step)) return false;
-
-  const allowedKeys = new Set(['type', 'value']);
-  for (const key of Object.keys(step)) {
-    if (!allowedKeys.has(key)) return false;
-  }
-
-  if (typeof step.type !== 'string') return false;
-  if (!VALID_ACTION_TYPES.has(step.type)) return false;
-  if (typeof step.value !== 'string' || !step.value.trim()) return false;
-
-  if (step.type === 'open_url') {
-    if (!validateExternalUrl(step.value)) return false;
-  } else if (step.type === 'open_app' || step.type === 'play_sound') {
-    // Paths go to shell.openPath/gio or a file URL, never a shell, so only open-action-path's rules apply.
-    if (step.value.length > 4096) return false;
-    if (hasControlChars(step.value)) return false;
-  } else if (step.type === 'run_command') {
-    if (step.value.length > 4096) return false;
-    if (hasControlChars(step.value)) return false;
-  } else if (step.type === 'speak') {
-    if (step.value.length > 4096) return false;
-    if (hasControlChars(step.value)) return false;
-  }
-
-  return true;
-}
-
-// A single user-defined custom action.
-// Shape: { trigger, actions: [ActionStep] }
-function validateCustomAction(customAction) {
-  if (typeof customAction !== 'object' || customAction === null || Array.isArray(customAction)) return false;
-
-  const allowedKeys = new Set(['trigger', 'actions']);
-  for (const key of Object.keys(customAction)) {
-    if (!allowedKeys.has(key)) return false;
-  }
-
-  if (typeof customAction.trigger !== 'string') return false;
-  if (customAction.trigger.trim().length === 0) return false;
-  if (customAction.trigger.length > MAX_TRIGGER_LENGTH) return false;
-  if (hasControlChars(customAction.trigger)) return false;
-
-  if (!Array.isArray(customAction.actions)) return false;
-  if (customAction.actions.length === 0) return false;
-  if (customAction.actions.length > MAX_ACTION_COUNT_PER_SEQUENCE) return false;
-
-  for (const step of customAction.actions) {
-    if (!validateActionStep(step)) return false;
-  }
-
-  return true;
-}
-
 function validateCustomActions(actions) {
-  if (!Array.isArray(actions)) return false;
-  if (actions.length === 0) return true;
-  if (actions.length > MAX_CUSTOM_ACTIONS) return false;
-
-  for (const action of actions) {
-    if (!validateCustomAction(action)) return false;
-  }
-  return true;
+  return CortanaCustomActions.validateActions(actions, localize);
 }
 
 ipcMain.handle("set-custom-actions", async (event, actions) => {
-    if (!validateCustomActions(actions)) {
-      return { success: false, error: localize('Invalid custom actions format.') };
+    const check = validateCustomActions(actions);
+    if (!check.valid) {
+      return { success: false, error: check.error || localize('Invalid custom actions format.') };
     }
-    return await saveSettings({ customActions: actions });
+    const cleaned = actions.map(CortanaCustomActions.sanitizeActionForSave);
+    return await saveSettings({ customActions: cleaned });
   });
 
   ipcMain.handle('reset-all-settings', () => mutateReminders(async () => {

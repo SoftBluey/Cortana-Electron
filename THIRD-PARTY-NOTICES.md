@@ -20,7 +20,7 @@ These versions are from the Windows x64 application payload and lockfile. The 25
 
 | Shipped packages | Declared license |
 | --- | --- |
-| @microsoft/dynwinrt 0.1.0-preview.26 (Leilei Zhang and Xiang Hong), gifuct-js 2.1.2, node-edge-tts 1.2.12 (SchneeHertz), ws 8.23.4 | MIT |
+| @microsoft/dynwinrt 0.1.0-preview.27 (Leilei Zhang and Xiang Hong), gifuct-js 2.1.2, node-edge-tts 1.2.12 (SchneeHertz), ws 8.23.4 | MIT |
 | city-timezones 1.3.4 (Kevin Roberts) | MIT in package metadata. See `third-party-licenses/city-timezones-MIT.txt`. The origin and separate rights in `data/cityMap.json` are unconfirmed. |
 | agent-base 7.1.4, ansi-regex 5.0.1, ansi-styles 4.3.0, color-convert 2.0.1, color-name 1.1.4, debug 4.4.3, emoji-regex 8.0.0, escalade 3.2.0, https-proxy-agent 7.0.6, is-fullwidth-code-point 3.0.0, js-binary-schema-parser 2.0.3, ms 2.1.3, require-directory 2.1.1, string-width 4.2.3, strip-ansi 6.0.1, wrap-ansi 7.0.0, yargs 17.7.3 | MIT |
 | cliui 8.0.1, get-caller-file 2.0.5, y18n 5.0.8, yargs-parser 21.1.1 | ISC |

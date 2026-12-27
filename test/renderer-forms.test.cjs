@@ -41,7 +41,10 @@ function createDom(ids = []) {
 
 function loadActionForm() {
   const { document, byId, Element } = createDom(['add-action-to-sequence-btn']);
-  const context = vm.createContext({ URL, document, ipcRenderer: {}, localize, plural });
+  const context = vm.createContext({
+    URL, document, ipcRenderer: {}, localize, plural, isLinux: false,
+    CortanaCustomActions: require('../lib/custom-actions'),
+  });
   context.actionSequenceList = document.body.appendChild(new Element('div'));
   context.customActionTriggerInput = new Element('input');
   context.customActionTriggerInput.value = 'good morning';
@@ -55,20 +58,24 @@ function types(form) {
   return form.run('JSON.stringify(getCurrentActionsFromForm().map(action => action.type))');
 }
 
-test('moving a Say something step keeps its type so the first-step rule still blocks saving', () => {
+test('Say something works at any step position and partial URLs are not wiped while reordering', () => {
   const form = loadActionForm();
   form.run("renderActionSequenceUI([{ type: 'speak', value: 'Good morning' }, { type: 'open_url', value: 'https://example.com/' }])");
   assert.equal(form.context.customActionSaveBtn.disabled, false);
   form.run('moveAction(0, 1)');
   assert.equal(types(form), JSON.stringify(['open_url', 'speak']));
-  assert.equal(form.context.customActionSaveBtn.disabled, true);
-  assert.equal(form.context.actionSequenceWarning.textContent, '"Say something" can only be the first step.');
-  form.run('moveAction(1, -1)');
-  assert.equal(types(form), JSON.stringify(['speak', 'open_url']));
   assert.equal(form.context.customActionSaveBtn.disabled, false);
-  // A later step that is not already Say something still does not offer it.
+  // Later steps also offer Say something.
   const later = form.steps()[1].querySelector('.action-item-type-select');
-  assert.equal(later.children.some(option => option.value === 'speak'), false);
+  assert.equal(later.children.some(option => option.value === 'speak'), true);
+
+  // Typing a partial URL does not get erased when reordering steps, and shows a clear validation message.
+  const urlInput = form.steps()[0].querySelector('.action-item-value-input');
+  urlInput.value = 'example.com';
+  form.run('moveAction(0, 1)');
+  assert.equal(form.steps()[1].querySelector('.action-item-value-input').value, 'example.com');
+  assert.equal(form.context.customActionSaveBtn.disabled, true);
+  assert.match(form.context.actionSequenceWarning.textContent, /http:\/\//i);
 });
 
 test('rebuilding the custom action steps keeps keyboard focus on the matching control', () => {

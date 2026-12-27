@@ -321,3 +321,26 @@ test('hop outside idle plays circle_hop directly and Miantuan stays on miantuan_
   assert.equal(miantuan.pending[1].file, 'miantuan_idle.gif');
   miantuan.pending[1].resolve();
 });
+
+test('Miantuan plays mapped special animations for easter egg commands and returns to idle', async () => {
+  const miantuan = manager();
+  miantuan.result.setSkin('miantuan');
+  const played = miantuan.result.playNamedSpecial('Clippy');
+  assert.equal(miantuan.pending[0].file, 'miantuan_wink.gif');
+  miantuan.pending[0].resolve();
+  assert.equal(await played, true);
+  miantuan.playback[0]();
+  assert.equal(miantuan.pending[1].file, 'miantuan_idle.gif');
+  miantuan.pending[1].resolve();
+
+  const marriage = miantuan.result.playNamedSpecial('Marriage');
+  assert.equal(miantuan.pending[2].file, 'miantuan_happy.gif');
+  miantuan.pending[2].resolve();
+  assert.equal(await marriage, true);
+
+  const ring = manager();
+  const clippy = ring.result.playNamedSpecial('Clippy');
+  assert.equal(ring.pending[0].file, 'clippy_start.gif');
+  ring.pending[0].resolve();
+  assert.equal(await clippy, true);
+});

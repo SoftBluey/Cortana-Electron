@@ -4,7 +4,8 @@ param(
     [long]$Deadline,
     [string]$EncodedLabel,
     [ValidatePattern('^[a-f0-9]{8}$')][string]$TimerId,
-    [switch]$RemoveFinished
+    [switch]$RemoveFinished,
+    [switch]$RemoveActive
 )
 $ErrorActionPreference = 'Stop'
 $package = Get-AppxPackage -Name Microsoft.WindowsAlarms
@@ -40,15 +41,20 @@ function Find-Card([switch]$IncludeTagged) {
     }
 }
 
-function Finished-Card {
-    # UI Automation reuses card IDs. Require the entire tagged name, the
-    # original duration and a reset Start button, including after entering edit.
+function Find-TaggedTimerCard {
     $cards = @($clock.FindAll('Descendants', [Windows.Automation.PropertyCondition]::new(
         [Windows.Automation.AutomationElement]::AutomationIdProperty, 'TimerViewGrid')) | Where-Object {
         [string]::Equals((Find-Control $_ 'TimerNameText').Current.Name, $label, [StringComparison]::Ordinal)
     })
     if ($cards.Count -ne 1) { return }
-    $card = $cards[0]
+    return $cards[0]
+}
+
+function Finished-Card {
+    # UI Automation reuses card IDs. Require the entire tagged name, the
+    # original duration and a reset Start button, including after entering edit.
+    $card = Find-TaggedTimerCard
+    if (!$card) { return }
     if ((Find-Control $card 'TimerPlayPauseButton').Current.Name -ne 'Start') { return }
     $duration = [TimeSpan]::ParseExact($Time, 'hh\:mm\:ss', $null)
     $parts = foreach ($unit in 'hour','minute','second') {
@@ -58,17 +64,51 @@ function Finished-Card {
     if ((Find-Control $card 'TimerValueText').Current.Name -eq ($parts -join ' ')) { return $card }
 }
 
+function Wait-Match($lookup, [int]$Attempts = 24) {
+    for ($i = 0; $i -lt $Attempts; $i++) {
+        $element = & $lookup
+        if ($element) { return $element }
+        Start-Sleep -Milliseconds 125
+    }
+}
+
 function Remove-FinishedTimer {
     if ($Kind -ne 'Timer' -or !$TimerId -or !$label.EndsWith(" [Cortana $TimerId]", [StringComparison]::Ordinal)) { return 'skipped' }
-    $edit = Find-Control $clock 'EditTimersButton'
-    if (!$edit -or !(Finished-Card)) { return 'skipped' }
+    $edit = Wait-Match { Find-Control $clock 'EditTimersButton' }
+    if (!$edit -or !(Wait-Match { Finished-Card })) { return 'skipped' }
     Invoke-Button $edit
     try {
         $null = Wait-Control { Find-Control $clock 'DoneButton' }
-        $card = Finished-Card
+        $card = Wait-Match { Finished-Card } 16
         if (!$card) { return 'skipped' }
         $delete = Find-Control $card 'DeleteButton'
-        if (!$delete.Current.IsEnabled -or $delete.Current.Name -ne 'Delete') { return 'skipped' }
+        if (!$delete -or !$delete.Current.IsEnabled -or $delete.Current.Name -ne 'Delete') { return 'skipped' }
+        Invoke-Button $delete
+        $null = Wait-Control { !(Find-Card) }
+        return 'removed'
+    } finally {
+        $done = Find-Control $clock 'DoneButton'
+        if ($done) { Invoke-Button $done }
+    }
+}
+
+function Remove-ActiveTimer {
+    if ($Kind -ne 'Timer' -or !$TimerId -or !$label.EndsWith(" [Cortana $TimerId]", [StringComparison]::Ordinal)) { return 'skipped' }
+    $edit = Wait-Match { Find-Control $clock 'EditTimersButton' }
+    $card = Wait-Match { Find-TaggedTimerCard }
+    if (!$edit -or !$card) { return 'skipped' }
+    $play = Find-Control $card 'TimerPlayPauseButton'
+    if ($play -and $play.Current.Name -match 'Pause') {
+        Invoke-Button $play
+        $null = Wait-Match { (Find-Control (Find-TaggedTimerCard) 'TimerPlayPauseButton').Current.Name -eq 'Start' } 16
+    }
+    Invoke-Button $edit
+    try {
+        $null = Wait-Control { Find-Control $clock 'DoneButton' }
+        $card = Wait-Match { Find-TaggedTimerCard } 16
+        if (!$card) { return 'skipped' }
+        $delete = Find-Control $card 'DeleteButton'
+        if (!$delete -or !$delete.Current.IsEnabled -or $delete.Current.Name -ne 'Delete') { return 'skipped' }
         Invoke-Button $delete
         $null = Wait-Control { !(Find-Card) }
         return 'removed'
@@ -187,7 +227,7 @@ public sealed class ClockWindow {
     }
 }
 '@
-$window = [ClockWindow]::new($package.PackageFamilyName + '!App', $RemoveFinished.IsPresent)
+$window = [ClockWindow]::new($package.PackageFamilyName + '!App', $false)
 if ($window.Handle -eq [IntPtr]::Zero) { return 'skipped' }
 try {
     $clock = Wait-Control {
@@ -202,6 +242,7 @@ try {
     $tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $add = Wait-Control { Find-Control $clock "Add${Kind}Button" }
     if ($RemoveFinished) { return Remove-FinishedTimer }
+    if ($RemoveActive) { return Remove-ActiveTimer }
     if ($label -and (Find-Card -IncludeTagged)) { return 'duplicate' }
     Invoke-Button $add
     $dialog = Wait-Control { Find-Control $clock 'EditFlyout' }
