@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cortana Electron — Classic Desktop Assistant for Windows &amp; Linux</title>
+  <meta name="description" content="Cortana Electron is a free, open-source recreation of classic Windows 10 Cortana for Windows and Linux, with offline speech, Notebook, reminders, timers, and optional AI." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <img class="brand-orb" src="/assets/cortana-ring-crimson.png" alt="" aria-hidden="true" />
+        <span>Cortana Electron</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#download">Download</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/SoftBluey/Cortana-Electron" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">Open-source desktop assistant</p>
+        <h1>Classic Cortana, brought back for Windows and Linux.</h1>
+        <p class="hero-lead">
+          Cortana Electron is a free, community-built recreation of early Windows 10 Cortana.
+          Use offline speech or typed commands, keep your Notebook, reminders, and timers on your PC,
+          and connect optional AI or web services only when you want them.
+        </p>
+        <div class="meta">
+          <span class="version" id="latest-version">Latest on GitHub</span>
+          <span>Windows 10 &amp; 11 x64</span>
+          <span>Linux x64</span>
+          <span>GPL-3.0</span>
+        </div>
+        <div class="actions">
+          <a class="btn" id="download-windows-btn" href="https://github.com/SoftBluey/Cortana-Electron/releases/latest">Download for Windows</a>
+          <a class="btn neutral" href="https://github.com/SoftBluey/Cortana-Electron/releases/latest">All Releases</a>
+          <a class="btn neutral" href="https://github.com/SoftBluey/Cortana-Electron" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+        <p class="subnote">
+          Independent community project by BlueySoft. Not affiliated with, endorsed by, or sponsored by Microsoft.
+        </p>
+      </div>
+
+      <div class="hero-orb">
+        <button type="button" class="orb-button" id="hero-orb-btn" title="Click Cortana to make her hop" aria-label="Cortana ring animation">
+          <canvas id="hero-orb-canvas" class="orb-canvas" width="240" height="280"></canvas>
+        </button>
+      </div>
+    </section>
+
+    <section class="wrap" id="features">
+      <p class="eyebrow">Features</p>
+      <h2>What it does</h2>
+      <p class="section-intro">Built to keep the speed, clarity, and warmth of early Cortana while running locally on modern desktops.</p>
+      <div class="grid-3">
+        <article class="card">
+          <h3>Offline Local Speech</h3>
+          <p>English speech recognition is bundled offline via sherpa-onnx with no cloud speech account needed. Add optional “Hey Cortana” wake listening and downloadable Spanish, German, French, Dutch, and Polish models.</p>
+        </article>
+        <article class="card">
+          <h3>Classic Windows 10 Feel</h3>
+          <p>Flat square controls, Segoe UI typography, transparent accent-tinted ring animations, docked corner panel or movable window mode, optional listening letters, and the Miantuan orb skin.</p>
+        </article>
+        <article class="card">
+          <h3>Notebook &amp; Reminders</h3>
+          <p>Keep notes, named lists, recurring reminders, multiple named timers, Collections, and My day locally on your computer—plus optional Windows 11 Clock integration.</p>
+        </article>
+        <article class="card">
+          <h3>Eva &amp; Flexible Voices</h3>
+          <p>Use Microsoft Edge neural voices or offline system voices. Windows US English bundles local Eva synthesis paired with authentic Windows 10 1607 assistant recordings.</p>
+        </article>
+        <article class="card">
+          <h3>Apps, Media &amp; Custom Actions</h3>
+          <p>Launch desktop apps, files, and Steam games, check weather or Now Playing, control volume and Bluetooth headsets, or create conditional multi-step Custom Actions.</p>
+        </article>
+        <article class="card">
+          <h3>Optional AI, Local by Default</h3>
+          <p>Built-in commands never require an AI account. Connect an OpenAI-compatible provider or a local Ollama/LM Studio server whenever you want open-ended replies.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap" id="screenshots">
+      <p class="eyebrow">Interface</p>
+      <h2>Screenshots</h2>
+      <p class="section-intro">Shown at the classic panel proportions. Accent colour follows your preference or your Windows theme.</p>
+      <div class="shots-row">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="/assets/cortana-home.jpg" width="392" height="640" alt="Cortana Electron Home screen" loading="lazy" />
+          </div>
+          <figcaption><strong>Home</strong>Classic ring, quick search filters, and voice input.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="/assets/cortana-notebook.jpg" width="392" height="640" alt="Cortana Electron Notebook" loading="lazy" />
+          </div>
+          <figcaption><strong>Notebook</strong>Organizer shortcuts, lists, reminders, and My day.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="/assets/cortana-collections.jpg" width="392" height="640" alt="Cortana Electron Collections" loading="lazy" />
+          </div>
+          <figcaption><strong>Collections</strong>Save books, links, notes, and item reminders locally.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap" id="download">
+      <p class="eyebrow">Get started</p>
+      <h2>Download &amp; About</h2>
+      <div class="grid-2">
+        <div class="box">
+          <div>
+            <h3>Download Cortana Electron</h3>
+            <p>
+              <strong>Windows 10 &amp; 11 (x64):</strong> Install using the Setup <code>.exe</code> from GitHub Releases.<br />
+              <strong>Linux (x64):</strong> Native <code>.deb</code>, <code>.rpm</code>, and portable <code>AppImage</code> packages with SHA-256 checksums.
+            </p>
+          </div>
+          <div class="actions" style="margin:0">
+            <a class="btn" href="https://github.com/SoftBluey/Cortana-Electron/releases/latest">GitHub Releases</a>
+            <a class="btn neutral" href="https://discord.gg/PenwDkZNtb" target="_blank" rel="noopener">DobiNet Discord</a>
+          </div>
+        </div>
+        <div class="box">
+          <div>
+            <h3>Why this project exists</h3>
+            <blockquote class="story-quote">
+              “As a kid, my Nana got me into tech. What was one thing she let me do? Talk to Cortana.
+              She had a whole microphone setup for Cortana. I miss those days, and I want Cortana back. (I love you Nana!)”
+            </blockquote>
+          </div>
+          <p>
+            Free and open source under GPL-3.0. Report issues on <a href="https://github.com/SoftBluey/Cortana-Electron/issues" target="_blank" rel="noopener">GitHub</a> or read the <a href="/privacy">Privacy Policy</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Cortana Electron · GPL-3.0 · BlueySoft</span>
+      <div class="footer-links">
+        <a href="https://github.com/SoftBluey/Cortana-Electron" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/SoftBluey/Cortana-Electron/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://discord.gg/PenwDkZNtb" target="_blank" rel="noopener">Discord</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -814,6 +814,47 @@
                     </label>
                   </div>
                   <p id="custom-action-trigger-hint" class="setting-hint custom-action-trigger-hint" hidden></p>
+                  <div class="custom-action-condition-block">
+                    <div class="custom-action-match-row">
+                      <label for="custom-action-condition-type" class="reminder-label-gray">Condition</label>
+                      <select id="custom-action-condition-type" class="custom-action-meta-select">
+                        <option value="">Always run</option>
+                        <option value="reminders_today_contain">Reminders today contain</option>
+                        <option value="reminders_today_not_contain">Reminders today do not contain</option>
+                        <option value="tasks_contain">Tasks or lists contain</option>
+                        <option value="tasks_not_contain">Tasks or lists do not contain</option>
+                        <option value="day_of_week">Day of week is</option>
+                        <option value="time_between">Time of day is between</option>
+                      </select>
+                    </div>
+                    <div id="custom-action-condition-fields" class="custom-action-condition-fields" hidden>
+                      <input
+                        type="text"
+                        id="custom-action-condition-value"
+                        class="custom-action-meta-input"
+                        placeholder="e.g., Bob"
+                        aria-label="Condition value"
+                      />
+                      <select id="custom-action-condition-day" class="custom-action-meta-select" aria-label="Day of week" hidden>
+                        <option value="weekdays">Weekdays (Mon–Fri)</option>
+                        <option value="weekend">Weekend (Sat–Sun)</option>
+                        <option value="monday">Monday</option>
+                        <option value="tuesday">Tuesday</option>
+                        <option value="wednesday">Wednesday</option>
+                        <option value="thursday">Thursday</option>
+                        <option value="friday">Friday</option>
+                        <option value="saturday">Saturday</option>
+                        <option value="sunday">Sunday</option>
+                      </select>
+                      <label for="custom-action-else-speak" class="reminder-label-gray">Otherwise, say... (optional)</label>
+                      <input
+                        type="text"
+                        id="custom-action-else-speak"
+                        class="custom-action-meta-input"
+                        placeholder="e.g., Bob looks busy today."
+                      />
+                    </div>
+                  </div>
                   <label class="reminder-label-gray" style="margin-top: 12px"
                     >Cortana will...</label
                   >

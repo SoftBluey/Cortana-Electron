@@ -3,7 +3,7 @@ Cortana Electron is an independent, community-developed desktop assistant for Wi
 
 This project is not affiliated with, endorsed by, or sponsored by Microsoft.
 
-[Download Cortana Electron](https://github.com/SoftBluey/Cortana-Electron/releases/latest)
+[Website](https://cortana.blueysoft.com) · [Download Cortana Electron](https://github.com/SoftBluey/Cortana-Electron/releases/latest) · [Privacy Policy](https://cortana.blueysoft.com/privacy)
 
 ## About The Project
 

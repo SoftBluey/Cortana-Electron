@@ -23,7 +23,7 @@ let ttsEngineSelect, edgeVoiceSelect, edgeVoiceContainer;
 let timeFormatSelect;
 let weatherUnitsSelect;
 let idleGreetingModeSelect, specificGreetingContainer, specificGreetingSelect, customGreetingContainer, customGreetingInput;
-let customActionFormContainer, customActionFormTitle, customActionTriggerInput, customActionAliasesInput, customActionMatchMode, customActionEnabledToggle, customActionTriggerHint, customActionSaveBtn, customActionCancelBtn, customActionsList, customActionsSearchInput, addCustomActionBtn, actionSequenceList, actionSequenceWarning;
+let customActionFormContainer, customActionFormTitle, customActionTriggerInput, customActionAliasesInput, customActionMatchMode, customActionEnabledToggle, customActionTriggerHint, customActionConditionType, customActionConditionFields, customActionConditionValue, customActionConditionDay, customActionElseSpeak, customActionSaveBtn, customActionCancelBtn, customActionsList, customActionsSearchInput, addCustomActionBtn, actionSequenceList, actionSequenceWarning;
 let aiToggle, openaiApiKeyInput, openaiApiKeyContainer;
 let aiModelInput, aiApiUrlInput, aiSystemPromptInput, aiPresetSelect, aiCustomFields, aiModelItem, aiApiUrlItem;
 let useAccentToggle;
@@ -1415,6 +1415,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     customActionMatchMode = document.getElementById('custom-action-match-mode');
     customActionEnabledToggle = document.getElementById('custom-action-enabled-toggle');
     customActionTriggerHint = document.getElementById('custom-action-trigger-hint');
+    customActionConditionType = document.getElementById('custom-action-condition-type');
+    customActionConditionFields = document.getElementById('custom-action-condition-fields');
+    customActionConditionValue = document.getElementById('custom-action-condition-value');
+    customActionConditionDay = document.getElementById('custom-action-condition-day');
+    customActionElseSpeak = document.getElementById('custom-action-else-speak');
     customActionSaveBtn = document.getElementById('custom-action-save-btn');
     customActionCancelBtn = document.getElementById('custom-action-cancel-btn');
     customActionsList = document.getElementById('custom-actions-list');
@@ -2038,6 +2043,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     customActionTriggerInput.addEventListener('input', validateAndApplyActionFormState);
     if (customActionAliasesInput) customActionAliasesInput.addEventListener('input', validateAndApplyActionFormState);
     if (customActionMatchMode) customActionMatchMode.addEventListener('change', validateAndApplyActionFormState);
+    if (customActionConditionType) customActionConditionType.addEventListener('change', () => {
+        updateCustomActionConditionUI();
+        validateAndApplyActionFormState();
+    });
+    if (customActionConditionValue) customActionConditionValue.addEventListener('input', validateAndApplyActionFormState);
+    if (customActionConditionDay) customActionConditionDay.addEventListener('change', validateAndApplyActionFormState);
+    if (customActionElseSpeak) customActionElseSpeak.addEventListener('input', validateAndApplyActionFormState);
     if (customActionsSearchInput) customActionsSearchInput.addEventListener('input', () => renderCustomActions());
     document.getElementById('add-action-to-sequence-btn').addEventListener('click', () => {
         const currentActions = getCurrentActionsFromForm();
@@ -3448,7 +3460,35 @@ function describeActionStep(step) {
     if (!step) return localize('Action');
     if (step.type === 'wait' && step.value) return localize('Wait {seconds}s', { seconds: step.value });
     if (step.type === 'cortana_command' && step.value) return localize('Command: {command}', { command: step.value });
+    if (step.type === 'click_button' && step.value) return localize('Click "{button}"', { button: step.value });
+    if (step.type === 'press_key' && step.value) return localize('Press {keys}', { keys: step.value });
     return actionNames[step.type] || localize('Action');
+}
+
+async function runCustomAction(item) {
+    if (!item || !Array.isArray(item.actions) || item.actions.length === 0) return;
+    if (item.condition) {
+        const generation = assistantRequestGeneration;
+        const [remindersList, notebookState] = await Promise.all([
+            ipcRenderer.invoke('get-reminders').catch(() => []),
+            ipcRenderer.invoke('get-notebook').catch(() => notebookData || {}),
+        ]);
+        if (generation !== assistantRequestGeneration) return;
+        const matched = CortanaCustomActions.evaluateCondition(item.condition, {
+            now: new Date(),
+            reminders: remindersList,
+            notebook: notebookState,
+        });
+        if (!matched) {
+            if (item.elseSpeak) {
+                displayAndSpeak(item.elseSpeak, onActionFinished, {}, false);
+            } else {
+                displayAndSpeak(localize("That action's condition wasn't met."), onActionFinished, {}, false);
+            }
+            return;
+        }
+    }
+    executeActionSequence(item.actions);
 }
 
 function testCustomAction(item) {
@@ -3462,7 +3502,7 @@ function testCustomAction(item) {
     webLinkContainer.style.opacity = '0';
     resultsDisplay.innerHTML = '';
     playCue(requestSound);
-    executeActionSequence(item.actions);
+    void runCustomAction(item);
 }
 
 function renderCustomActions() {
@@ -3521,6 +3561,12 @@ function renderCustomActions() {
                 exactBadge.textContent = localize('Exact');
                 headerLine.appendChild(exactBadge);
             }
+            if (item.condition) {
+                const condBadge = document.createElement('span');
+                condBadge.className = 'custom-action-badge';
+                condBadge.textContent = localize('If');
+                headerLine.appendChild(condBadge);
+            }
             if (isDisabled) {
                 const disabledBadge = document.createElement('span');
                 disabledBadge.className = 'custom-action-badge';
@@ -3574,6 +3620,60 @@ function renderCustomActions() {
     addCustomActionBtn.disabled = customActions.length >= CortanaCustomActions.MAX_CUSTOM_ACTIONS;
 }
 
+function updateCustomActionConditionUI() {
+    if (!customActionConditionType || !customActionConditionFields) return;
+    const mode = customActionConditionType.value;
+    customActionConditionFields.hidden = !mode;
+    if (!mode) return;
+    const isDay = mode === 'day_of_week';
+    if (customActionConditionDay) customActionConditionDay.hidden = !isDay;
+    if (customActionConditionValue) {
+        customActionConditionValue.hidden = isDay;
+        customActionConditionValue.placeholder = mode === 'time_between'
+            ? localize('e.g., 09:00-17:00')
+            : localize('e.g., Bob');
+    }
+}
+
+function readConditionFromForm() {
+    const mode = customActionConditionType?.value || '';
+    if (!mode) return undefined;
+    if (mode === 'reminders_today_not_contain') {
+        return { type: 'reminders_today_contain', value: (customActionConditionValue?.value || '').trim(), negate: true };
+    }
+    if (mode === 'tasks_not_contain') {
+        return { type: 'tasks_contain', value: (customActionConditionValue?.value || '').trim(), negate: true };
+    }
+    if (mode === 'day_of_week') {
+        return { type: 'day_of_week', value: customActionConditionDay?.value || 'weekdays' };
+    }
+    return { type: mode, value: (customActionConditionValue?.value || '').trim() };
+}
+
+function applyConditionToForm(condition, elseSpeak = '') {
+    if (!customActionConditionType) return;
+    if (!condition || !condition.type) {
+        customActionConditionType.value = '';
+        if (customActionConditionValue) customActionConditionValue.value = '';
+        if (customActionConditionDay) customActionConditionDay.value = 'weekdays';
+        if (customActionElseSpeak) customActionElseSpeak.value = '';
+        updateCustomActionConditionUI();
+        return;
+    }
+    let mode = condition.type;
+    if (condition.type === 'reminders_today_contain' && condition.negate) mode = 'reminders_today_not_contain';
+    else if (condition.type === 'tasks_contain' && condition.negate) mode = 'tasks_not_contain';
+    customActionConditionType.value = mode;
+    if (condition.type === 'day_of_week') {
+        if (customActionConditionDay) customActionConditionDay.value = condition.value || 'weekdays';
+        if (customActionConditionValue) customActionConditionValue.value = '';
+    } else {
+        if (customActionConditionValue) customActionConditionValue.value = condition.value || '';
+    }
+    if (customActionElseSpeak) customActionElseSpeak.value = elseSpeak || '';
+    updateCustomActionConditionUI();
+}
+
 function showCustomActionForm(options = {}) {
     const { index, data } = options;
     document.querySelector('.settings-main-content').style.display = 'none';
@@ -3586,6 +3686,7 @@ function showCustomActionForm(options = {}) {
         if (customActionAliasesInput) customActionAliasesInput.value = Array.isArray(data.aliases) ? data.aliases.join(', ') : '';
         if (customActionMatchMode) customActionMatchMode.value = data.matchMode === 'exact' ? 'exact' : 'phrase';
         if (customActionEnabledToggle) customActionEnabledToggle.checked = data.enabled !== false;
+        applyConditionToForm(data.condition, data.elseSpeak);
         renderActionSequenceUI(data.actions || []);
     } else {
         editingActionIndex = null;
@@ -3594,6 +3695,7 @@ function showCustomActionForm(options = {}) {
         if (customActionAliasesInput) customActionAliasesInput.value = '';
         if (customActionMatchMode) customActionMatchMode.value = 'phrase';
         if (customActionEnabledToggle) customActionEnabledToggle.checked = true;
+        applyConditionToForm(null, '');
         renderActionSequenceUI([{ type: 'speak', value: '' }]);
     }
     validateAndApplyActionFormState();
@@ -3617,11 +3719,17 @@ function buildCustomActionFromForm() {
         : [];
     const matchMode = customActionMatchMode?.value === 'exact' ? 'exact' : 'phrase';
     const enabled = customActionEnabledToggle ? customActionEnabledToggle.checked : true;
+    const condition = readConditionFromForm();
+    const elseSpeak = customActionElseSpeak ? customActionElseSpeak.value.trim() : '';
     const actions = getCurrentActionsFromForm();
     const draft = { trigger, actions };
     if (aliases.length > 0) draft.aliases = aliases;
     if (matchMode === 'exact') draft.matchMode = 'exact';
     if (!enabled) draft.enabled = false;
+    if (condition) {
+        draft.condition = condition;
+        if (elseSpeak) draft.elseSpeak = elseSpeak;
+    }
     return draft;
 }
 
@@ -5656,7 +5764,12 @@ async function renderMyDay({ announce = false } = {}) {
         }
         if (announce) {
             const counts = { name, reminders: plural('{count} reminder', '{count} reminders', due.length), items: plural('{count} item', '{count} items', pending.length), timers: plural('{count} running timer', '{count} running timers', timers.length) };
-            speak(name ? localize("{name}'s day: {reminders} today, {items} to do, and {timers}.", counts) : localize('Your day: {reminders} today, {items} to do, and {timers}.', counts));
+            const emptyDay = due.length === 0 && pending.length === 0 && timers.length === 0;
+            speak(
+                name ? localize("{name}'s day: {reminders} today, {items} to do, and {timers}.", counts) : localize('Your day: {reminders} today, {items} to do, and {timers}.', counts),
+                undefined,
+                emptyDay ? 'myDayEmpty' : 'myDay'
+            );
         }
     } catch (_) {
         if (current()) status.textContent = localize("I couldn't load your day. Open My day again to try once more.");
@@ -5903,8 +6016,8 @@ async function showNowPlaying() {
     progress.className = 'now-playing-status';
     progress.textContent = localize('Checking what’s playing…');
     resultsDisplay.replaceChildren(progress, musicAction(localize('Cancel'), true));
-    const unavailable = (message, error) => {
-        displayAndSpeak(message, onActionFinished, {}, error);
+    const unavailable = (message, error, evaPrompt) => {
+        displayAndSpeak(message, onActionFinished, evaPrompt ? { evaPrompt } : {}, error);
         resultsDisplay.appendChild(musicAction(localize('Try again')));
     };
     try {
@@ -5915,7 +6028,7 @@ async function showNowPlaying() {
             return;
         }
         if (!state.hasSession) {
-            unavailable(localize('Nothing is playing right now. Start a song or video in a supported player first.'), false);
+            unavailable(localize('Nothing is playing right now. Start a song or video in a supported player first.'), false, 'noMusic');
             return;
         }
         const spoken = formatNowPlayingSpeech(state, 'status');
@@ -5957,7 +6070,7 @@ async function controlMedia(action, confirmation, level, fromCard = false) {
                 return;
             }
         }
-        const evaPrompt = result.success ? { next: 'next', prev: 'prev', mute: 'mute', setvolume: 'volume' }[action] : undefined;
+        const evaPrompt = result.success ? { play: 'playMusic', next: 'next', prev: 'prev', mute: 'mute', setvolume: 'volume' }[action] : undefined;
         displayAndSpeak(result.success ? confirmation : (result.error || localize("I couldn't control your media or volume. Try again.")), onActionFinished, { evaPrompt }, !result.success);
     } catch (_) {
         if (generation !== assistantRequestGeneration) return;
@@ -6227,7 +6340,7 @@ const commands = [
                     sound: 'notify.wav'
                 }).then(result => {
                     if (result && result.success) {
-                        displayAndSpeak(localize('Alarm set for {time}.', { time: friendlyTime }), onActionFinished, {}, false);
+                        displayAndSpeak(localize('Alarm set for {time}.', { time: friendlyTime }), onActionFinished, { evaPrompt: 'alarmSet' }, false);
                     } else {
                         displayAndSpeak(
                             (result && result.error) || localize("Sorry, I couldn't set that alarm."),
@@ -6300,7 +6413,7 @@ const commands = [
     {
         regex: /^(?:shut ?down|turn off)(?: my| the)? (?:computer|pc|laptop|device)$/i,
         handler: () => {
-            displayAndSpeak(localize("Are you sure you want to shut down? Say 'yes, shut down' to confirm."), onActionFinished, {}, false);
+            displayAndSpeak(localize("Are you sure you want to shut down? Say 'yes, shut down' to confirm."), onActionFinished, { evaPrompt: 'confirmShutdown' }, false);
         }
     },
     {
@@ -6320,7 +6433,7 @@ const commands = [
         regex: /^yes[,.]?\s+restart$/i,
         handler: () => {
             ipcRenderer.send('run-command', 'shutdown /r /t 10');
-            displayAndSpeak(localize("Restarting in 10 seconds."), onActionFinished, {}, false);
+            displayAndSpeak(localize("Restarting in 10 seconds."), onActionFinished, { evaPrompt: 'restarting' }, false);
         }
     },
     {
@@ -6699,7 +6812,8 @@ function processQuery(query) {
     resultsDisplay.innerHTML = '';
     const customAction = CortanaCustomActions.matchCustomAction(customActions, query);
     if (customAction && customAction.actions.length > 0) {
-        executeActionSequence(customAction.actions);
+        if (customAction.condition) void runCustomAction(customAction);
+        else executeActionSequence(customAction.actions);
         return;
     }
 
@@ -6828,6 +6942,12 @@ async function executeActionSequence(actions) {
                     });
                     break;
                 }
+                case 'click_button':
+                case 'press_key': {
+                    const result = await ipcRenderer.invoke('run-ui-action', { type: action.type, value: action.value });
+                    if (!result?.success) throw new Error(result?.error || 'Could not complete desktop action');
+                    break;
+                }
                 case 'cortana_command': {
                     const { matchedSkill, matchedCommand, text, localClock } = matchBuiltIn(action.value);
                     const isFinal = i === actions.length - 1;
@@ -6870,6 +6990,8 @@ const actionNames = {
     run_command: localize('Run a command'),
     wait: localize('Wait'),
     cortana_command: localize('Run a Cortana command'),
+    click_button: localize('Click a button'),
+    press_key: localize('Press a key'),
 };
 
 function renderActionSequenceUI(actions, focus) {
@@ -6942,6 +7064,7 @@ function createActionItemUI(action, index, isLastItem) {
     const typeSelect = document.createElement('select');
     typeSelect.className = 'action-item-type-select';
     for (const [value, text] of Object.entries(actionNames)) {
+        if (isLinux && ['click_button', 'press_key'].includes(value) && value !== action.type) continue;
         const option = document.createElement('option');
         option.value = value;
         option.textContent = text;
@@ -6973,6 +7096,8 @@ function createActionItemUI(action, index, isLastItem) {
         run_command: localize('Command to run'),
         wait: '2',
         cortana_command: localize('e.g., set timer for 25 minutes'),
+        click_button: localize('Button name (or Window | Button)'),
+        press_key: localize('e.g., Space, Enter, or Ctrl+S'),
     })[action.type] || '';
     valueInput.setAttribute('aria-label', localize('Step {step}: {action}', { step: index + 1, action: actionNames[action.type] || localize('Action') }));
     valueInput.oninput = validateAndApplyActionFormState;
@@ -7290,6 +7415,24 @@ function validateAndApplyActionFormState() {
     if (aliases.length > CortanaCustomActions.MAX_ALIASES) {
         isValid = false;
         warningMessage = localize('You can add up to 10 alternate phrases.');
+    }
+
+    if (typeof readConditionFromForm === 'function' && typeof customActionConditionType !== 'undefined' && customActionConditionType) {
+        const cond = readConditionFromForm();
+        if (cond) {
+            const condCheck = CortanaCustomActions.validateCondition(cond, localize);
+            if (!condCheck.valid) {
+                isValid = false;
+                if (!warningMessage) warningMessage = condCheck.error;
+            }
+        }
+        if (customActionElseSpeak && customActionElseSpeak.value.trim()) {
+            if (customActionElseSpeak.value.length > CortanaCustomActions.MAX_VALUE_LENGTH ||
+                CortanaCustomActions.hasControlChars(customActionElseSpeak.value)) {
+                isValid = false;
+                if (!warningMessage) warningMessage = localize('Fallback reply is too long or contains invalid characters.');
+            }
+        }
     }
 
     if (!triggerText) {

@@ -1499,6 +1499,18 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
     font-size: 12px;
     margin: 4px 0 8px;
 }
+.custom-action-condition-block {
+    margin: 8px 0 4px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.custom-action-condition-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
 
 .action-item-body {
     display: flex;

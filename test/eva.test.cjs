@@ -69,6 +69,13 @@ test('phone cuts exclude example slots and keep actual names, times and dates in
   assert.deepEqual(promptParts("It's 8 45 P M right now.").map(p => p.id || p.text), [3100000513, '8 45 P M', 3100000513]);
   assert.deepEqual(promptParts('The local time is 7:09'), []);
   assert.deepEqual(promptParts('Opening ...'), []);
+  assert.deepEqual(promptParts('Alarm set for 7:00 AM.', 'alarmSet').map(p => p.id || p.text), [3100000021, '7:00 AM.']);
+  assert.deepEqual(promptParts('Playing.', 'playMusic').map(p => p.id), [3100000260]);
+  assert.deepEqual(promptParts('Nothing is playing right now.', 'noMusic').map(p => p.id), [9200000730]);
+  assert.deepEqual(promptParts('Your day: 1 reminder today.', 'myDay').map(p => p.id || p.text), [3100000081, 'Your day: 1 reminder today.']);
+  assert.deepEqual(promptParts('Your day: 0 reminders today.', 'myDayEmpty').map(p => p.id), [3700000020]);
+  assert.deepEqual(promptParts('Are you sure you want to shut down?', 'confirmShutdown').map(p => p.id), [9310000077]);
+  assert.deepEqual(promptParts('Restarting in 10 seconds.', 'restarting').map(p => p.id), [9310000134]);
 });
 
 function tone(level) {

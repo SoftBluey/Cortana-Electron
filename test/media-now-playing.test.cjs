@@ -265,3 +265,64 @@ test('a playing session takes precedence over a paused default for both the card
   await media.control('pause');
   assert.equal(paused, 'active');
 });
+
+
+test('legacy Windows Media Player fallback supplies nowPlaying, state, and controls only when SMTC has no session', async () => {
+  const controlled = [];
+  const legacyFallback = {
+    nowPlaying: async () => ({
+      hasSession: true,
+      player: 'wmplayer.exe',
+      playerName: 'Windows Media Player',
+      playbackStatus: 4,
+      title: 'Sleep Away',
+      artist: 'Bob Acri',
+      album: '',
+    }),
+    state: async () => ({ hasSession: true, player: 'wmplayer.exe', playbackStatus: 4 }),
+    control: async action => {
+      controlled.push(action);
+      return { success: true, hasSession: true };
+    },
+  };
+
+  const media = createMedia({
+    getManager: async () => ({ getCurrentSession: () => null, getSessions: () => ({ size: 0 }) }),
+    volume: async () => ({ success: true, volume: 50, muted: false }),
+    legacyFallback,
+  });
+
+  assert.deepEqual(await media.nowPlaying(), {
+    success: true,
+    hasSession: true,
+    player: 'wmplayer.exe',
+    playerName: 'Windows Media Player',
+    playbackStatus: 4,
+    track: { title: 'Sleep Away', artist: 'Bob Acri', album: '', artwork: null },
+  });
+  const st = await media.state();
+  assert.equal(st.player, 'wmplayer.exe');
+  assert.equal(st.playbackStatus, 4);
+  assert.deepEqual(await media.control('next'), { success: true });
+  assert.deepEqual(controlled, ['next']);
+
+  let fallbackCalled = false;
+  const smtcSession = {
+    sourceAppUserModelId: 'Spotify.exe',
+    getPlaybackInfo: () => ({ playbackStatus: 4 }),
+    tryGetMediaPropertiesAsync: async () => ({ title: 'Modern Track', artist: 'Artist' }),
+    tryPauseAsync: async () => true,
+  };
+  const smtcMedia = createMedia({
+    getManager: async () => ({ getCurrentSession: () => smtcSession, getSessions: () => ({ size: 1, getAt: () => smtcSession }) }),
+    volume: async () => ({ success: true }),
+    legacyFallback: {
+      nowPlaying: async () => { fallbackCalled = true; return { hasSession: true }; },
+      control: async () => { fallbackCalled = true; return { success: true, hasSession: true }; },
+    },
+  });
+  const smtcNow = await smtcMedia.nowPlaying();
+  assert.equal(smtcNow.track.title, 'Modern Track');
+  await smtcMedia.control('pause');
+  assert.equal(fallbackCalled, false);
+});

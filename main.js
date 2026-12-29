@@ -2407,6 +2407,39 @@ ipcMain.handle('run-action-command', (_event, command) => {
     : { success: true })));
 });
 
+ipcMain.handle('run-ui-action', async (event, step) => {
+  if (!trustedSender(event)) return { success: false, error: localize('Invalid action step.') };
+  if (isLinux) {
+    return { success: false, error: localize('Desktop automation actions are available on Windows.') };
+  }
+  if (!step || typeof step !== 'object' || !['click_button', 'press_key'].includes(step.type)) {
+    return { success: false, error: localize('Unknown action type.') };
+  }
+  const script = app.isPackaged ? path.join(process.resourcesPath, 'ui-action.ps1') : path.join(__dirname, 'ui-action.ps1');
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', step.type];
+  if (step.type === 'click_button') {
+    const btn = CortanaCustomActions.parseClickButton(step.value);
+    if (!btn) return { success: false, error: localize('Enter a button name (or Window | Button).') };
+    args.push('-ButtonName', btn.buttonName);
+    if (btn.windowTitle) args.push('-WindowTitle', btn.windowTitle);
+  } else if (step.type === 'press_key') {
+    const combo = CortanaCustomActions.parseKeyCombo(step.value);
+    if (!combo) return { success: false, error: localize('Enter a key or shortcut like Space, Enter, or Ctrl+S.') };
+    args.push('-Keys', combo.normalized);
+  }
+  return new Promise(resolve => {
+    execFile('powershell.exe', args, { windowsHide: true, timeout: 8000, maxBuffer: 32768 }, (error, stdout) => {
+      try {
+        const parsed = JSON.parse(String(stdout || '').trim());
+        if (parsed && parsed.success) return resolve({ success: true, matched: parsed.matched || '' });
+        return resolve({ success: false, error: parsed?.error ? localize(parsed.error) : localize('Could not complete that desktop action.') });
+      } catch {
+        resolve({ success: false, error: error ? localize('Could not complete that desktop action.') : localize('Could not complete that desktop action.') });
+      }
+    });
+  });
+});
+
 ipcMain.on("run-command", (event, command) => {
     if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || hasControlChars(command)) {
       return;
@@ -3050,6 +3083,20 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
         try{resolve(JSON.parse(stdout));}catch{resolve({success:false,error:localize('Windows could not access the default playback device.')});}
       });
     }),
+    legacyFallback: isLinux ? null : (() => {
+      const runWmp = action => new Promise(resolve => {
+        const script = app.isPackaged ? path.join(process.resourcesPath, 'wmp-legacy.ps1') : path.join(__dirname, 'wmp-legacy.ps1');
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', action],
+          { windowsHide: true, timeout: 4000, maxBuffer: 65536 }, (_error, stdout) => {
+            try { resolve(JSON.parse(String(stdout || '').trim())); } catch { resolve({ hasSession: false }); }
+          });
+      });
+      return {
+        nowPlaying: () => runWmp('nowplaying'),
+        state: () => runWmp('state'),
+        control: action => runWmp(action),
+      };
+    })(),
     playerName: isLinux ? null : id => {
       const bindings = require(app.isPackaged ? path.join(__dirname, '.winapp', 'bindings') : '#winapp/bindings');
       const { releaseProjected } = require(app.isPackaged ? path.join(__dirname, '.winapp', 'bindings', 'lifetime') : '#winapp/bindings/lifetime');

@@ -60,6 +60,7 @@
       "locales/**",
       "style.css",
       "lib/**",
+      "!website/**",
       "!node_modules/@microsoft/dynwinrt-codegen/**",
       "!node_modules/@microsoft/winappcli/**",
       "!node_modules/node-cpal/docs/**",
@@ -166,6 +167,14 @@
         {
           "from": "hfp-rfcomm.ps1",
           "to": "hfp-rfcomm.ps1"
+        },
+        {
+          "from": "wmp-legacy.ps1",
+          "to": "wmp-legacy.ps1"
+        },
+        {
+          "from": "ui-action.ps1",
+          "to": "ui-action.ps1"
         }
       ]
     },

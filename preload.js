@@ -59,6 +59,7 @@ api.openUpdateRelease = (...args) => ipcRenderer.invoke('open-update-release',..
 api.removeReminder = (...args) => ipcRenderer.invoke('remove-reminder',...args);
 api.resetAllSettings = (...args) => ipcRenderer.invoke('reset-all-settings',...args);
 api.runActionCommand = (...args) => ipcRenderer.invoke('run-action-command',...args);
+api.runUiAction = step => ipcRenderer.invoke('run-ui-action', step);
 api.saveNotebook = (...args) => ipcRenderer.invoke('save-notebook',...args);
 api.searchApplications = (...args) => ipcRenderer.invoke('search-applications',...args);
 api.getApplicationIcon = name => ipcRenderer.invoke('get-application-icon', name);
