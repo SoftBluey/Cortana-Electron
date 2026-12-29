@@ -30,13 +30,14 @@ if ($InstallEtwService) {
     $arg = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $EtwInstallScript + '" -EtwService'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
     $trigger = New-ScheduledTaskTrigger -AtStartup
+    $trigger.Delay = 'PT10S'
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries `
         -StartWhenAvailable `
         -ExecutionTimeLimit ([TimeSpan]::Zero) `
-        -RestartCount 3 `
+        -RestartCount 10 `
         -RestartInterval (New-TimeSpan -Minutes 1) `
         -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $EtwTaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
@@ -823,6 +824,9 @@ public static class CortanaHfpRfcomm {
                 try {
                     ProcessTrace(new ulong[] { traceHandle }, 1, IntPtr.Zero, IntPtr.Zero);
                 } catch {}
+                finally {
+                    if (_etwTraceHandle == traceHandle) _etwActive = false;
+                }
             }) { IsBackground = true };
             _etwThread.Start();
             return true;
@@ -999,11 +1003,21 @@ public static class CortanaHfpRfcomm {
 
     public static int RunEtwService() {
         _serviceMode = true;
-        if (!StartEtwMonitor()) return 1;
         var acceptThread = new Thread(AcceptPipeClients) { IsBackground = true };
         acceptThread.Start();
+        DateTime nextEtwAttempt = DateTime.MinValue;
+        int etwBackoffMs = 1000;
         try {
             while (!_stopping) {
+                if (!_etwActive && DateTime.UtcNow >= nextEtwAttempt) {
+                    StopEtwMonitor();
+                    if (StartEtwMonitor()) {
+                        etwBackoffMs = 1000;
+                    } else {
+                        nextEtwAttempt = DateTime.UtcNow.AddMilliseconds(etwBackoffMs);
+                        etwBackoffMs = Math.Min(etwBackoffMs * 2, 10000);
+                    }
+                }
                 Dictionary<ulong, string> directUnused;
                 Dictionary<ulong, string> hfpEnabled;
                 FindConnectedHeadsets(out directUnused, out hfpEnabled);
@@ -1046,13 +1060,25 @@ public static class CortanaHfpRfcomm {
 
         // Try direct ETW first (works when elevated or in Performance Log Users).
         // Otherwise fall back to reading from the background SYSTEM helper pipe.
-        if (!StartEtwMonitor()) {
+        bool directEtwCapable = StartEtwMonitor();
+        DateTime nextDirectEtwAttempt = DateTime.MinValue;
+        int directEtwBackoffMs = 1000;
+        if (!directEtwCapable) {
             _pipeClientThread = new Thread(RunPipeClient) { IsBackground = true };
             _pipeClientThread.Start();
         }
         Emit("{\"type\":\"status\",\"devices\":[]}");
         try {
             while (!_stopping) {
+                if (directEtwCapable && !_etwActive && DateTime.UtcNow >= nextDirectEtwAttempt) {
+                    StopEtwMonitor();
+                    if (StartEtwMonitor()) {
+                        directEtwBackoffMs = 1000;
+                    } else {
+                        nextDirectEtwAttempt = DateTime.UtcNow.AddMilliseconds(directEtwBackoffMs);
+                        directEtwBackoffMs = Math.Min(directEtwBackoffMs * 2, 10000);
+                    }
+                }
                 Dictionary<ulong, string> eligible;
                 Dictionary<ulong, string> hfpEnabled;
                 FindConnectedHeadsets(out eligible, out hfpEnabled);

@@ -247,6 +247,16 @@ function activateAssistant({ startListening = true, toggle = false, source = 'ho
     mainWindow.webContents.send('speech-force-stop', 'headset-toggle');
     return;
   }
+  if (startListening) {
+    // Clear Settings pause immediately so a headset/hotkey trigger is never
+    // dropped while waiting for the window reveal animation to close Settings.
+    if (isSettingsVisible) {
+      isSettingsVisible = false;
+      updateSpeechPause();
+      mainWindow.webContents.send('settings-force-close');
+    }
+    if (settings.recognitionEngine === 'sherpa-onnx') speech?.initialize();
+  }
   showWindow();
   if (startListening) mainWindow.webContents.send('activate-assistant', { source, toggle });
 }
@@ -346,10 +356,15 @@ let systemSuspended = false;
 let lastHiddenTime = 0;
 
 let applicationCache = new Map();
+let steamRootsCache = [];
+const { isSteamGameUri, steamAppIdFromUri, scanSteamGames, findSteamGameIcon } = require('./lib/steam-apps');
 const { applicationIcons, windowsIcon, linuxIcon } = require('./lib/application-icons');
-const appIcons = applicationIcons(file => isLinux
-  ? linuxIcon(file, linux.applicationFolders())
-  : windowsIcon(file, { app, shell, nativeImage }));
+const appIcons = applicationIcons(file => {
+  if (isSteamGameUri(file)) return findSteamGameIcon(steamAppIdFromUri(file), steamRootsCache);
+  return isLinux
+    ? linuxIcon(file, linux.applicationFolders())
+    : windowsIcon(file, { app, shell, nativeImage });
+});
 let lastAppScanTime = 0;
 
 let reminders = [];
@@ -1039,7 +1054,13 @@ if (gotTheLock) {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('speech-force-stop');
   });
   powerMonitor.on('suspend', () => { systemSuspended = true; updateSpeechPause(); });
-  powerMonitor.on('resume', () => { systemSuspended = false; updateSpeechPause(); });
+  powerMonitor.on('resume', () => {
+    systemSuspended = false;
+    updateSpeechPause();
+    if (!isLinux && settings.headsetAssistantButton && settings.headsetRfcommHfp) {
+      headsetButton?.restartRfcomm?.();
+    }
+  });
 
   if (!isLinux) systemPreferences.on('accent-color-changed', (event, newColor) => {
     if (mainWindow && !mainWindow.isDestroyed() && settings.useWindowsAccent) {
@@ -1457,37 +1478,45 @@ async function scanApplications() {
   appIcons.clear();
   if (isLinux) {
     applicationCache = await linux.scanApplications();
-    lastAppScanTime = Date.now();
-    return;
-  }
-  applicationCache.clear();
-  const startMenuFolders = [
-    path.join(
-      "C:",
-      "ProgramData",
-      "Microsoft",
-      "Windows",
-      "Start Menu",
-      "Programs"
-    ),
-    app.getPath("appData")
-      ? path.join(
-          app.getPath("appData"),
-          "Microsoft",
-          "Windows",
-          "Start Menu",
-          "Programs"
-        )
-      : null,
-  ].filter(Boolean);
+  } else {
+    applicationCache.clear();
+    const startMenuFolders = [
+      path.join(
+        "C:",
+        "ProgramData",
+        "Microsoft",
+        "Windows",
+        "Start Menu",
+        "Programs"
+      ),
+      app.getPath("appData")
+        ? path.join(
+            app.getPath("appData"),
+            "Microsoft",
+            "Windows",
+            "Start Menu",
+            "Programs"
+          )
+        : null,
+    ].filter(Boolean);
 
-  for (const folder of startMenuFolders) {
-    const appsInFolder = await findApplicationsIn(folder);
-    for (const appEntry of appsInFolder) {
-      if (!applicationCache.has(appEntry.name)) {
-        applicationCache.set(appEntry.name, appEntry.path);
+    for (const folder of startMenuFolders) {
+      const appsInFolder = await findApplicationsIn(folder);
+      for (const appEntry of appsInFolder) {
+        if (!applicationCache.has(appEntry.name)) {
+          applicationCache.set(appEntry.name, appEntry.path);
+        }
       }
     }
+  }
+  try {
+    const steam = await scanSteamGames();
+    steamRootsCache = steam.roots;
+    for (const [name, uri] of steam.games.entries()) {
+      if (!applicationCache.has(name)) applicationCache.set(name, uri);
+    }
+  } catch (err) {
+    console.warn('Steam game scan failed:', err?.message || err);
   }
   console.log(`Scanned and cached ${applicationCache.size} applications.`);
   lastAppScanTime = Date.now();
@@ -1589,9 +1618,19 @@ function parseDuckDuckGoHTML(html) {
   return results;
 }
 
-// Desktop entries Cortana found are launched; anything else opens with its default app.
+// Desktop entries and discovered Steam games Cortana found are launched; anything else opens with its default app.
 // Resolves to an error message, or '' on success, like shell.openPath.
-async function openDesktopPath(target) {
+async function openDesktopPath(target, { allowSteamUri = false } = {}) {
+  if (isSteamGameUri(target)) {
+    const allowed = allowSteamUri || [...applicationCache.values()].includes(target);
+    if (!allowed) return 'Application could not be opened.';
+    try {
+      await shell.openExternal(target);
+      return '';
+    } catch (err) {
+      return err?.message || 'Application could not be opened.';
+    }
+  }
   if (isLinux && path.extname(target).toLowerCase() === '.desktop') {
     const discovered = [...applicationCache.values()].includes(target);
     return discovered && await linux.launchApplication(target) ? '' : 'Application could not be opened.';
@@ -1976,6 +2015,7 @@ function registerIpcHandlers() {
         if (action === 'win32-etw-apply') {
           const saved = await setSettings({ headsetAssistantButton: true, headsetRfcommHfp: true });
           if (!saved.success) return saved;
+          headsetButton?.restartRfcomm?.();
           return { success: true, rfcommEnabled: true };
         }
         return { success: true };
@@ -2321,7 +2361,9 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   });
   ipcMain.handle('open-action-path', async (_event, filename) => {
     if (typeof filename !== 'string' || filename.length > MAX_PATH_LENGTH || isPathControlValue(filename)) return { success: false };
-    try { return { success: !(await openDesktopPath(path.resolve(filename))) }; }
+    const trimmed = filename.trim();
+    const target = isSteamGameUri(trimmed) ? trimmed : path.resolve(filename);
+    try { return { success: !(await openDesktopPath(target, { allowSteamUri: isSteamGameUri(trimmed) })) }; }
     catch (_) { return { success: false }; }
   });
 
@@ -2337,7 +2379,8 @@ ipcMain.on("open-path", (event, fsPath, failureCommand) => {
       console.warn('[open-path] Rejected path with control characters');
       return;
     }
-    const normalizedPath = path.resolve(fsPath);
+    const trimmed = fsPath.trim();
+    const normalizedPath = isSteamGameUri(trimmed) ? trimmed : path.resolve(fsPath);
     openDesktopPath(normalizedPath).then((result) => {
       if (result) {
         console.error(`Failed to open path ${normalizedPath}:`, result);
