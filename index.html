@@ -367,12 +367,13 @@
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
-                      <option value="dictation">Online dictation</option>
-                      <option value="commands">Built-in commands (offline)</option>
                       <option value="local">Local speech (offline)</option>
+                      <option value="dictation">Windows online dictation (legacy)</option>
+                      <option value="commands">Windows built-in commands (legacy, offline)</option>
                     </select>
                   </div>
                   <p id="windows-speech-language-hint" class="setting-hint" hidden></p>
+                  <p id="windows-mic-hint" class="setting-hint" hidden>Microphone selection is only available with Local speech (offline). Switch Speech recognition to Local speech (offline) above to choose a specific microphone.</p>
                   <div id="local-speech-settings" hidden>
                     <p class="setting-hint" data-linux="Local speech processes microphone audio on this computer. Commands can still use online services. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
                     <div class="setting-item">

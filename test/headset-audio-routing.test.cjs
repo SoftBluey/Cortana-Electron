@@ -947,3 +947,60 @@ test('Linux Undo handles unavailable profile tools without reporting stereo reco
   const before = await bluetoothProfiles(unavailable);
   assert.equal(await restoreBluetoothStereo(before, unavailable, async () => {}), null);
 });
+
+test('headset-button retries RFCOMM monitor with backoff after unexpected exit and supports restartRfcomm', async () => {
+  const spawned = [];
+  const makeChild = () => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.stdin = { end() {} };
+    child.killed = false;
+    child.kill = () => { child.killed = true; };
+    spawned.push(child);
+    return child;
+  };
+  const controller = createHeadsetButtonController({
+    platform: 'win32',
+    win32HfpScript: 'hfp-rfcomm.ps1',
+    spawnWin32HfpMonitor: makeChild,
+    rfcommRestartDelays: [15, 25],
+    debounceMs: 0,
+  });
+  controller.setRfcomm(true);
+  assert.equal(spawned.length, 1);
+  assert.equal(controller.status().rfcommActive, true);
+
+  // Unexpected exit schedules an automatic restart and keeps state waiting.
+  spawned[0].emit('exit', 1);
+  assert.equal(controller.status().rfcommActive, false);
+  assert.equal(controller.status().rfcommState, 'waiting');
+
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(spawned.length, 2);
+  assert.equal(controller.status().rfcommActive, true);
+
+  // Valid status resets backoff attempts.
+  spawned[1].stdout.emit('data', '{"type":"status","devices":["Headset A"]}\n');
+  assert.deepEqual(controller.status().rfcommDevices, ['Headset A']);
+  assert.equal(controller.status().rfcommState, 'connected');
+
+  // Explicit restart replaces the running child cleanly.
+  assert.equal(controller.restartRfcomm(), true);
+  assert.equal(spawned[1].killed, true);
+  assert.equal(spawned.length, 3);
+
+  // Exhausting retry budget stops retrying without hanging.
+  spawned[2].emit('exit', 1);
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(spawned.length, 4);
+  spawned[3].emit('exit', 1);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(spawned.length, 5);
+  spawned[4].emit('exit', 1);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(spawned.length, 5);
+  assert.equal(controller.status().rfcommActive, false);
+
+  controller.dispose();
+});

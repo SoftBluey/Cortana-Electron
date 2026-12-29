@@ -2803,6 +2803,8 @@ function updateSpeechEngineControls() {
     windowsHint.hidden = local || english;
     windowsHint.textContent = english ? '' : localize('Windows recognition uses the Windows speech language. Set it to {language} in Windows Settings > Time & language > Speech. Built-in commands are only available in English, so Windows recognition uses online dictation.', { language: speechLanguageName() });
     document.getElementById('local-speech-settings').hidden = !local;
+    const windowsMicHint = document.getElementById('windows-mic-hint');
+    if (windowsMicHint) windowsMicHint.hidden = local;
     document.getElementById('hey-cortana-toggle').disabled = false;
     document.getElementById('online-speech-warning').style.display =
         !local && (recognitionMode === 'dictation' || !english) && !onlineSpeechConsent ? 'flex' : 'none';
