@@ -118,3 +118,14 @@ test('Windows console tools open through the shell, GUI tools through a detached
   openError = 'not found'; run(event, 'cmd'); await new Promise(setImmediate);
   assert.equal(JSON.stringify(failed), JSON.stringify([['command-failed', { command: 'open-application' }], ['command-failed', { command: 'open-application' }]]));
 });
+
+test('copy speech diagnostics uses main-process clipboard IPC instead of preload clipboard', () => {
+  const fs = require('node:fs');
+  const preload = fs.readFileSync(require.resolve('../preload.js'), 'utf8');
+  const main = fs.readFileSync(require.resolve('../main.js'), 'utf8');
+  assert.doesNotMatch(preload, /require\(['"]electron['"]\)/s.test(preload) ? /const\s*\{[^}]*\bclipboard\b[^}]*\}\s*=\s*require\(['"]electron['"]\)/ : /$^/);
+  assert.match(preload, /api\.copySpeechDiagnostics\s*=\s*\(\)\s*=>\s*ipcRenderer\.invoke\(['"]copy-speech-diagnostics['"]\)/);
+  const handler = main.slice(main.indexOf("ipcMain.handle('copy-speech-diagnostics'"), main.indexOf("ipcMain.handle('headset-rfcomm-setup'"));
+  assert.match(handler, /trustedSender\(event\)/);
+  assert.match(handler, /clipboard\.writeText\(/);
+});

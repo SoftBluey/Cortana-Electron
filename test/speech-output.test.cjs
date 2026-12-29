@@ -27,6 +27,8 @@ function fixture(voiceTimeout = 2000) {
     preferredVoiceName: 'Missing Eva Voice', pitch: 1, rate: 1, ttsEngine: 'edge',
     recordSpeechError: text => errors.push(text),
     document: { getElementById: id => id === 'speech-feedback' ? feedback : message },
+    showAlertPanel: panel => { panel.hidden = false; panel.inert = false; },
+    hideAlertPanel: panel => { panel.hidden = true; panel.inert = true; },
     ipcRenderer: { send: (...args) => sent.push(args), invoke: async () => ({ success: true }) },
     speakerOutput: createSpeakerOutput(), console, localize, plural, CortanaI18n,
   });

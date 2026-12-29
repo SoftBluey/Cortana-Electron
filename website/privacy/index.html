@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Privacy Policy — Cortana Electron</title>
-  <meta name="description" content="Privacy Policy for Cortana Electron, including local-first data storage, optional online features, and Google/Microsoft account linking disclosures." />
+  <meta name="description" content="Privacy Policy for Cortana Electron, including local-first data storage, optional online features, and optional Google account linking disclosures." />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -79,15 +79,15 @@
       </tbody>
     </table>
 
-    <h2>3. Optional Connected Accounts (Google &amp; Microsoft)</h2>
+    <h2>3. Optional Connected Google Account</h2>
     <p>
-      Cortana Electron offers completely optional, opt-in sign-in for Google and Microsoft accounts inside <strong>About me</strong>. You can ignore account linking entirely and use Cortana Electron offline/locally. Before signing in, you choose exactly which capabilities to enable, and Cortana Electron requests only the scopes needed for the options you select:
+      Cortana Electron offers completely optional, opt-in sign-in for a Google account inside <strong>About me</strong>. You can ignore account linking entirely and use Cortana Electron locally without signing in. Before signing in, you choose exactly which capabilities to enable, and Cortana Electron requests only the scopes needed for the options you select:
     </p>
     <ul>
-      <li><strong>Profile display:</strong> Basic profile name and avatar (<code>openid</code>, <code>profile</code> for Google; <code>User.Read</code> for Microsoft) to show your first name and profile icon in the About me sidebar button.</li>
-      <li><strong>Calendar sync:</strong> Read and create calendar events (<code>https://www.googleapis.com/auth/calendar.events</code> for Google; <code>Calendars.ReadWrite</code> for Microsoft) for agenda questions, My day, and calendar conditions.</li>
-      <li><strong>Tasks &amp; Reminders sync:</strong> Read and update tasks/lists (<code>https://www.googleapis.com/auth/tasks</code> for Google; <code>Tasks.ReadWrite</code> for Microsoft) to sync Notebook tasks and lists.</li>
-      <li><strong>Cloud settings backup:</strong> Store an allowlisted backup of portable Cortana Electron preferences inside your own private app-only folder (<code>https://www.googleapis.com/auth/drive.appdata</code> on Google Drive; <code>Files.ReadWrite.AppFolder</code> on OneDrive). Cortana Electron cannot view or access other files in your Drive or OneDrive, and API keys or device-specific IDs are never included in cloud backups.</li>
+      <li><strong>Profile display:</strong> Basic Google profile name, email, and profile picture (<code>openid</code>, <code>profile</code>, <code>email</code>) to show your first name and round profile photo in the About me sidebar button.</li>
+      <li><strong>Google Calendar sync:</strong> Read and create calendar events (<code>https://www.googleapis.com/auth/calendar.events</code>) to display today’s events in My day and create events when you ask Cortana to schedule them.</li>
+      <li><strong>Google Tasks sync:</strong> Read and update tasks and task lists (<code>https://www.googleapis.com/auth/tasks</code>) to keep your Notebook lists and tasks in sync with Google Tasks.</li>
+      <li><strong>Cloud backup (settings &amp; Collections):</strong> Optionally store an allowlisted backup of portable Cortana Electron preferences and/or Notebook Collections inside your own private Google Drive app-data folder (<code>https://www.googleapis.com/auth/drive.appdata</code>). Cortana Electron cannot view, list, or access any other files in your Google Drive, and AI API keys, OAuth tokens, local hardware device IDs, and Custom Actions are never included in cloud backups.</li>
     </ul>
 
     <div class="callout">
@@ -98,7 +98,7 @@
     <ul>
       <li><strong>Storage:</strong> OAuth access and refresh tokens are encrypted locally on your computer using your operating system’s native credential encryption (Electron <code>safeStorage</code> / Windows DPAPI / Linux Secret Service) and are never written in plaintext or sent to BlueySoft.</li>
       <li><strong>Retention:</strong> Cached profile metadata and tokens remain on your PC only while you stay signed in.</li>
-      <li><strong>Disconnecting &amp; Deletion:</strong> Click <strong>Sign out</strong> in Cortana Electron’s <strong>About me</strong> page at any time to clear stored tokens and cached profile images locally. You can also revoke Cortana Electron’s access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Permissions</a> or <a href="https://account.live.com/consent/Manage" target="_blank" rel="noopener">Microsoft Account Permissions</a>.</li>
+      <li><strong>Disconnecting &amp; Deletion:</strong> Click <strong>Disconnect</strong> in Cortana Electron’s <strong>About me</strong> page at any time to clear stored tokens, sync caches, and cached profile images locally and request token revocation from Google. You can also revoke Cortana Electron’s access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Permissions</a>.</li>
     </ul>
 
     <h2>5. This Website (cortana.blueysoft.com)</h2>

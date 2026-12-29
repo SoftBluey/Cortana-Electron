@@ -78,7 +78,6 @@ const appRoot = window.cortana.assetRoot;
 
 const cortanaIcon = path.join(appRoot, 'cortana.png');
 const searchIconPng = path.join(appRoot, 'search.png');
-const settingsIconPng = path.join(appRoot, 'settings.png');
 const closeIconPng = path.join(appRoot, 'Close.png');
 const bingPng = path.join(appRoot, 'bing.png');
 const documentPng = path.join(appRoot, 'document.png');
@@ -1205,7 +1204,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         return expansion;
     }
 
-    ipcRenderer.on('trigger-enter-animation', (event, { timeSinceHidden }) => {
+    ipcRenderer.on('trigger-enter-animation', (event, { timeSinceHidden, preserveView } = {}) => {
         if (document.body.classList.contains('slim-mode')) {
             revealAppContainer();
             void expandWakeWindow();
@@ -1215,8 +1214,10 @@ window.addEventListener('DOMContentLoaded', async () => {
             revealAppContainer();
             return;
         }
-        closeSettings(true);
-        if (notebookPage === 'day') { closeNotebook({ immediate: true }); setStateIdle(); }
+        if (!preserveView) {
+            closeSettings(true);
+            if (notebookPage === 'day') { closeNotebook({ immediate: true }); setStateIdle(); }
+        }
         revealAppContainer();
         const state = timeSinceHidden > 5000
             ? AnimationState.ENTRANCE
@@ -1340,10 +1341,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     reminderCancelBtn = document.getElementById('reminder-cancel-btn');
 
     settingsContainer = document.getElementById('settings-container');
-    for (const toggle of settingsContainer.querySelectorAll('.toggle-switch')) {
+    for (const toggle of document.querySelectorAll('.toggle-switch')) {
         toggle.dataset.on = localize('On');
         toggle.dataset.off = localize('Off');
-        toggle.querySelector('input').setAttribute('role', 'switch');
+        toggle.querySelector('input')?.setAttribute('role', 'switch');
     }
     settingsBtn = document.getElementById('settings-btn');
     settingsBackBtn = document.getElementById('settings-back-btn');
@@ -1439,7 +1440,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     aiModelItem = document.getElementById('ai-model-item');
     aiApiUrlItem = document.getElementById('ai-api-url-item');
 
-    document.getElementById('settings-btn-icon').src = settingsIconPng;
     document.getElementById('close-btn-icon').src = closeIconPng;
     searchIcon.src = cortanaIcon;
 
@@ -1607,7 +1607,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         ++assistantRequestGeneration;
         setAlertListening(true);
         firstRun?.suspend();
-        document.getElementById('speech-feedback').hidden = true;
+        void hideAlertPanel(document.getElementById('speech-feedback'));
         cancelSpeechOutput();
         clearTimeout(finishSpeakingTimeout);
         finishSpeakingTimeout = null;
@@ -1681,7 +1681,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const query = speechFinal.trim();
         if (query && (document.body.classList.contains('slim-mode') || wakeExpansion)) {
             resultsDisplay.replaceChildren();
-            webLinkContainer.style.display = 'none';
+            hideWebLink();
             if (!await expandWakeWindow() || generation !== speechUiGeneration ||
                 requestGeneration !== assistantRequestGeneration) return;
         }
@@ -1795,13 +1795,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('speech-feedback-message').textContent = localAdvice[error?.code] || (/timed out|no speech|without a final utterance/i.test(message || '')
             ? localize("I couldn't hear a complete request. Try again or type your question.")
             : localize('Speech recognition is unavailable right now. Try again or type your question.'));
-        document.getElementById('speech-feedback').hidden = false;
-        document.getElementById('speech-feedback').dataset.settingsTarget = downloadable ? 'local-speech-model-status' : 'recognition-mode-select';
+        const speechFeedback = document.getElementById('speech-feedback');
+        speechFeedback.dataset.settingsTarget = downloadable ? 'local-speech-model-status' : 'recognition-mode-select';
+        showAlertPanel(speechFeedback);
     });
-    document.getElementById('speech-feedback-dismiss').onclick = () => { document.getElementById('speech-feedback').hidden = true; };
+    document.getElementById('speech-feedback-dismiss').onclick = () => { void hideAlertPanel(document.getElementById('speech-feedback')); };
     document.getElementById('speech-feedback-settings').onclick = async () => {
-        const target = document.getElementById('speech-feedback').dataset.settingsTarget || 'recognition-mode-select';
-        document.getElementById('speech-feedback').hidden = true;
+        const speechFeedback = document.getElementById('speech-feedback');
+        const target = speechFeedback.dataset.settingsTarget || 'recognition-mode-select';
+        void hideAlertPanel(speechFeedback, true);
         await showSettingsUI();
         document.getElementById(target).scrollIntoView({ block: 'center' });
         document.getElementById(target).focus();
@@ -2196,8 +2198,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (initialGreeting.isConnected && !isBusy && animationContainer.className === 'idle' && greetingPreferences() !== initialGreetingPreferences)
         renderHomeGreeting(initialGreeting);
 
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     searchBar.disabled = false;
     searchBar.placeholder = localize('Type here to search');
     isBusy = false;
@@ -2556,13 +2557,13 @@ async function loadApplicationIcon(icon, name) {
 
 function getIconChar(type) {
     switch (type) {
-        case 'cortana': return '\uD83D\uDD0D';
-        case 'app': return '\u25A3';
+        case 'cortana': return '\uE721';
+        case 'app': return '\uE74C';
         case 'folder': return '\uE8D5';
         case 'setting': return '\uE713';
-        case 'file': return '\uD83D\uDCC4';
-        case 'web': return '\uD83C\uDF10';
-        default: return '\u25CF';
+        case 'file': return '\uE7C3';
+        case 'web': return '\uE774';
+        default: return '\uE73B';
     }
 }
 
@@ -3115,6 +3116,10 @@ function rfcommUndoMessage(stereoAvailable) {
 
 async function showSettingsUI() {
     if (firstRun?.saving) return;
+    if (isViewingAboutMe() && hasUnsavedAccountChanges()) {
+        showUnsavedChangesAlert(() => { void showSettingsUI(); });
+        return;
+    }
     firstRun?.suspend();
     ++assistantRequestGeneration; searchResultsActive = false;
     const alreadyOpen = settingsContainer.classList.contains('visible');
@@ -3156,6 +3161,7 @@ async function showSettingsUI() {
 }
 
 function closeSettings(silent = false, { switching = false, immediate = silent } = {}) {
+    resolvePendingConfirm(false);
     if (!settingsContainer.classList.contains('visible')) {
         if (immediate) hidePane(settingsContainer, true);
         return;
@@ -3498,8 +3504,7 @@ function testCustomAction(item) {
     isBusy = true;
     setStateActive();
     clearTimeout(blurCleanupTimer);
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     resultsDisplay.innerHTML = '';
     playCue(requestSound);
     void runCustomAction(item);
@@ -3535,7 +3540,7 @@ function renderCustomActions() {
         visibleItems.forEach(({ item, index }) => {
             const isDisabled = item.enabled === false;
             const itemContainer = document.createElement('div');
-            itemContainer.className = 'custom-action-list-item fade-in-item' + (isDisabled ? ' is-disabled' : '');
+            itemContainer.className = 'custom-action-list-item' + (isDisabled ? ' is-disabled' : '');
 
             const textContainer = document.createElement('div');
             textContainer.className = 'custom-action-text-container';
@@ -3548,35 +3553,26 @@ function renderCustomActions() {
             triggerSpan.textContent = item.trigger;
             headerLine.appendChild(triggerSpan);
 
+            const summaryParts = [item.actions.map(describeActionStep).join(' → ')];
             if (Array.isArray(item.aliases) && item.aliases.length > 0) {
-                const aliasBadge = document.createElement('span');
-                aliasBadge.className = 'custom-action-badge';
-                aliasBadge.textContent = `+${item.aliases.length}`;
-                aliasBadge.title = item.aliases.join(', ');
-                headerLine.appendChild(aliasBadge);
+                summaryParts.push(plural('+{count} alias', '+{count} aliases', item.aliases.length));
             }
             if (item.matchMode === 'exact') {
-                const exactBadge = document.createElement('span');
-                exactBadge.className = 'custom-action-badge';
-                exactBadge.textContent = localize('Exact');
-                headerLine.appendChild(exactBadge);
+                summaryParts.push(localize('Exact match'));
             }
             if (item.condition) {
-                const condBadge = document.createElement('span');
-                condBadge.className = 'custom-action-badge';
-                condBadge.textContent = localize('If');
-                headerLine.appendChild(condBadge);
+                summaryParts.push(localize('Conditional'));
             }
             if (isDisabled) {
-                const disabledBadge = document.createElement('span');
-                disabledBadge.className = 'custom-action-badge';
-                disabledBadge.textContent = localize('Off');
-                headerLine.appendChild(disabledBadge);
+                summaryParts.push(localize('Off'));
             }
 
             const summarySpan = document.createElement('span');
             summarySpan.className = 'custom-action-summary';
-            summarySpan.textContent = item.actions.map(describeActionStep).join(' → ');
+            summarySpan.textContent = summaryParts.join(' · ');
+            if (Array.isArray(item.aliases) && item.aliases.length > 0) {
+                summarySpan.title = item.aliases.join(', ');
+            }
 
             const actionsContainer = document.createElement('div');
             actionsContainer.className = 'custom-action-item-actions';
@@ -3681,7 +3677,7 @@ function showCustomActionForm(options = {}) {
 
     if (data) {
         editingActionIndex = index;
-        if (customActionFormTitle) customActionFormTitle.textContent = localize('Edit Custom Action');
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('Edit custom action');
         customActionTriggerInput.value = data.trigger || '';
         if (customActionAliasesInput) customActionAliasesInput.value = Array.isArray(data.aliases) ? data.aliases.join(', ') : '';
         if (customActionMatchMode) customActionMatchMode.value = data.matchMode === 'exact' ? 'exact' : 'phrase';
@@ -3690,7 +3686,7 @@ function showCustomActionForm(options = {}) {
         renderActionSequenceUI(data.actions || []);
     } else {
         editingActionIndex = null;
-        if (customActionFormTitle) customActionFormTitle.textContent = localize('New Custom Action');
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('New custom action');
         customActionTriggerInput.value = '';
         if (customActionAliasesInput) customActionAliasesInput.value = '';
         if (customActionMatchMode) customActionMatchMode.value = 'phrase';
@@ -3698,6 +3694,7 @@ function showCustomActionForm(options = {}) {
         applyConditionToForm(null, '');
         renderActionSequenceUI([{ type: 'speak', value: '' }]);
     }
+    contentMotion(customActionFormContainer);
     validateAndApplyActionFormState();
     customActionTriggerInput.focus();
 }
@@ -3928,12 +3925,15 @@ function onResetThemeColors() {
 }
 
 async function onResetAllSettings() {
-    const confirmation = confirm(
-        localize('Reset settings, reminders and custom actions?') + '\n\n' +
-        (isLinux ? localize('This resets settings and startup, removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.') :
-            localize('This restores settings to their defaults (including Start with Windows), removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.')) + '\n\n' +
-        (isLinux ? localize('This cannot be undone.') : localize('Your notes, tasks, About me details and installed Windows voices will be kept. This cannot be undone.'))
-    );
+    const confirmation = await showConfirmAlert({
+        title: localize('Reset settings, reminders and custom actions?'),
+        message: (isLinux
+            ? localize('This resets settings and startup, removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.')
+            : localize('This restores settings to their defaults, removes all reminders and custom actions, and restarts Cortana. Saved timers, your Notebook and installed voices are kept.'))
+            + ' ' + localize('This cannot be undone.'),
+        confirmLabel: localize('Reset'),
+        danger: true,
+    });
     if (!confirmation) return;
     resetAllBtn.disabled = true;
     const result = await ipcRenderer.invoke('reset-all-settings').catch(() => ({ success: false, error: localize('Could not complete the reset. Try again.') }));
@@ -4303,7 +4303,7 @@ function cancelSpeechOutput({ keepReplyHold = false } = {}) {
 async function speak(text, onSpeechEndCallback, evaPrompt) {
     cancelSpeechOutput({ keepReplyHold: true });
     const feedback = document.getElementById('speech-feedback');
-    if (feedback.dataset.settingsTarget === 'tts-engine-select') feedback.hidden = true;
+    if (feedback.dataset.settingsTarget === 'tts-engine-select') void hideAlertPanel(feedback, true);
     const generation = outputGeneration;
     let completed = false;
     const finish = (played = false) => {
@@ -4381,7 +4381,7 @@ function showSpeechOutputError(message) {
     const feedback = document.getElementById('speech-feedback');
     feedback.dataset.settingsTarget = 'tts-engine-select';
     document.getElementById('speech-feedback-message').textContent = message;
-    feedback.hidden = false;
+    showAlertPanel(feedback);
 }
 
 async function speakSystem(text, finish, generation = outputGeneration, evaPrompt) {
@@ -4562,8 +4562,7 @@ function setStateIdle({ refreshGreeting = false } = {}) {
         }
     }
     
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
 
     searchBar.disabled = false;
     searchBar.placeholder = localize('Type here to search');
@@ -4597,7 +4596,7 @@ function getSearchUrl(query) {
 async function performWebSearch(query) {
     const generation = ++assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak(localize('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
+        displayAndSpeak(localize('I need an internet connection to search the web. You can still open apps, set reminders and timers, or check your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
         return;
     }
     searchResultsActive = true;
@@ -4686,6 +4685,14 @@ function hideSearchResults() {
     setStateIdle();
 }
 
+function hideWebLink() {
+    if (!webLinkContainer) return;
+    webLinkContainer.classList.remove('visible');
+    webLinkContainer.style.display = '';
+    webLinkContainer.style.opacity = '';
+    webLinkContainer.style.animation = '';
+}
+
 function showWebLink() {
     const webLinkSpan = webLink.querySelector('span');
 
@@ -4706,12 +4713,12 @@ function showWebLink() {
         webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Ecosia' });
     }
 
-
-    webLinkContainer.style.display = 'block';
-    setTimeout(() => {
-        webLinkContainer.style.animation = 'fadeIn 0.5s forwards';
-        webLinkContainer.style.opacity = '1';
-    }, 200);
+    webLinkContainer.style.display = '';
+    webLinkContainer.style.opacity = '';
+    webLinkContainer.style.animation = '';
+    webLinkContainer.classList.remove('visible');
+    void webLinkContainer.offsetWidth;
+    webLinkContainer.classList.add('visible');
 }
 
 function isNonEmptyString(value) {
@@ -5172,13 +5179,26 @@ function updateSaveButtonState() {
     reminderSaveBtn.disabled = !(reminderText && timeText);
 }
 
+let reminderFormMode = 'reminder';
 function showReminderUI(options = {}) {
     ++reminderFormRevision;
-    const { initialText = '', initialTime = '', initialSound = '', initialRecurrence = null, id = null } = options;
-    editingReminderId = id;
-    reminderCollectionItem = options.collectionItem;
-    editingReminderSound = initialSound;
-    document.getElementById('reminder-repeat').value = initialRecurrence || '';
+    const { initialText = '', initialTime = '', initialSound = '', initialRecurrence = null, id = null, mode = 'reminder' } = options;
+    reminderFormMode = mode === 'calendar' ? 'calendar' : 'reminder';
+    const isCalendar = reminderFormMode === 'calendar';
+    editingReminderId = isCalendar ? null : id;
+    reminderCollectionItem = isCalendar ? undefined : options.collectionItem;
+    editingReminderSound = isCalendar ? '' : initialSound;
+    const titleEl = reminderContainer.querySelector('.reminder-title');
+    const textLabel = reminderContainer.querySelector('label[for="reminder-text-input"]');
+    const repeatLabel = reminderContainer.querySelector('label[for="reminder-repeat"]');
+    const repeatSelect = document.getElementById('reminder-repeat');
+    if (titleEl) titleEl.textContent = isCalendar ? localize('Schedule an event') : localize('What do you want to be reminded about?');
+    if (textLabel) textLabel.textContent = isCalendar ? localize('Event') : localize('Remind me to...');
+    if (repeatLabel) repeatLabel.hidden = isCalendar;
+    if (repeatSelect) {
+        repeatSelect.hidden = isCalendar;
+        repeatSelect.value = isCalendar ? '' : (initialRecurrence || '');
+    }
     document.getElementById('reminder-save-error').hidden = true;
 
     animationContainer.style.display = '';
@@ -5186,6 +5206,7 @@ function showReminderUI(options = {}) {
     setStateActive();
     anim.goToState(AnimationState.IDLE);
     reminderContainer.classList.add('visible');
+    contentMotion(reminderContainer);
 
     reminderTextInput.value = initialText;
     reminderTimeInput.value = initialTime;
@@ -5194,7 +5215,7 @@ function showReminderUI(options = {}) {
 
     isBusy = false;
     searchBar.disabled = true;
-    searchBar.placeholder = localize('Set your reminder...');
+    searchBar.placeholder = isCalendar ? localize('Schedule your event...') : localize('Set your reminder...');
 
     if (!initialText) {
         reminderTextInput.focus();
@@ -5416,7 +5437,8 @@ async function onSaveReminder() {
     if (reminderDate.getTime() <= Date.now()) {
         showError(localize('Choose a time in the future.')); reminderTimeInput.focus(); return;
     }
-    const wasEditing = !!editingReminderId;
+    const isCalendar = reminderFormMode === 'calendar';
+    const wasEditing = !isCalendar && !!editingReminderId;
     const reminderPayload = { reminder, collectionItem: reminderCollectionItem, reminderTime: reminderDate.toISOString(),
         sound: editingReminderSound || reminderSoundSettingInput.value || 'notify.wav',
         recurrence: document.getElementById('reminder-repeat').value || null };
@@ -5425,9 +5447,13 @@ async function onSaveReminder() {
     reminderCancelBtn.disabled = true; reminderTextInput.disabled = true; reminderTimeInput.disabled = true; status.hidden = true;
     let result;
     try {
-        result = await ipcRenderer.invoke(wasEditing ? 'update-reminder' : 'set-reminder',
-            wasEditing ? { id: editingReminderId, ...reminderPayload } : reminderPayload);
-    } catch (_) { result = { success: false, error: localize('Could not save this reminder. Your draft is still here; try again.') }; }
+        result = isCalendar
+            ? await ipcRenderer.invoke('create-calendar-event', { title: reminder, dateTime: reminderDate.toISOString() })
+            : await ipcRenderer.invoke(wasEditing ? 'update-reminder' : 'set-reminder',
+                wasEditing ? { id: editingReminderId, ...reminderPayload } : reminderPayload);
+    } catch (_) {
+        result = { success: false, error: isCalendar ? localize("I couldn't prepare that calendar event. Try again.") : localize('Could not save this reminder. Your draft is still here; try again.') };
+    }
     finally {
         savingReminder = false; reminderSaveBtn.textContent = localize('Save');
         document.getElementById('reminder-repeat').disabled = false;
@@ -5435,14 +5461,19 @@ async function onSaveReminder() {
         updateSaveButtonState();
     }
     if (formRevision !== reminderFormRevision) return;
-    if (!result.success) { showError(result.error || localize('Could not save this reminder. Your draft is still here; try again.')); return; }
+    if (!result.success) { showError(result.error || (isCalendar ? localize("I couldn't prepare that calendar event. Try again.") : localize('Could not save this reminder. Your draft is still here; try again.'))); return; }
     // Navigation during the write must not reopen a form or interrupt another page.
     if (!reminderContainer.classList.contains('visible')) return;
-    editingReminderId = null; editingReminderSound = null;
+    editingReminderId = null; editingReminderSound = null; reminderFormMode = 'reminder';
     reminderContainer.classList.remove('visible'); animationContainer.style.display = ''; contentWrapper.style.display = 'block';
     searchBar.disabled = false; searchBar.placeholder = localize('Type here to search'); clearSearchBar(); setStateActive();
-    const text = wasEditing ? localize("Done. I've updated your reminder.") :
-        localize('OK. I\'ll remind you to "{reminder}" on {time}.', { reminder, time: reminderDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) });
+    const friendlyTime = reminderDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
+    const text = isCalendar
+        ? (result.provider === 'google'
+            ? localize('I\'ve added "{title}" to your Google Calendar for {time}.', { title: reminder, time: friendlyTime })
+            : localize('I\'ve opened "{title}" for {time} in your calendar app. Save it there to add it to your calendar.', { title: reminder, time: friendlyTime }))
+        : (wasEditing ? localize("Done. I've updated your reminder.") :
+            localize('OK. I\'ll remind you to "{reminder}" on {time}.', { reminder, time: friendlyTime }));
     displayAndSpeak(text, onActionFinished, { evaPrompt: wasEditing ? 'updateReminder' : undefined }, false);
 }
 
@@ -5696,7 +5727,7 @@ async function handleListCommand(query) {
     renderTodos();
     displayAndSpeak(result.message,onActionFinished,{},!result.success);
     if(result.listId) {
-      const button=document.createElement('button');button.className='settings-button';button.textContent=localize('Open list');button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
+      const button=document.createElement('button');button.className='choice-button neutral';button.textContent=localize('Open list');button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
     }
 }
 async function handleCollectionCommand(query) {
@@ -5708,7 +5739,7 @@ async function handleCollectionCommand(query) {
     renderCollections();
     displayAndSpeak(result.message, onActionFinished, {}, !result.success);
     if (result.collectionId || command.action === 'open') {
-        const button = document.createElement('button'); button.className = 'settings-button'; button.textContent = result.collectionId ? localize('Open collection') : localize('Open collections');
+        const button = document.createElement('button'); button.className = 'choice-button neutral'; button.textContent = result.collectionId ? localize('Open collection') : localize('Open collections');
         button.onclick = () => openNotebook('collections'); resultsDisplay.append(button);
     }
 }
@@ -5740,17 +5771,48 @@ async function renderMyDay({ announce = false } = {}) {
     content.replaceChildren();
     status.textContent = localize('Getting your day ready...');
     try {
-        const [reminders, timers] = await Promise.all([ipcRenderer.invoke('get-reminders'), ipcRenderer.invoke('get-timers')]);
+        const [reminders, timers, calendar] = await Promise.all([
+            ipcRenderer.invoke('get-reminders'),
+            ipcRenderer.invoke('get-timers'),
+            ipcRenderer.invoke('get-calendar-events', { days: 7, refresh: true }).catch(() => ({ success: true, connected: false, events: [], dueTasks: [] })),
+        ]);
         if (!current()) return;
         const end = new Date(); end.setHours(23, 59, 59, 999);
         const due = reminders.filter(r => Date.parse(r.time) <= end.getTime()).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
         const pending = CortanaLists.all(notebookData).flatMap(list => list.items.filter(item => !item.done).map(item => ({ list: list.name, text: item.text })));
+        const allCalendarEvents = Array.isArray(calendar?.events) ? calendar.events : [];
+        const calendarEvents = allCalendarEvents.filter(ev => Date.parse(ev.start) <= end.getTime());
+        const upcomingEvents = allCalendarEvents.filter(ev => Date.parse(ev.start) > end.getTime()).slice(0, 6);
         status.textContent = '';
-        for (const [title, items, empty] of [
+        const formatUpcomingDate = ev => {
+            const d = new Date(ev.start);
+            const dayPart = d.toLocaleDateString(CortanaI18n.locale(), { weekday: 'short', month: 'short', day: 'numeric' });
+            return ev.allDay ? dayPart : `${dayPart} · ${d.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions())}`;
+        };
+        const sections = [
+            ...(calendar?.connected ? [[
+                localize('Today’s calendar'),
+                calendarEvents.map(ev => ({
+                    text: ev.title,
+                    detail: ev.allDay
+                        ? localize('All day')
+                        : new Date(ev.start).toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()),
+                })),
+                localize('No calendar events today.'),
+            ]] : []),
+            ...(calendar?.connected && upcomingEvents.length ? [[
+                localize('Coming up this week'),
+                upcomingEvents.map(ev => ({
+                    text: ev.title,
+                    detail: formatUpcomingDate(ev),
+                })),
+                '',
+            ]] : []),
             [localize('Today’s reminders'), due.map(r => ({ text: reminderDisplayText(r.text), detail: new Date(r.time).toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions()) })), localize('No reminders today.')],
             [localize('Things to do'), pending.map(item => ({ text: item.text, detail: item.list })), localize('All clear.')],
             [localize('Timers'), timers.map(t => ({ text: t.label || localize('Timer'), detail: plural('{count} min remaining', '{count} min remaining', Math.ceil(t.remaining / 60000)) })), localize('No timers running.')]
-        ]) {
+        ];
+        for (const [title, items, empty] of sections) {
             const section = document.createElement('section'); section.className = 'notebook-summary-section';
             const heading = document.createElement('h2'); heading.textContent = title; section.append(heading);
             for (const item of items) {
@@ -5764,9 +5826,12 @@ async function renderMyDay({ announce = false } = {}) {
         }
         if (announce) {
             const counts = { name, reminders: plural('{count} reminder', '{count} reminders', due.length), items: plural('{count} item', '{count} items', pending.length), timers: plural('{count} running timer', '{count} running timers', timers.length) };
-            const emptyDay = due.length === 0 && pending.length === 0 && timers.length === 0;
+            const calendarPrefix = calendar?.connected && calendarEvents.length > 0
+                ? plural('{count} calendar event today, ', '{count} calendar events today, ', calendarEvents.length)
+                : '';
+            const emptyDay = due.length === 0 && pending.length === 0 && timers.length === 0 && calendarEvents.length === 0;
             speak(
-                name ? localize("{name}'s day: {reminders} today, {items} to do, and {timers}.", counts) : localize('Your day: {reminders} today, {items} to do, and {timers}.', counts),
+                calendarPrefix + (name ? localize("{name}'s day: {reminders} today, {items} to do, and {timers}.", counts) : localize('Your day: {reminders} today, {items} to do, and {timers}.', counts)),
                 undefined,
                 emptyDay ? 'myDayEmpty' : 'myDay'
             );
@@ -5863,7 +5928,7 @@ const priorityCommands = [
                 return;
             }
             if (request?.unsupportedPeriod) {
-                displayAndSpeak(localize("I can check the weather for now, tonight, tomorrow, this weekend or a day in the coming week, but not for past days, a time of day, a range of days or further ahead. Try “weather tomorrow” or “weather in Chicago on Friday”."), onActionFinished, {}, false);
+                displayAndSpeak(localize("I can check the weather up to a week ahead. Try “weather tomorrow” or “weather in Chicago on Friday”."), onActionFinished, {}, false);
                 return;
             }
             const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
@@ -6218,7 +6283,7 @@ const commands = [
     {
         regex: /^(?:what can you do|what are your skills|help|what can i ask you)[!.?]*$/i,
         handler: () => {
-            const response = localize("Try “show me my day”, “create a recipes collection”, “put milk on my shopping list” or “timer for half an hour”. I can also set reminders and alarms, open apps, check the weather, do math, play music and search the web.");
+            const response = localize("Try “show me my day”, “schedule a meeting for tomorrow at 3 pm”, “create a recipes collection”, “put milk on my shopping list” or “timer for half an hour”. I can also check your calendar, set reminders and alarms, open apps, check the weather, do math, play music and search the web.");
             displayAndSpeak(response, onActionFinished, {}, false);
         }
     },
@@ -6480,12 +6545,40 @@ const commands = [
         }
     },
     {
+        regex: /^show my (?:(next) calendar event|calendar(?: (tomorrow|this week|next week))?)$/i,
+        handler: (match) => {
+            const mode = match[1] ? 'next' : (match[2] ? match[2].toLowerCase() : 'upcoming');
+            if (typeof showCalendarEvents === 'function') void showCalendarEvents(mode);
+        }
+    },
+    {
+        regex: /^remove calendar event (.+)$/i,
+        handler: (match) => {
+            if (typeof removeCalendarEventCommand === 'function') void removeCalendarEventCommand(match[1].trim());
+        }
+    },
+    {
+        regex: /^sync my google account$/i,
+        handler: () => {
+            if (typeof runGoogleSyncCommand === 'function') void runGoogleSyncCommand();
+        }
+    },
+    {
+        regex: /^back up my settings$/i,
+        handler: () => {
+            if (typeof runGoogleBackupCommand === 'function') void runGoogleBackupCommand();
+        }
+    },
+    {
         regex: /^(?:schedule|create|add|make) (?:an? |a )?(event|appointment|calendar event|meeting|reminder|call)(?: for| about|:)?\s+(.+)/i,
         handler: (match) => {
             const generation = assistantRequestGeneration;
             const full = match[2].trim();
             const reminderRequest = parseReminderRequest(full);
             const timeMatch = full.match(/(.+?)\s+(?:for|at|on)\s+(.+)/i);
+            const bareDayMatch = !reminderRequest.timeText && !timeMatch
+                ? full.match(/^(.+?)\s+(today|tonight|tomorrow|(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))$/i)
+                : null;
             let title, timeText, parsedDate;
             if (reminderRequest.timeText) {
                 title = reminderRequest.reminderText.replace(/(?:^|\s+)(?:for|at|on)$/i, '') || match[1];
@@ -6493,12 +6586,17 @@ const commands = [
             } else if (timeMatch && !isLoneNumber(timeMatch[2])) {
                 title = timeMatch[1].trim();
                 timeText = timeMatch[2].trim();
+            } else if (bareDayMatch) {
+                title = bareDayMatch[1].trim();
+                timeText = bareDayMatch[2].trim();
             } else {
                 title = full;
                 timeText = null;
             }
             if (!parsedDate && !timeText) {
-                displayAndSpeak(localize("What time should I schedule that for?"), onActionFinished, {}, false);
+                displayAndSpeak(localize("What time should I schedule that for?"), () => {
+                    if (typeof showReminderUI === 'function') showReminderUI({ mode: 'calendar', initialText: title });
+                }, {}, false);
                 return;
             }
             parsedDate = parsedDate || parseDateTime(timeText);
@@ -6510,7 +6608,11 @@ const commands = [
                 if (generation !== assistantRequestGeneration) return;
                 if (result.success) {
                     const friendlyTime = parsedDate.toLocaleString(CortanaI18n.locale(), formatDateTimeOptions());
-                    displayAndSpeak(localize('I\'ve opened "{title}" for {time} in your calendar app. Save it there to add it to your calendar.', { title, time: friendlyTime }), onActionFinished, {}, false);
+                    if (result.provider === 'google') {
+                        displayAndSpeak(localize('I\'ve added "{title}" to your Google Calendar for {time}.', { title, time: friendlyTime }), onActionFinished, {}, false);
+                    } else {
+                        displayAndSpeak(localize('I\'ve opened "{title}" for {time} in your calendar app. Save it there to add it to your calendar.', { title, time: friendlyTime }), onActionFinished, {}, false);
+                    }
                 } else {
                     displayAndSpeak(result.error || localize("I couldn't prepare that calendar event. Try again."), onActionFinished, {}, true);
                 }
@@ -6804,11 +6906,252 @@ function formatUnitLabel(rawResult, unit) {
 }
 
 let assistantRequestGeneration = 0;
+
+async function showCalendarEvents(mode = 'upcoming') {
+    const generation = assistantRequestGeneration;
+    anim.goToState(AnimationState.THINKING);
+    const days = mode === 'next week' || mode === 'this week' || mode === 'next' ? 14 : 7;
+    try {
+        const result = await ipcRenderer.invoke('get-calendar-events', { days, refresh: true });
+        if (generation !== assistantRequestGeneration) return;
+        if (!result?.connected) {
+            displayAndSpeak(localize("Your Google Calendar isn't connected yet. Connect your Google account in About me to see your events here."), onActionFinished, {}, false);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'choice-button neutral';
+            btn.textContent = localize('Open About me');
+            btn.onclick = () => openNotebook('about');
+            resultsDisplay.append(btn);
+            return;
+        }
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let events = Array.isArray(result.events) ? result.events : [];
+        let headingText = localize('Upcoming calendar events');
+        if (mode === 'tomorrow') {
+            const start = new Date(startOfToday.getTime() + 86400000);
+            const end = new Date(start.getTime() + 86400000 - 1);
+            events = events.filter(ev => { const t = Date.parse(ev.start); return t >= start.getTime() && t <= end.getTime(); });
+            headingText = localize('Tomorrow’s calendar');
+        } else if (mode === 'this week') {
+            const end = new Date(startOfToday.getTime() + 7 * 86400000 - 1);
+            events = events.filter(ev => { const t = Date.parse(ev.start); return t >= now.getTime() - 3600000 && t <= end.getTime(); });
+            headingText = localize('This week’s calendar');
+        } else if (mode === 'next week') {
+            const start = new Date(startOfToday.getTime() + 7 * 86400000);
+            const end = new Date(startOfToday.getTime() + 14 * 86400000 - 1);
+            events = events.filter(ev => { const t = Date.parse(ev.start); return t >= start.getTime() && t <= end.getTime(); });
+            headingText = localize('Next week’s calendar');
+        } else if (mode === 'next') {
+            events = events.filter(ev => Date.parse(ev.start) >= now.getTime()).slice(0, 1);
+            headingText = localize('Your next event');
+        } else {
+            events = events.filter(ev => Date.parse(ev.start) >= startOfToday.getTime()).slice(0, 8);
+        }
+
+        const formatEventWhen = ev => {
+            const d = new Date(ev.start);
+            const dayPart = d.toLocaleDateString(CortanaI18n.locale(), { weekday: 'short', month: 'short', day: 'numeric' });
+            return ev.allDay ? `${dayPart} · ${localize('All day')}` : `${dayPart} · ${d.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions())}`;
+        };
+
+        let spoken;
+        if (!events.length) {
+            spoken = mode === 'tomorrow'
+                ? localize('You have no Google Calendar events tomorrow.')
+                : mode === 'next'
+                    ? localize('You have no upcoming Google Calendar events in the next two weeks.')
+                    : localize('You have no upcoming Google Calendar events.');
+        } else if (mode === 'next') {
+            const ev = events[0];
+            spoken = localize('Your next event is {title}, {when}.', { title: ev.title, when: formatEventWhen(ev) });
+        } else {
+            const first = events[0];
+            spoken = plural('You have {count} event: {first}.', 'You have {count} upcoming events. Next is {first}.', events.length, {
+                first: `${first.title} (${formatEventWhen(first)})`,
+            });
+        }
+
+        displayAndSpeak(spoken, onActionFinished, {}, false);
+        if (events.length) {
+            const list = document.createElement('div');
+            list.className = 'calendar-results-list fade-in-item';
+            const titleEl = document.createElement('p');
+            titleEl.className = 'reminder-list-title';
+            titleEl.textContent = headingText;
+            list.append(titleEl);
+            for (const ev of events) {
+                const row = document.createElement('div');
+                row.className = 'reminder-list-item';
+                const body = document.createElement('div');
+                body.className = 'reminder-text-container';
+                const name = document.createElement('span');
+                name.className = 'reminder-text';
+                name.textContent = ev.title;
+                const time = document.createElement('span');
+                time.className = 'reminder-time';
+                time.textContent = ev.location ? `${formatEventWhen(ev)} · ${ev.location}` : formatEventWhen(ev);
+                body.append(name, time);
+                row.append(body);
+                list.append(row);
+            }
+            resultsDisplay.append(list);
+        }
+    } catch (_) {
+        if (generation === assistantRequestGeneration) {
+            displayAndSpeak(localize("I couldn't check your Google Calendar right now. Try again."), onActionFinished, {}, true);
+        }
+    }
+}
+
+async function removeCalendarEventCommand(rawQuery) {
+    const generation = assistantRequestGeneration;
+    const query = String(rawQuery || '').trim();
+    if (!query) return;
+    anim.goToState(AnimationState.THINKING);
+    try {
+        const result = await ipcRenderer.invoke('get-calendar-events', { days: 30, refresh: true });
+        if (generation !== assistantRequestGeneration) return;
+        if (!result?.connected) {
+            displayAndSpeak(localize("Your Google Calendar isn't connected yet. Connect your Google account in About me to manage calendar events."), onActionFinished, {}, false);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'choice-button neutral';
+            btn.textContent = localize('Open About me');
+            btn.onclick = () => openNotebook('about');
+            resultsDisplay.append(btn);
+            return;
+        }
+        const events = Array.isArray(result.events) ? result.events : [];
+        const needle = query.toLowerCase();
+        const exact = events.filter(ev => String(ev.title || '').trim().toLowerCase() === needle);
+        const matches = exact.length ? exact : events.filter(ev => {
+            const title = String(ev.title || '').trim().toLowerCase();
+            return title.includes(needle) || (title.length >= 3 && needle.includes(title));
+        });
+        if (!matches.length) {
+            displayAndSpeak(localize('I couldn\'t find "{title}" on your upcoming Google Calendar.', { title: query }), onActionFinished, {}, false);
+            return;
+        }
+        if (matches.length === 1) {
+            const ev = matches[0];
+            const del = await ipcRenderer.invoke('delete-calendar-event', { eventId: ev.id });
+            if (generation !== assistantRequestGeneration) return;
+            if (del?.success) {
+                displayAndSpeak(localize('I\'ve removed "{title}" from your Google Calendar.', { title: ev.title }), onActionFinished, {}, false);
+            } else {
+                displayAndSpeak(del?.error || localize('Could not remove that event from Google Calendar.'), onActionFinished, {}, true);
+            }
+            return;
+        }
+        const formatEventWhen = ev => {
+            const d = new Date(ev.start);
+            const dayPart = d.toLocaleDateString(CortanaI18n.locale(), { weekday: 'short', month: 'short', day: 'numeric' });
+            return ev.allDay ? `${dayPart} · ${localize('All day')}` : `${dayPart} · ${d.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions())}`;
+        };
+        displayAndSpeak(localize('I found more than one matching event. Choose the one you want to remove.'), onActionFinished, {}, false);
+        const list = document.createElement('div');
+        list.className = 'calendar-results-list fade-in-item';
+        for (const ev of matches.slice(0, 8)) {
+            const row = document.createElement('div');
+            row.className = 'reminder-list-item';
+            const body = document.createElement('div');
+            body.className = 'reminder-text-container';
+            const name = document.createElement('span');
+            name.className = 'reminder-text';
+            name.textContent = ev.title;
+            const time = document.createElement('span');
+            time.className = 'reminder-time';
+            time.textContent = formatEventWhen(ev);
+            body.append(name, time);
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'choice-button neutral';
+            removeBtn.textContent = localize('Remove');
+            removeBtn.onclick = async () => {
+                removeBtn.disabled = true;
+                const del = await ipcRenderer.invoke('delete-calendar-event', { eventId: ev.id });
+                if (del?.success) {
+                    row.remove();
+                    if (!list.querySelector('.reminder-list-item')) list.remove();
+                    displayAndSpeak(localize('I\'ve removed "{title}" from your Google Calendar.', { title: ev.title }), onActionFinished, {}, false);
+                } else {
+                    removeBtn.disabled = false;
+                    displayAndSpeak(del?.error || localize('Could not remove that event from Google Calendar.'), onActionFinished, {}, true);
+                }
+            };
+            row.append(body, removeBtn);
+            list.append(row);
+        }
+        resultsDisplay.append(list);
+    } catch (_) {
+        if (generation === assistantRequestGeneration) {
+            displayAndSpeak(localize('Could not remove that event from Google Calendar.'), onActionFinished, {}, true);
+        }
+    }
+}
+
+async function runGoogleSyncCommand() {
+    const generation = assistantRequestGeneration;
+    if (!accountsStatus?.providers?.google?.connected) {
+        displayAndSpeak(localize("No Google account is connected yet. Connect one in About me to sync your calendar and tasks."), onActionFinished, {}, false);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-button neutral';
+        btn.textContent = localize('Open About me');
+        btn.onclick = () => openNotebook('about');
+        resultsDisplay.append(btn);
+        return;
+    }
+    anim.goToState(AnimationState.WORKING);
+    const res = await ipcRenderer.invoke('sync-accounts', { provider: 'google' }).catch(() => ({ success: false, error: localize('Sync failed. Try again.') }));
+    if (generation !== assistantRequestGeneration) return;
+    if (res.notebook) {
+        notebookData = res.notebook;
+        renderTodos();
+    }
+    if (res.status) {
+        accountsStatus = res.status;
+        updateAccountChrome(accountsStatus);
+    }
+    displayAndSpeak(res.success ? localize('Your Google Calendar and tasks are up to date.') : (res.error || localize('Sync failed. Try again.')), onActionFinished, {}, !res.success);
+}
+
+async function runGoogleBackupCommand() {
+    const generation = assistantRequestGeneration;
+    const google = accountsStatus?.providers?.google;
+    const hasBackupEnabled = Boolean(google?.connected && (google.features?.cloudBackup || google.features?.collectionsBackup));
+    if (!hasBackupEnabled) {
+        displayAndSpeak(localize("Cloud backup isn't turned on. You can enable it in About me."), onActionFinished, {}, false);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'settings-button';
+        btn.textContent = localize('Open About me');
+        btn.onclick = () => openNotebook('about');
+        resultsDisplay.append(btn);
+        return;
+    }
+    anim.goToState(AnimationState.WORKING);
+    const res = await ipcRenderer.invoke('backup-settings-cloud', { provider: 'google' }).catch(() => ({ success: false, error: localize('Could not complete backup.') }));
+    if (generation !== assistantRequestGeneration) return;
+    if (res.status) accountsStatus = res.status;
+    let spoken = res.error || localize('Could not complete backup.');
+    if (res.success) {
+        if (res.backedUpSettings && res.backedUpCollections) {
+            spoken = localize("I've backed up your Cortana settings and collections to Google Drive.");
+        } else if (res.backedUpCollections) {
+            spoken = localize("I've backed up your collections to Google Drive.");
+        } else {
+            spoken = localize("I've backed up your Cortana settings to Google Drive.");
+        }
+    }
+    displayAndSpeak(spoken, onActionFinished, {}, !res.success);
+}
+
 function processQuery(query) {
     if (handleAlertQuery(query)) return;
     ++assistantRequestGeneration;
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     resultsDisplay.innerHTML = '';
     const customAction = CortanaCustomActions.matchCustomAction(customActions, query);
     if (customAction && customAction.actions.length > 0) {
@@ -7149,12 +7492,8 @@ function createActionItemUI(action, index, isLastItem) {
 
     if (action.type === 'run_command') {
         const runCommandWarning = document.createElement('span');
-        runCommandWarning.className = 'run-command-warning';
-        runCommandWarning.style.color = '#e8a838';
-        runCommandWarning.style.fontSize = '11px';
-        runCommandWarning.style.display = 'block';
-        runCommandWarning.style.marginTop = '2px';
-        runCommandWarning.textContent = '⚠ ' + localize('This command will run with your user account permissions.');
+        runCommandWarning.className = 'action-step-warning';
+        runCommandWarning.textContent = localize('This command will run with your user account permissions.');
         body.appendChild(runCommandWarning);
     }
 
@@ -7336,7 +7675,7 @@ async function actOnAlert(command) {
         }
     } catch (_) {
         if (activeAlert?.id === id) {
-            error.textContent = localize('Cortana could not update this alert. Try again.');
+            error.textContent = localize("I couldn't update this alert. Try again.");
             error.hidden = false;
         }
     } finally {
@@ -7392,7 +7731,7 @@ function validateAndApplyActionFormState() {
             if (check.valid && step.type === 'cortana_command' && typeof matchBuiltIn === 'function') {
                 const { matchedSkill, matchedCommand } = matchBuiltIn(step.value);
                 if (!matchedSkill && !matchedCommand) {
-                    hintText = localize("Cortana doesn't recognize this built-in command yet. Try phrasing like \"mute\" or \"set timer for 25 minutes\".");
+                    hintText = localize("I don't recognize this built-in command yet. Try phrasing like “mute” or “set timer for 25 minutes”.");
                 }
             }
             hintEl.textContent = hintText;
@@ -7548,8 +7887,9 @@ let collectionView = 0;
 let notebookWrites = Promise.resolve();
 const notebookTitles = { overview: localize('Notebook'), day: localize('My day'), about: localize('About me'), reminders: localize('Reminders'), todos: localize('Lists & tasks'), collections: localize('Collections'), notes: localize('Notes') };
 function setNavigationPage(page) {
-    for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['navigation-collections','collections'], ['settings-btn','settings']]) {
+    for (const [id, name] of [['navigation-home','home'], ['notebook-btn','notebook'], ['navigation-collections','collections'], ['navigation-about','about'], ['settings-btn','settings']]) {
         const button = document.getElementById(id);
+        if (!button) continue;
         if (name === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     }
     collapseNavigation();
@@ -7621,9 +7961,9 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
     const changed = notebookPage !== page;
     ++collectionView;
     notebookPage = page;
-    setNavigationPage(page === 'collections' ? 'collections' : 'notebook');
+    setNavigationPage(page === 'about' ? 'about' : page === 'collections' ? 'collections' : 'notebook');
     document.getElementById('notebook-sidebar').classList.toggle('organizer-open', page === 'overview');
-    document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || localize('About me');
+    document.getElementById('notebook-profile-name').textContent = notebookData.profile?.name?.trim() || accountsStatus?.primary?.firstName || localize('About me');
     for (const item of document.querySelectorAll('.notebook-page')) item.hidden = item.id !== `notebook-${page}`;
     document.getElementById('notebook-title').textContent = notebookTitles[page];
     document.getElementById('notebook-back').setAttribute('aria-label', page === 'overview' ? localize('Back to Cortana') : localize('Back to Notebook'));
@@ -7640,12 +7980,14 @@ function selectNotebookPage(page = 'overview', focus = true, animate = true) {
         renderNotebookReminders();
     }
     if (page === 'collections') renderCollections();
+    if (page === 'about') renderAboutAccounts();
+    if (page === 'todos') void refreshGoogleTasksInBackground();
 }
 // A collection opens inside the Collections page, so Back and Escape leave it before they leave the page.
 function notebookBack() {
     if (notebookPage === 'collections' && selectedCollectionId) showCollection(null);
     else if (notebookPage === 'overview') closeNotebook();
-    else selectNotebookPage();
+    else guardUnsavedAccountChanges(() => selectNotebookPage());
 }
 // Queue ordinary saves with collection edits so a later note cannot write back stale collections.
 function queueNotebook(operation) {
@@ -7675,14 +8017,31 @@ async function writeNotebook(data) {
     try {
         const result = await ipcRenderer.invoke('save-notebook', data);
         if (generation === notebookSaveGeneration) {
-            status.textContent = result.success ? localize('Saved on this computer') : result.error;
             if (result.success) {
+                const google = accountsStatus?.providers?.google;
+                if (result.collectionsBackupQueued && notebookPage === 'collections') {
+                    pendingCollectionsBackupStatus = true;
+                    status.textContent = localize('Saved · Backing up to Google Drive…');
+                } else if (notebookPage === 'todos' && google?.connected && google.features?.tasks && google.features?.autoSync) {
+                    status.textContent = localize('Saved · Syncing with Google Tasks');
+                } else {
+                    pendingCollectionsBackupStatus = false;
+                    status.textContent = localize('Saved on this computer');
+                }
                 settingSaveErrors.delete('weatherCity');
                 if (!settingSaveErrors.size) document.getElementById('settings-save-error').hidden = true;
+                if (result.tasksChanged) scheduleAutoGoogleTasksSync();
+            } else {
+                pendingCollectionsBackupStatus = false;
+                status.textContent = result.error;
             }
         }
         return result.success;
-    } catch (_) { if (generation === notebookSaveGeneration) status.textContent = localize('Could not save. Your changes are still here; try again.'); return false; }
+    } catch (_) {
+        pendingCollectionsBackupStatus = false;
+        if (generation === notebookSaveGeneration) status.textContent = localize('Could not save. Your changes are still here; try again.');
+        return false;
+    }
 }
 function renderTodos() {
     const list = document.getElementById('todo-list');
@@ -7880,7 +8239,10 @@ function renderCollections() {
 async function renderNotebookReminders() {
     const list = document.getElementById('notebook-reminder-list');
     try {
-        const reminders = await ipcRenderer.invoke('get-reminders');
+        const [reminders, googleData] = await Promise.all([
+            ipcRenderer.invoke('get-reminders'),
+            ipcRenderer.invoke('get-calendar-events', { days: 14, refresh: true }).catch(() => ({ connected: false, events: [], dueTasks: [] })),
+        ]);
         list.replaceChildren();
         if (!reminders.length) { const text = document.createElement('p'); text.textContent = localize('No upcoming reminders.'); list.appendChild(text); }
         for (const reminder of reminders.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
@@ -7904,10 +8266,88 @@ async function renderNotebookReminders() {
             };
             row.append(text, edit, remove); list.appendChild(row);
         }
+        const calEvents = Array.isArray(googleData?.events) ? googleData.events : [];
+        const dueTasks = Array.isArray(googleData?.dueTasks) ? googleData.dueTasks : [];
+        if (googleData?.connected || calEvents.length || dueTasks.length) {
+            const section = document.createElement('div');
+            section.className = 'notebook-google-reminders';
+            const heading = document.createElement('h2');
+            heading.textContent = localize('From your Google account');
+            section.append(heading);
+            if (!calEvents.length && !dueTasks.length) {
+                const empty = document.createElement('p');
+                empty.className = 'notebook-secondary';
+                empty.textContent = localize('No upcoming Google Calendar events in the next 14 days.');
+                section.append(empty);
+            } else {
+                for (const ev of calEvents.slice(0, 12)) {
+                    const row = document.createElement('div');
+                    row.className = 'notebook-reminder';
+                    const text = document.createElement('span');
+                    text.textContent = ev.title;
+                    const time = document.createElement('time');
+                    time.dateTime = ev.start;
+                    const d = new Date(ev.start);
+                    const dayStr = d.toLocaleDateString(CortanaI18n.locale(), { weekday: 'short', month: 'short', day: 'numeric' });
+                    time.textContent = ev.allDay ? `${dayStr} · ${localize('All day')}` : `${dayStr} · ${d.toLocaleTimeString(CortanaI18n.locale(), formatTimeOptions())}`;
+                    text.append(time);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'notebook-delete';
+                    remove.textContent = localize('Delete');
+                    remove.setAttribute('aria-label', localize('Delete {name}', { name: ev.title }));
+                    remove.onclick = async () => {
+                        const status = document.getElementById('notebook-reminder-error');
+                        const confirmed = await showConfirmAlert({
+                            title: localize('Remove calendar event?'),
+                            message: localize('Remove "{title}" from your Google Calendar?', { title: ev.title }),
+                            confirmLabel: localize('Remove'),
+                            danger: true,
+                        });
+                        if (!confirmed) return;
+                        remove.disabled = true;
+                        status.hidden = true;
+                        try {
+                            const res = await ipcRenderer.invoke('delete-calendar-event', { eventId: ev.id });
+                            if (!res?.success) {
+                                status.textContent = res?.error || localize('Could not remove that event from Google Calendar.');
+                                status.hidden = false;
+                                remove.disabled = false;
+                                return;
+                            }
+                            await renderNotebookReminders();
+                        } catch (_) {
+                            status.textContent = localize('Could not remove that event from Google Calendar.');
+                            status.hidden = false;
+                            remove.disabled = false;
+                        }
+                    };
+                    row.append(text, remove);
+                    section.append(row);
+                }
+                for (const task of dueTasks.slice(0, 8)) {
+                    const row = document.createElement('div');
+                    row.className = 'notebook-reminder';
+                    const text = document.createElement('span');
+                    text.textContent = task.title;
+                    const time = document.createElement('time');
+                    time.dateTime = task.due;
+                    time.textContent = `${task.listName || localize('Tasks')} · ${new Date(task.due).toLocaleDateString(CortanaI18n.locale(), { month: 'short', day: 'numeric' })}`;
+                    text.append(time);
+                    row.append(text);
+                    section.append(row);
+                }
+            }
+            list.appendChild(section);
+        }
     } catch (_) { list.textContent = localize('Reminders could not be loaded. Try opening this page again.'); }
 }
 function openNotebook(page = 'overview') {
     if (firstRun?.saving) return;
+    if (isViewingAboutMe() && page !== 'about' && hasUnsavedAccountChanges()) {
+        showUnsavedChangesAlert(() => openNotebook(page));
+        return;
+    }
     firstRun?.suspend();
     ++assistantRequestGeneration; searchResultsActive = false;
     _stopSpeechFromOutside?.();
@@ -7930,6 +8370,7 @@ function openNotebook(page = 'overview') {
     clearTimeout(blurCleanupTimer);
 }
 function closeNotebook({ immediate = false, switching = false } = {}) {
+    resolvePendingConfirm(false);
     ++collectionView;
     const sidebar = document.getElementById('notebook-sidebar');
     if (!sidebar || !sidebar.classList.contains('visible')) {
@@ -7955,9 +8396,744 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
     refreshVisualActivity();
     if (!switching && firstRunNeeded) void openFirstRun({ resume: true });
 }
+let accountsStatus = {
+    encryptionAvailable: true,
+    primary: typeof initialPresentation !== 'undefined' && initialPresentation?.accountFirstName
+        ? { firstName: initialPresentation.accountFirstName, displayName: initialPresentation.accountFirstName, avatarDataUrl: '' }
+        : null,
+    providers: {},
+};
+const ACCOUNT_FEATURE_KEYS = ['calendar', 'tasks', 'autoSync', 'cloudBackup', 'collectionsBackup'];
+const pendingAccountFeatures = {
+    google: { calendar: true, tasks: true, autoSync: true, cloudBackup: false, collectionsBackup: false },
+};
+let draftAccountFeatures = null;
+let pendingUnsavedNavigation = null;
+let connectingAccountProvider = null;
+let busyAccountAction = null;
+let accountConnectAttempt = 0;
+let autoGoogleSyncTimer = null;
+let googleSyncInFlight = null;
+let pendingCollectionsBackupStatus = false;
+let lastSeenAccountBackupAt = null;
+
+function isViewingAboutMe() {
+    const sidebar = document.getElementById('notebook-sidebar');
+    return Boolean(sidebar?.classList.contains('visible') && notebookPage === 'about');
+}
+
+function hasUnsavedAccountChanges() {
+    const google = accountsStatus?.providers?.google;
+    if (!google?.connected || !draftAccountFeatures) return false;
+    return ACCOUNT_FEATURE_KEYS.some(key => Boolean(draftAccountFeatures[key]) !== Boolean(google.features?.[key]));
+}
+
+let pendingConfirmResolve = null;
+let pendingConfirmFocus = null;
+
+function resolvePendingConfirm(accepted = false, immediate = false) {
+    const resolve = pendingConfirmResolve;
+    if (!resolve) return;
+    pendingConfirmResolve = null;
+    const focusTarget = pendingConfirmFocus;
+    pendingConfirmFocus = null;
+    const alertEl = document.getElementById('confirm-alert');
+    if (alertEl) void hideAlertPanel(alertEl, immediate);
+    if (focusTarget && focusTarget.isConnected && !focusTarget.closest('[inert]')) {
+        focusTarget.focus({ preventScroll: true });
+    }
+    resolve(Boolean(accepted));
+}
+
+function showConfirmAlert({ title, message, confirmLabel, danger = false }) {
+    resolvePendingConfirm(false, true);
+    const alertEl = document.getElementById('confirm-alert');
+    if (!alertEl) return Promise.resolve(false);
+    document.getElementById('confirm-alert-title').textContent = title;
+    document.getElementById('confirm-alert-label').textContent = message;
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+    okBtn.textContent = confirmLabel || localize('OK');
+    okBtn.classList.toggle('danger', Boolean(danger));
+    pendingConfirmFocus = document.activeElement;
+    showAlertPanel(alertEl);
+    cancelBtn.focus({ preventScroll: true });
+    return new Promise(resolve => {
+        pendingConfirmResolve = resolve;
+    });
+}
+
+function hideUnsavedChangesAlert(immediate = false) {
+    pendingUnsavedNavigation = null;
+    const alertEl = document.getElementById('unsaved-alert');
+    if (alertEl) void hideAlertPanel(alertEl, immediate);
+}
+
+function showUnsavedChangesAlert(onProceed) {
+    pendingUnsavedNavigation = typeof onProceed === 'function' ? onProceed : null;
+    const alertEl = document.getElementById('unsaved-alert');
+    if (!alertEl) {
+        if (pendingUnsavedNavigation) pendingUnsavedNavigation();
+        return;
+    }
+    showAlertPanel(alertEl);
+    document.getElementById('unsaved-save-btn')?.focus({ preventScroll: true });
+}
+
+function guardUnsavedAccountChanges(proceed) {
+    if (!isViewingAboutMe() || !hasUnsavedAccountChanges()) {
+        if (typeof proceed === 'function') proceed();
+        return true;
+    }
+    showUnsavedChangesAlert(proceed);
+    return false;
+}
+
+function cancelPendingAccountConnect() {
+    accountConnectAttempt++;
+    connectingAccountProvider = null;
+    busyAccountAction = null;
+    draftAccountFeatures = null;
+    hideUnsavedChangesAlert();
+    void ipcRenderer.invoke('cancel-account-connect').catch(() => {});
+    setAboutAccountsStatus(localize('Sign-in cancelled.'));
+    renderAboutAccounts();
+}
+
+async function saveAccountFeatureChanges({ onInstantSave = null } = {}) {
+    const info = accountsStatus?.providers?.google;
+    if (!info?.connected || !hasUnsavedAccountChanges()) {
+        draftAccountFeatures = null;
+        hideUnsavedChangesAlert();
+        renderAboutAccounts();
+        if (typeof onInstantSave === 'function') onInstantSave();
+        return;
+    }
+    const nextFeatures = { ...info.features, ...draftAccountFeatures };
+    hideUnsavedChangesAlert();
+    busyAccountAction = 'google';
+    renderAboutAccounts();
+    const res = await ipcRenderer.invoke('update-account-features', { provider: 'google', features: nextFeatures }).catch(() => ({ success: false, error: localize('Could not update sync options.') }));
+    busyAccountAction = null;
+    if (res.success && res.status) {
+        draftAccountFeatures = null;
+        accountsStatus = res.status;
+        if (res.notebook) {
+            notebookData = res.notebook;
+            renderCollections();
+        }
+        updateAccountChrome(accountsStatus);
+        setAboutAccountsStatus(localize('Saved sync options.'));
+        renderAboutAccounts();
+        if (typeof onInstantSave === 'function') onInstantSave();
+        return;
+    }
+    if (res.needsReauth) {
+        pendingAccountFeatures.google = nextFeatures;
+        setAboutAccountsStatus(localize('Saving these options needs additional permission. Finish approving it in your browser.'), false);
+        const attemptId = ++accountConnectAttempt;
+        busyAccountAction = 'google';
+        connectingAccountProvider = 'google';
+        renderAboutAccounts();
+        const reauth = await ipcRenderer.invoke('connect-account', { provider: 'google', features: nextFeatures }).catch(() => ({ success: false, error: localize('Sign-in was not completed.') }));
+        if (attemptId !== accountConnectAttempt) return;
+        connectingAccountProvider = null;
+        busyAccountAction = null;
+        draftAccountFeatures = null;
+        if (reauth.success && reauth.status) {
+            accountsStatus = reauth.status;
+            if (reauth.notebook) {
+                notebookData = reauth.notebook;
+                renderCollections();
+            }
+            updateAccountChrome(accountsStatus);
+            setAboutAccountsStatus(localize('Account permissions updated.'));
+        } else {
+            setAboutAccountsStatus(reauth.error || localize('Sign-in was not completed.'), true);
+        }
+        if (!isViewingAboutMe()) openNotebook('about');
+        renderAboutAccounts();
+        return;
+    }
+    setAboutAccountsStatus(res.error || localize('Could not update sync options.'), true);
+    renderAboutAccounts();
+}
+
+function scheduleAutoGoogleTasksSync() {
+    const google = accountsStatus?.providers?.google;
+    if (!google?.connected || !google.features?.tasks || !google.features?.autoSync) return;
+    clearTimeout(autoGoogleSyncTimer);
+    autoGoogleSyncTimer = setTimeout(() => {
+        void refreshGoogleTasksInBackground();
+    }, 400);
+}
+
+async function refreshGoogleTasksInBackground(forceManual = false) {
+    const google = accountsStatus?.providers?.google;
+    if (!google?.connected || !google.features?.tasks) return;
+    if (!forceManual && !google.features?.autoSync) return;
+    if (googleSyncInFlight) return googleSyncInFlight;
+    googleSyncInFlight = (async () => {
+        try {
+            const res = await ipcRenderer.invoke('sync-accounts', { provider: 'google' });
+            if (res?.notebook) {
+                notebookData = res.notebook;
+                renderTodos();
+            }
+            if (res?.status) {
+                accountsStatus = res.status;
+                updateAccountChrome(accountsStatus);
+                if (notebookPage === 'about' && !hasUnsavedAccountChanges() && !document.activeElement?.closest?.('#about-accounts-list')) {
+                    renderAboutAccounts();
+                }
+            }
+            if (notebookPage === 'todos') {
+                const statusEl = document.getElementById('notebook-save-status');
+                if (statusEl && statusEl.textContent === localize('Saved · Syncing with Google Tasks')) {
+                    statusEl.textContent = res?.success ? localize('Synced with Google Tasks') : localize('Saved on this computer');
+                }
+            }
+        } catch (_) {
+            if (notebookPage === 'todos') {
+                const statusEl = document.getElementById('notebook-save-status');
+                if (statusEl && statusEl.textContent === localize('Saved · Syncing with Google Tasks')) {
+                    statusEl.textContent = localize('Saved on this computer');
+                }
+            }
+        }
+        finally {
+            googleSyncInFlight = null;
+        }
+    })();
+    return googleSyncInFlight;
+}
+
+function safeAccountAvatar(url) {
+    return typeof url === 'string' && /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(url) ? url : '';
+}
+
+function accountInitial(profile) {
+    const source = (profile?.firstName || profile?.displayName || profile?.email || '?').trim();
+    return source.charAt(0).toUpperCase() || '?';
+}
+
+function updateAccountChrome(status = accountsStatus) {
+    const primary = status?.primary || null;
+    const navBtn = document.getElementById('navigation-about');
+    const icon = document.getElementById('navigation-about-icon');
+    const wrap = document.getElementById('navigation-about-avatar-wrap');
+    const img = document.getElementById('navigation-about-avatar');
+    const initials = document.getElementById('navigation-about-initials');
+    const label = document.getElementById('navigation-about-label');
+    if (!navBtn || !icon || !wrap || !img || !initials || !label) return;
+
+    if (primary && (primary.firstName || primary.displayName)) {
+        const displayFirst = primary.firstName || primary.displayName;
+        const avatarSrc = safeAccountAvatar(primary.avatarDataUrl);
+        icon.hidden = true;
+        wrap.hidden = false;
+        if (avatarSrc) {
+            img.src = avatarSrc;
+            img.hidden = false;
+            initials.hidden = true;
+        } else {
+            img.hidden = true;
+            img.removeAttribute('src');
+            initials.textContent = accountInitial(primary);
+            initials.hidden = false;
+        }
+        label.textContent = displayFirst;
+        navBtn.setAttribute('aria-label', localize('{name} — About me', { name: displayFirst }));
+        navBtn.title = displayFirst;
+    } else {
+        icon.hidden = false;
+        wrap.hidden = true;
+        img.hidden = true;
+        img.removeAttribute('src');
+        initials.hidden = true;
+        label.textContent = localize('About me');
+        navBtn.setAttribute('aria-label', localize('About me'));
+        navBtn.removeAttribute('title');
+    }
+
+    const profileNameEl = document.getElementById('notebook-profile-name');
+    if (profileNameEl) {
+        profileNameEl.textContent = notebookData.profile?.name?.trim() || primary?.firstName || localize('About me');
+    }
+
+    const google = status?.providers?.google;
+    const tasksSynced = Boolean(google?.connected && google.features?.tasks);
+    const collectionsBackedUp = Boolean(google?.connected && google.features?.collectionsBackup);
+    const todoNote = document.getElementById('todo-storage-note');
+    if (todoNote) {
+        todoNote.textContent = tasksSynced
+            ? localize('Try “add milk to my shopping list”. Your lists sync with Google Tasks.')
+            : localize('Try “add milk to my shopping list”. Your lists stay on this computer.');
+    }
+    const collectionNote = document.getElementById('collection-storage-note');
+    if (collectionNote) {
+        collectionNote.textContent = collectionsBackedUp
+            ? localize('Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections back up to your Google Drive app folder.')
+            : localize('Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections stay on this computer.');
+    }
+}
+
+function setAboutAccountsStatus(message = '', isError = false) {
+    const el = document.getElementById('about-accounts-status');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.toggle('error', Boolean(isError && message));
+}
+
+function updateAboutAccountActionState(info) {
+    const isBusyProvider = busyAccountAction === 'google';
+    const hasUnsaved = hasUnsavedAccountChanges();
+    const saveBtn = document.getElementById('about-google-save-btn');
+    if (saveBtn) {
+        saveBtn.classList.toggle('primary', hasUnsaved);
+        saveBtn.textContent = isBusyProvider && hasUnsaved ? localize('Saving...') : localize('Save');
+        saveBtn.disabled = isBusyProvider || !hasUnsaved;
+    }
+    const syncBtn = document.getElementById('about-google-sync-btn');
+    if (syncBtn) {
+        syncBtn.classList.toggle('primary', !hasUnsaved);
+    }
+    setAboutAccountsStatus(hasUnsaved ? localize('Select Save to apply your changes.') : '');
+}
+
+function renderAboutAccounts() {
+    const section = document.getElementById('about-accounts-section');
+    const list = document.getElementById('about-accounts-list');
+    const noteEl = document.getElementById('about-accounts-note');
+    const exclusionNote = document.getElementById('about-backup-exclusion-note');
+    if (!list) return;
+    list.replaceChildren();
+
+    const info = accountsStatus?.providers?.google || {
+        provider: 'google',
+        configured: false,
+        connected: false,
+        features: pendingAccountFeatures.google,
+    };
+    const visible = Boolean(info.configured || info.connected);
+    if (section) section.hidden = !visible;
+    if (!visible) return;
+
+    if (noteEl) noteEl.hidden = Boolean(info.connected);
+
+    const isConnecting = connectingAccountProvider === 'google';
+    const isBusyProvider = busyAccountAction === 'google';
+    const committedFeatures = info.connected ? info.features : pendingAccountFeatures.google;
+    const activeFeatures = info.connected ? (draftAccountFeatures || info.features) : pendingAccountFeatures.google;
+    const hasUnsaved = hasUnsavedAccountChanges();
+    const anyBackupEnabled = Boolean(committedFeatures?.cloudBackup || committedFeatures?.collectionsBackup);
+    if (exclusionNote) exclusionNote.hidden = !Boolean(info.connected && committedFeatures?.cloudBackup);
+
+    const card = document.createElement('div');
+    card.className = 'about-account-card';
+    card.dataset.provider = 'google';
+
+    if (info.connected) {
+        const header = document.createElement('div');
+        header.className = 'about-account-header';
+        const avatarSrc = safeAccountAvatar(info.avatarDataUrl);
+        if (avatarSrc) {
+            const img = document.createElement('img');
+            img.className = 'about-account-avatar';
+            img.alt = '';
+            img.src = avatarSrc;
+            header.append(img);
+        } else {
+            const badge = document.createElement('span');
+            badge.className = 'about-account-initials';
+            badge.setAttribute('aria-hidden', 'true');
+            badge.textContent = accountInitial(info);
+            header.append(badge);
+        }
+        const identity = document.createElement('div');
+        identity.className = 'about-account-identity';
+        const title = document.createElement('p');
+        title.className = 'about-account-title';
+        title.textContent = info.displayName || localize('Google account');
+        const sub = document.createElement('p');
+        sub.className = 'about-account-sub';
+        sub.textContent = info.email || '';
+        identity.append(title, sub);
+        header.append(identity);
+        card.append(header);
+    }
+
+    const optionsWrap = document.createElement('div');
+    optionsWrap.className = 'about-account-options';
+    const optionDefs = [
+        ['calendar', localize('Sync calendar events')],
+        ['tasks', localize('Sync lists and tasks')],
+        ['autoSync', localize('Auto-sync in the background')],
+        ['cloudBackup', localize('Back up settings to Google Drive')],
+        ['collectionsBackup', localize('Back up collections to Google Drive')],
+    ];
+
+    for (const [featureKey, optionLabel] of optionDefs) {
+        const row = document.createElement('div');
+        row.className = 'about-account-toggle-row';
+        const inputId = `about-google-${featureKey}`;
+        const labelText = document.createElement('label');
+        labelText.className = 'about-account-toggle-label';
+        labelText.setAttribute('for', inputId);
+        labelText.textContent = optionLabel;
+
+        const switchLabel = document.createElement('label');
+        switchLabel.className = 'toggle-switch';
+        switchLabel.dataset.on = localize('On');
+        switchLabel.dataset.off = localize('Off');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = inputId;
+        checkbox.setAttribute('role', 'switch');
+        checkbox.checked = Boolean(activeFeatures?.[featureKey]);
+        checkbox.disabled = isConnecting || isBusyProvider;
+        const slider = document.createElement('span');
+        slider.className = 'slider';
+        switchLabel.append(checkbox, slider);
+
+        checkbox.onchange = () => {
+            if (!info.connected) {
+                pendingAccountFeatures.google = { ...pendingAccountFeatures.google, [featureKey]: checkbox.checked };
+                return;
+            }
+            const nextDraft = { ...(draftAccountFeatures || info.features), [featureKey]: checkbox.checked };
+            const dirty = ACCOUNT_FEATURE_KEYS.some(key => Boolean(nextDraft[key]) !== Boolean(info.features?.[key]));
+            draftAccountFeatures = dirty ? nextDraft : null;
+            if (!dirty) hideUnsavedChangesAlert();
+            updateAboutAccountActionState(info);
+        };
+        row.append(labelText, switchLabel);
+        optionsWrap.append(row);
+    }
+    card.append(optionsWrap);
+
+    const actions = document.createElement('div');
+    actions.className = 'about-account-actions';
+    if (!info.connected) {
+        const signInBtn = document.createElement('button');
+        signInBtn.type = 'button';
+        signInBtn.className = 'primary';
+        signInBtn.textContent = isConnecting ? localize('Waiting for browser…') : localize('Sign in with Google');
+        signInBtn.disabled = isConnecting || Boolean(connectingAccountProvider) || !info.configured || !accountsStatus.encryptionAvailable;
+        signInBtn.onclick = async () => {
+            const attemptId = ++accountConnectAttempt;
+            connectingAccountProvider = 'google';
+            setAboutAccountsStatus(localize('Finish signing in using your browser, then return to Cortana.'));
+            renderAboutAccounts();
+            const res = await ipcRenderer.invoke('connect-account', {
+                provider: 'google',
+                features: { ...pendingAccountFeatures.google },
+            }).catch(() => ({ success: false, error: localize('Sign-in could not be completed.') }));
+            if (attemptId !== accountConnectAttempt) return;
+            connectingAccountProvider = null;
+            if (res.success && res.status) {
+                draftAccountFeatures = null;
+                accountsStatus = res.status;
+                if (res.notebook) {
+                    notebookData = res.notebook;
+                    renderCollections();
+                }
+                updateAccountChrome(accountsStatus);
+                setAboutAccountsStatus(localize('Connected your Google account.'));
+                if (!isViewingAboutMe()) openNotebook('about');
+                if (res.status.providers?.google?.features?.calendar || res.status.providers?.google?.features?.tasks) {
+                    const synced = await ipcRenderer.invoke('sync-accounts', { provider: 'google' }).catch(() => null);
+                    if (synced?.notebook) {
+                        notebookData = synced.notebook;
+                        renderTodos();
+                        renderCollections();
+                    }
+                    if (synced?.status) {
+                        accountsStatus = synced.status;
+                        updateAccountChrome(accountsStatus);
+                    }
+                }
+            } else {
+                setAboutAccountsStatus(res.error || localize('Sign-in could not be completed.'), true);
+            }
+            renderAboutAccounts();
+        };
+        actions.append(signInBtn);
+
+        if (isConnecting) {
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = localize('Cancel');
+            cancelBtn.onclick = () => cancelPendingAccountConnect();
+            actions.append(cancelBtn);
+        }
+    } else if (isConnecting) {
+        const waitingBtn = document.createElement('button');
+        waitingBtn.type = 'button';
+        waitingBtn.className = 'primary';
+        waitingBtn.textContent = localize('Waiting for browser…');
+        waitingBtn.disabled = true;
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = localize('Cancel');
+        cancelBtn.onclick = () => cancelPendingAccountConnect();
+        actions.append(waitingBtn, cancelBtn);
+    } else {
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.id = 'about-google-save-btn';
+        if (hasUnsaved) saveBtn.className = 'primary';
+        saveBtn.textContent = isBusyProvider && hasUnsaved ? localize('Saving...') : localize('Save');
+        saveBtn.disabled = isBusyProvider || !hasUnsaved;
+        saveBtn.onclick = () => { void saveAccountFeatureChanges(); };
+        actions.append(saveBtn);
+
+        if (info.features?.calendar || info.features?.tasks) {
+            const syncBtn = document.createElement('button');
+            syncBtn.type = 'button';
+            syncBtn.id = 'about-google-sync-btn';
+            if (!hasUnsaved) syncBtn.className = 'primary';
+            syncBtn.textContent = isBusyProvider && !hasUnsaved ? localize('Working…') : localize('Sync now');
+            syncBtn.disabled = isBusyProvider;
+            syncBtn.onclick = async () => {
+                busyAccountAction = 'google';
+                setAboutAccountsStatus(localize('Syncing…'));
+                renderAboutAccounts();
+                const res = await ipcRenderer.invoke('sync-accounts', { provider: 'google' }).catch(() => ({ success: false, error: localize('Sync failed. Try again.') }));
+                busyAccountAction = null;
+                if (res.notebook) {
+                    notebookData = res.notebook;
+                    renderTodos();
+                    renderCollections();
+                }
+                if (res.status) {
+                    accountsStatus = res.status;
+                    updateAccountChrome(accountsStatus);
+                }
+                setAboutAccountsStatus(res.success ? localize('Sync complete.') : (res.error || localize('Sync failed. Try again.')), !res.success);
+                renderAboutAccounts();
+            };
+            actions.append(syncBtn);
+        }
+
+        if (anyBackupEnabled) {
+            const backupBtn = document.createElement('button');
+            backupBtn.type = 'button';
+            backupBtn.textContent = localize('Back up now');
+            backupBtn.disabled = isBusyProvider;
+            backupBtn.onclick = async () => {
+                busyAccountAction = 'google';
+                setAboutAccountsStatus(localize('Backing up…'));
+                renderAboutAccounts();
+                const res = await ipcRenderer.invoke('backup-settings-cloud', { provider: 'google' }).catch(() => ({ success: false, error: localize('Could not complete backup.') }));
+                busyAccountAction = null;
+                if (res.status) accountsStatus = res.status;
+                setAboutAccountsStatus(res.success ? localize('Backup saved to Google Drive.') : (res.error || localize('Could not complete backup.')), !res.success);
+                renderAboutAccounts();
+            };
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.textContent = localize('Restore backup');
+            restoreBtn.disabled = isBusyProvider;
+            restoreBtn.onclick = async () => {
+                const confirmed = await showConfirmAlert({
+                    title: localize('Restore backup?'),
+                    message: localize('Restore your saved backup from Google Drive? API keys and custom actions will not be overwritten.'),
+                    confirmLabel: localize('Restore'),
+                });
+                if (!confirmed) return;
+                busyAccountAction = 'google';
+                setAboutAccountsStatus(localize('Restoring backup…'));
+                renderAboutAccounts();
+                const res = await ipcRenderer.invoke('restore-settings-cloud', { provider: 'google' }).catch(() => ({ success: false, error: localize('Could not restore backup.') }));
+                busyAccountAction = null;
+                if (res.success) {
+                    if (res.notebook) {
+                        notebookData = res.notebook;
+                        document.getElementById('notebook-name').value = notebookData.profile?.name || '';
+                        const weatherInput = document.getElementById('weather-city-input');
+                        if (weatherInput) weatherInput.value = notebookData.profile?.weatherCity || '';
+                        renderCollections();
+                    }
+                    if (res.settings && res.restoredSettings) {
+                        applyRestoredSettings(res.settings);
+                    }
+                    updateAccountChrome(accountsStatus);
+                    setAboutAccountsStatus(localize('Backup restored from Google Drive.'));
+                } else {
+                    setAboutAccountsStatus(res.error || localize('Could not restore backup.'), true);
+                }
+                renderAboutAccounts();
+            };
+            actions.append(backupBtn, restoreBtn);
+        }
+
+        const disconnectBtn = document.createElement('button');
+        disconnectBtn.type = 'button';
+        disconnectBtn.textContent = localize('Disconnect');
+        disconnectBtn.disabled = isBusyProvider;
+        disconnectBtn.onclick = async () => {
+            const confirmed = await showConfirmAlert({
+                title: localize('Disconnect Google account?'),
+                message: localize('Cortana will stop syncing with Google. Your local Notebook data stays on this computer.'),
+                confirmLabel: localize('Disconnect'),
+                danger: true,
+            });
+            if (!confirmed) return;
+            busyAccountAction = 'google';
+            draftAccountFeatures = null;
+            hideUnsavedChangesAlert();
+            renderAboutAccounts();
+            const res = await ipcRenderer.invoke('disconnect-account', { provider: 'google' }).catch(() => ({ success: false, error: localize('Could not disconnect account.') }));
+            busyAccountAction = null;
+            if (res.success && res.status) {
+                pendingAccountFeatures.google = { calendar: true, tasks: true, autoSync: true, cloudBackup: false, collectionsBackup: false };
+                accountsStatus = res.status;
+                updateAccountChrome(accountsStatus);
+                setAboutAccountsStatus(localize('Account disconnected. Your local Notebook data stays on this computer.'));
+            } else {
+                setAboutAccountsStatus(res.error || localize('Could not disconnect account.'), true);
+            }
+            renderAboutAccounts();
+        };
+        actions.append(disconnectBtn);
+    }
+    card.append(actions);
+
+    const metaLines = [];
+    if (!info.connected && !accountsStatus.encryptionAvailable) {
+        metaLines.push(localize('Secure OS credential storage is unavailable on this computer.'));
+    }
+    if (info.connected && info.lastSyncAt && (info.features?.calendar || info.features?.tasks)) {
+        metaLines.push(localize('Last synced: {time}', { time: new Date(info.lastSyncAt).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) }));
+    }
+    if (info.connected && info.lastBackupAt && anyBackupEnabled) {
+        metaLines.push(localize('Last backup: {time}', { time: new Date(info.lastBackupAt).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) }));
+    }
+    if (metaLines.length) {
+        const meta = document.createElement('p');
+        meta.className = 'about-account-meta';
+        meta.textContent = metaLines.join(' · ');
+        card.append(meta);
+    }
+    if (info.lastError) {
+        const errEl = document.createElement('p');
+        errEl.className = 'about-account-meta error';
+        errEl.textContent = info.lastError;
+        card.append(errEl);
+    }
+    list.append(card);
+}
+
+function applyRestoredSettings(restored) {
+    if (!restored || typeof restored !== 'object') return;
+    if (typeof restored.useWindowsAccent === 'boolean') useWindowsAccent = restored.useWindowsAccent;
+    if (typeof restored.themeColor === 'string') {
+        themeColor = restored.themeColor;
+        if (!useWindowsAccent) applyThemeColor(restored.themeColor);
+    }
+    if (typeof restored.useSidebarAccent === 'boolean') applySidebarAccent(restored.useSidebarAccent);
+    if (typeof restored.showHomeSuggestions === 'boolean') applyHomeSuggestions(restored.showHomeSuggestions);
+    if (typeof restored.orbSkin === 'string') applyOrbSkin(restored.orbSkin);
+    if (typeof restored.useListeningLetters === 'boolean') useListeningLetters = restored.useListeningLetters;
+    if (typeof restored.timeFormat === 'string') timeFormat = restored.timeFormat;
+    if (typeof restored.weatherUnits === 'string') weatherUnits = restored.weatherUnits;
+    if (typeof restored.searchEngine === 'string') currentSearchEngine = restored.searchEngine;
+    if (typeof restored.ttsEngine === 'string') ttsEngine = restored.ttsEngine;
+    if (typeof restored.edgeVoice === 'string') edgeVoice = restored.edgeVoice;
+    if (typeof restored.preferredVoice === 'string') preferredVoiceName = restored.preferredVoice;
+    if (typeof restored.pitch === 'number') pitch = restored.pitch;
+    if (typeof restored.rate === 'number') rate = restored.rate;
+    if (typeof restored.listeningSounds === 'boolean') listeningSounds = restored.listeningSounds;
+    if (typeof restored.reminderSound === 'string') reminderSound = restored.reminderSound;
+    if (typeof restored.useWindowsClock === 'boolean') useWindowsClock = restored.useWindowsClock;
+    if (typeof restored.idleGreetingMode === 'string') idleGreetingMode = restored.idleGreetingMode;
+    if (typeof restored.specificIdleGreeting === 'string') specificIdleGreeting = restored.specificIdleGreeting;
+    if (typeof restored.customIdleGreeting === 'string') customIdleGreeting = restored.customIdleGreeting;
+    if (typeof restored.closeToTray === 'boolean') updateCloseButton(restored.closeToTray);
+    if (typeof restored.hotkeyStartsListening === 'boolean') {
+        const hk = document.getElementById('hotkey-listen-toggle');
+        if (hk) hk.checked = restored.hotkeyStartsListening;
+    }
+    if (typeof restored.ringUntilDismissed === 'boolean') {
+        const ring = document.getElementById('ring-until-dismissed');
+        if (ring) ring.checked = restored.ringUntilDismissed;
+    }
+}
+
 async function setupNotebookAndSystemControls() {
     notebookData = await ipcRenderer.invoke('get-notebook');
     notebookData.profile = { name: '', home: '', work: '', weatherCity: '', ...notebookData.profile };
+    updateAccountChrome(accountsStatus);
+    ipcRenderer.invoke('get-accounts-status').then(status => {
+        if (status && typeof status === 'object') {
+            accountsStatus = status;
+            updateAccountChrome(accountsStatus);
+            if (notebookPage === 'about') renderAboutAccounts();
+        }
+    }).catch(() => {});
+    ipcRenderer.on('accounts-updated', (_event, status) => {
+        if (status && typeof status === 'object') {
+            const wasConnected = Boolean(accountsStatus?.providers?.google?.connected);
+            accountsStatus = status;
+            const google = status.providers?.google;
+            const isConnected = Boolean(google?.connected);
+            if (!isConnected) {
+                draftAccountFeatures = null;
+                pendingCollectionsBackupStatus = false;
+                hideUnsavedChangesAlert();
+            } else if (pendingCollectionsBackupStatus) {
+                const saveStatus = document.getElementById('notebook-save-status');
+                if (google.lastBackupAt && google.lastBackupAt !== lastSeenAccountBackupAt) {
+                    pendingCollectionsBackupStatus = false;
+                    if (saveStatus && notebookPage === 'collections') {
+                        saveStatus.textContent = localize('Saved and backed up to Google Drive');
+                    }
+                } else if (google.lastError) {
+                    pendingCollectionsBackupStatus = false;
+                    if (saveStatus && notebookPage === 'collections') {
+                        saveStatus.textContent = localize('Saved on this computer');
+                    }
+                }
+            }
+            lastSeenAccountBackupAt = google?.lastBackupAt || null;
+            updateAccountChrome(accountsStatus);
+            if (notebookPage === 'about') {
+                const editingAbout = isConnected && wasConnected && (
+                    hasUnsavedAccountChanges() ||
+                    Boolean(document.activeElement?.closest?.('#about-accounts-list'))
+                );
+                if (editingAbout) {
+                    const metaEl = document.querySelector('#about-accounts-list .about-account-meta:not(.error)');
+                    if (metaEl && google) {
+                        const anyBackup = Boolean(google.features?.cloudBackup || google.features?.collectionsBackup);
+                        const lines = [];
+                        if (google.lastSyncAt && (google.features?.calendar || google.features?.tasks)) {
+                            lines.push(localize('Last synced: {time}', { time: new Date(google.lastSyncAt).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) }));
+                        }
+                        if (google.lastBackupAt && anyBackup) {
+                            lines.push(localize('Last backup: {time}', { time: new Date(google.lastBackupAt).toLocaleString(CortanaI18n.locale(), formatDateTimeOptions()) }));
+                        }
+                        if (lines.length) metaEl.textContent = lines.join(' · ');
+                    }
+                } else {
+                    renderAboutAccounts();
+                }
+            }
+        }
+    });
+    ipcRenderer.on('notebook-updated', (_event, data) => {
+        if (data && typeof data === 'object') {
+            notebookData = data;
+            notebookData.profile = { name: '', home: '', work: '', weatherCity: '', ...notebookData.profile };
+            renderTodos();
+            renderCollections();
+        }
+    });
+    const privacyLinkBtn = document.getElementById('about-privacy-link');
+    if (privacyLinkBtn) {
+        privacyLinkBtn.onclick = () => ipcRenderer.send('open-external-link', 'https://cortana.blueysoft.com/privacy');
+    }
     collectionAnim = new AnimationManager(document.querySelector('.collection-orb'), anim.skin);
     collectionAnim.renderer.active = false;
     collectionAnim.setThemeColor(themeColor);
@@ -7968,8 +9144,10 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('notebook-my-day').onclick = () => showMyDay();
     document.getElementById('notebook-btn').onclick = () => openNotebook();
     document.getElementById('navigation-collections').onclick = () => {
-        selectedCollectionId = null;
-        openNotebook('collections');
+        guardUnsavedAccountChanges(() => {
+            selectedCollectionId = null;
+            openNotebook('collections');
+        });
     };
     document.getElementById('music-note').onclick = () => {
         if (isBusy || searchBar.disabled) return;
@@ -8018,11 +9196,13 @@ async function setupNotebookAndSystemControls() {
     const tabs = [...document.querySelectorAll('.notebook-tabs button')];
     for (const tab of tabs) {
         tab.onclick = () => {
+            const changed = tab.getAttribute('aria-selected') !== 'true';
             for (const item of tabs) {
                 item.setAttribute('aria-selected', String(item === tab));
                 item.tabIndex = item === tab ? 0 : -1;
                 document.getElementById(item.getAttribute('aria-controls')).hidden = item !== tab;
             }
+            if (changed) contentMotion(document.getElementById(tab.getAttribute('aria-controls')));
         };
         tab.onkeydown = event => {
             if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
@@ -8050,15 +9230,35 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('navigation-home').onclick = () => {
         if (firstRun?.saving) return;
-        firstRun?.suspend();
-        closeNotebook({ switching: true });
-        closeSettings(true, { switching: true, immediate: false });
-        resetSearchInput();
-        setNavigationPage('home');
-        if (firstRunNeeded) void openFirstRun({ resume: true });
-        else { ipcRenderer.send('set-settings-visibility', false); searchBar.disabled = false; micBtn.disabled = false; setStateIdle({ refreshGreeting: true }); }
+        guardUnsavedAccountChanges(() => {
+            firstRun?.suspend();
+            closeNotebook({ switching: true });
+            closeSettings(true, { switching: true, immediate: false });
+            resetSearchInput();
+            setNavigationPage('home');
+            if (firstRunNeeded) void openFirstRun({ resume: true });
+            else { ipcRenderer.send('set-settings-visibility', false); searchBar.disabled = false; micBtn.disabled = false; setStateIdle({ refreshGreeting: true }); }
+        });
     };
     document.getElementById('navigation-about').onclick = () => openNotebook('about');
+    document.getElementById('confirm-ok-btn').onclick = () => resolvePendingConfirm(true);
+    document.getElementById('confirm-cancel-btn').onclick = () => resolvePendingConfirm(false);
+    document.getElementById('unsaved-save-btn').onclick = () => {
+        const proceed = pendingUnsavedNavigation;
+        hideUnsavedChangesAlert();
+        void saveAccountFeatureChanges({ onInstantSave: proceed });
+    };
+    document.getElementById('unsaved-discard-btn').onclick = () => {
+        const proceed = pendingUnsavedNavigation;
+        draftAccountFeatures = null;
+        hideUnsavedChangesAlert();
+        setAboutAccountsStatus('');
+        renderAboutAccounts();
+        if (typeof proceed === 'function') proceed();
+    };
+    document.getElementById('unsaved-cancel-btn').onclick = () => {
+        hideUnsavedChangesAlert();
+    };
     document.getElementById('navigation-feedback').onclick = () => ipcRenderer.send('open-external-link', 'https://github.com/SoftBluey/Cortana-Electron/issues');
     document.getElementById('notebook-back').onclick = notebookBack;
     document.getElementById('todo-form').onsubmit = event => {
@@ -8073,7 +9273,7 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('notebook-list-select').onchange=event=>{selectedListId=event.target.value;renderTodos();};
     document.getElementById('list-form').onsubmit=async event=>{event.preventDefault();const input=document.getElementById('list-name');const result=CortanaLists.apply(notebookData,{action:'create',name:input.value},()=>crypto.randomUUID());if(result.success){selectedListId=result.listId;input.value='';renderTodos();await persistNotebook();}else document.getElementById('notebook-save-status').textContent=result.message;};
-    document.getElementById('delete-list').onclick=()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!confirm(plural('Delete your {name} list and its {count} item?', 'Delete your {name} list and its {count} items?', list.items.length, { name: list.name })))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
+    document.getElementById('delete-list').onclick=async()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!await showConfirmAlert({title:localize('Delete list?'),message:plural('Delete your {name} list and its {count} item?','Delete your {name} list and its {count} items?',list.items.length,{name:list.name}),confirmLabel:localize('Delete'),danger:true}))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
     const notes = document.getElementById('notebook-notes-text'); notes.value = notebookData.notes;
     notes.oninput = () => { notebookData.notes = notes.value; persistNotebook(); };
     for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => { selectedCollectionId = null; selectNotebookPage(tab.dataset.page); };
@@ -8123,7 +9323,12 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('delete-collection').onclick = async () => {
         const collection = notebookData.collections?.find(entry => entry.id === selectedCollectionId);
-        if (!collection || !confirm(plural('Delete your {name} collection and its {count} item?', 'Delete your {name} collection and its {count} items?', collection.items.length, { name: collection.name }))) return;
+        if (!collection || !await showConfirmAlert({
+            title: localize('Delete collection?'),
+            message: plural('Delete your {name} collection and its {count} item?', 'Delete your {name} collection and its {count} items?', collection.items.length, { name: collection.name }),
+            confirmLabel: localize('Delete'),
+            danger: true,
+        })) return;
         if (await editCollection((current, data) => {
             data.collections = data.collections.filter(item => item !== current);
             return { success: true, changed: true };
@@ -8147,6 +9352,10 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('notebook-add-reminder').onclick = () => { closeNotebook(); showReminderUI(); };
     document.addEventListener('keydown', event => {
         const sidebar = document.getElementById('notebook-sidebar');
+        const confirmAlert = document.getElementById('confirm-alert');
+        if (confirmAlert && !confirmAlert.hidden && event.key === 'Escape') { event.preventDefault(); resolvePendingConfirm(false); return; }
+        const unsavedAlert = document.getElementById('unsaved-alert');
+        if (unsavedAlert && !unsavedAlert.hidden && event.key === 'Escape') { event.preventDefault(); hideUnsavedChangesAlert(); return; }
         if (event.key === 'Escape' && document.getElementById('cortana-navigation').classList.contains('expanded')) { event.preventDefault(); collapseNavigation(); return; }
         if (settingsContainer.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); customActionFormContainer.classList.contains('visible') ? hideCustomActionForm() : closeSettings(); return; }
         if (sidebar.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); notebookBack(); }
@@ -8167,9 +9376,20 @@ async function setupNotebookAndSystemControls() {
     }
     setupAssistantShortcutCapture();
     document.getElementById('copy-speech-diagnostics').onclick = async () => {
-        const data = await ipcRenderer.invoke('speech-diagnostics');
-        window.cortana.copyDiagnostics(JSON.stringify(data, null, 2));
-        document.getElementById('speech-diagnostics-status').textContent = localize('Copied environment, speech stages and error codes. No API keys or recognized speech are included.');
+        const button = document.getElementById('copy-speech-diagnostics');
+        const status = document.getElementById('speech-diagnostics-status');
+        button.disabled = true;
+        status.textContent = localize('Copying speech diagnostics...');
+        try {
+            const result = await ipcRenderer.invoke('copy-speech-diagnostics');
+            status.textContent = result?.success
+                ? localize('Copied environment, speech stages and error codes. No API keys or recognized speech are included.')
+                : (result?.error || localize('Could not copy speech diagnostics. Try again.'));
+        } catch (_) {
+            status.textContent = localize('Could not copy speech diagnostics. Try again.');
+        } finally {
+            button.disabled = false;
+        }
     };
     document.getElementById('recognition-mode-select').onchange = async event => {
         const generation = ++speechSettingsRevision;

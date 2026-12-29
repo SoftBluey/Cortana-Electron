@@ -2,6 +2,7 @@ const path = require("path");
 const {
   app,
   BrowserWindow,
+  clipboard,
   screen,
   ipcMain,
   shell,
@@ -14,6 +15,7 @@ const {
   powerMonitor,
   globalShortcut,
   utilityProcess,
+  safeStorage,
 } = require("electron");
 
 function hasControlChars(str) {
@@ -24,6 +26,8 @@ const isLinux = process.platform === 'linux';
 const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath() : undefined;
 const CortanaI18n = require('./lib/i18n');
 const CortanaCustomActions = require('./lib/custom-actions');
+const { createAccountManager } = require('./lib/account-sync');
+const { buildCloudBackup, sanitizeRestoredBackup, buildCollectionsBackup, sanitizeRestoredCollections, mergeCollections } = require('./lib/account-backup');
 const { isEva } = require('./lib/voice-policy');
 const { renderEva } = require('./lib/eva-audio');
 const { localize, plural } = CortanaI18n;
@@ -370,6 +374,114 @@ let lastAppScanTime = 0;
 let reminders = [];
 
 let timers;
+let accountManager = null;
+let autoAccountSyncInterval = null;
+let initialAccountSyncTimer = null;
+let autoSettingsBackupTimer = null;
+let autoCollectionsBackupTimer = null;
+let collectionsSyncInFlight = null;
+
+function scheduleAutoSettingsBackup() {
+  const google = accountManager?.getPublicStatus?.()?.providers?.google;
+  if (!google?.connected || !google.features?.autoSync || !google.features?.cloudBackup) return;
+  clearTimeout(autoSettingsBackupTimer);
+  autoSettingsBackupTimer = setTimeout(() => {
+    const payload = buildCloudBackup(settings, notebook, { appVersion: app.getVersion() });
+    void accountManager.uploadSettingsBackup('google', payload).catch(() => {});
+  }, 3000);
+}
+
+function scheduleAutoCollectionsBackup() {
+  const google = accountManager?.getPublicStatus?.()?.providers?.google;
+  if (!google?.connected || !google.features?.autoSync || !google.features?.collectionsBackup) return false;
+  clearTimeout(autoCollectionsBackupTimer);
+  autoCollectionsBackupTimer = setTimeout(() => {
+    autoCollectionsBackupTimer = null;
+    const payload = buildCollectionsBackup(notebook, { appVersion: app.getVersion() });
+    void accountManager.uploadCollectionsBackup('google', payload).catch(() => {});
+  }, 600);
+  return true;
+}
+
+async function flushPendingCollectionsBackup() {
+  if (!autoCollectionsBackupTimer) return;
+  clearTimeout(autoCollectionsBackupTimer);
+  autoCollectionsBackupTimer = null;
+  const google = accountManager?.getPublicStatus?.()?.providers?.google;
+  if (!google?.connected || !google.features?.collectionsBackup) return;
+  const payload = buildCollectionsBackup(notebook, { appVersion: app.getVersion() });
+  await accountManager.uploadCollectionsBackup('google', payload).catch(() => {});
+}
+
+async function syncCollectionsWithDrive() {
+  if (collectionsSyncInFlight) return collectionsSyncInFlight;
+  collectionsSyncInFlight = (async () => {
+    await flushPendingCollectionsBackup().catch(() => {});
+    const google = accountManager?.getPublicStatus?.()?.providers?.google;
+    if (!google?.connected || !google.features?.collectionsBackup || !notebookWritable) {
+      return { changed: false, uploaded: false };
+    }
+    let changed = false;
+    const dl = await accountManager.downloadCollectionsBackup('google').catch(() => ({ success: false }));
+    if (dl?.success) {
+      const sanitized = sanitizeRestoredCollections(dl.backup);
+      if (sanitized.valid) {
+        const merged = mergeCollections(notebook.collections || [], sanitized.collections);
+        if (merged.changed) {
+          const nextNotebook = { ...notebook, collections: merged.collections };
+          if (validNotebook(nextNotebook)) {
+            await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(nextNotebook, null, 2));
+            notebook = nextNotebook;
+            changed = true;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('notebook-updated', notebook);
+            }
+          }
+        }
+        const remoteSerialized = JSON.stringify(sanitized.collections || []);
+        const mergedSerialized = JSON.stringify(notebook.collections || []);
+        if (remoteSerialized !== mergedSerialized) {
+          const payload = buildCollectionsBackup(notebook, { appVersion: app.getVersion() });
+          await accountManager.uploadCollectionsBackup('google', payload).catch(() => {});
+          return { changed, uploaded: true };
+        }
+        return { changed, uploaded: false };
+      }
+    } else if (dl?.notFound && Array.isArray(notebook.collections) && notebook.collections.length > 0) {
+      const payload = buildCollectionsBackup(notebook, { appVersion: app.getVersion() });
+      await accountManager.uploadCollectionsBackup('google', payload).catch(() => {});
+      return { changed: false, uploaded: true };
+    }
+    return { changed: false, uploaded: false };
+  })().finally(() => {
+    collectionsSyncInFlight = null;
+  });
+  return collectionsSyncInFlight;
+}
+
+async function runBackgroundAccountSync() {
+  const google = accountManager?.getPublicStatus?.()?.providers?.google;
+  if (!google?.connected || !google.features?.autoSync) return;
+  if (google.features?.calendar || google.features?.tasks) {
+    try {
+      const result = await accountManager.syncNow({
+        provider: 'google',
+        getNotebook: () => notebook,
+        saveNotebook: async (candidate) => {
+          if (!notebookWritable || !validNotebook(candidate)) return;
+          await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(candidate, null, 2));
+          notebook = candidate;
+        },
+      });
+      if (result?.localTodosChanged && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('notebook-updated', notebook);
+      }
+    } catch (_) {}
+  }
+  if (google.features?.collectionsBackup) {
+    await flushPendingCollectionsBackup().catch(() => {});
+  }
+}
 
 const DEFAULT_SETTINGS = {
   interfaceRelease: 8,
@@ -1034,8 +1146,25 @@ if (gotTheLock) {
   await timers.load();
   await loadReminders();
 
+  accountManager = createAccountManager({
+    userDataDir: app.getPath('userData'),
+    searchPaths: [app.isPackaged ? process.resourcesPath : __dirname, app.getPath('userData')],
+    encryption: safeStorage,
+    openExternal: url => shell.openExternal(url),
+    writeAtomic: (filename, data) => atomicWriteFile(filename, data),
+    onUpdate: status => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('accounts-updated', status);
+      }
+    },
+  });
+  await accountManager.load();
+  autoAccountSyncInterval = setInterval(() => { void runBackgroundAccountSync(); }, 15 * 60 * 1000);
+  initialAccountSyncTimer = setTimeout(() => { initialAccountSyncTimer = null; void runBackgroundAccountSync(); }, 10000);
+
   powerMonitor.on('resume', async () => {
     timers.resume();
+    void runBackgroundAccountSync();
     console.log('[powerMonitor] System resumed — rescheduling reminders and invalidating stale recognizers.');
 
     const reminderSnapshot = [...reminders];
@@ -1297,6 +1426,11 @@ if (gotTheLock) {
     evaHost?.dispose();
     clearInterval(appScanInterval);
     updater.stop();
+    clearInterval(autoAccountSyncInterval);
+    clearTimeout(initialAccountSyncTimer);
+    clearTimeout(autoSettingsBackupTimer);
+    clearTimeout(autoCollectionsBackupTimer);
+    accountManager?.cancelConnect();
     speechModelDownload?.controller.abort();
     reminders.forEach(clearReminderTimeout);
     timers?.stop();
@@ -1383,9 +1517,10 @@ function classicPanelBounds() {
   return classicWindowBounds({ bounds: display.bounds, workArea: displayWorkArea(display), customSize });
 }
 
-function showWindow({ wake = false } = {}) {
+function showWindow({ wake = false, preserveView = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const opening = !mainWindow.isVisible();
+    const keepView = !wake && (preserveView || Boolean(accountManager?.isConnecting?.()));
     if (opening && !settings.isMovable) {
       const bounds = classicPanelBounds();
       // X11 can round-trip a fractional-scale size upward on each setPosition.
@@ -1423,8 +1558,8 @@ function showWindow({ wake = false } = {}) {
     mainWindow.show();
     mainWindow.focus();
     const revealPanel = () => {
-      mainWindow.webContents.send('trigger-enter-animation', { timeSinceHidden: Date.now() - lastHiddenTime });
-      mainWindow.webContents.send('settings-force-close');
+      mainWindow.webContents.send('trigger-enter-animation', { timeSinceHidden: Date.now() - lastHiddenTime, preserveView: keepView });
+      if (!keepView) mainWindow.webContents.send('settings-force-close');
     };
     if (maskNativeEntrance) {
       windowRevealTimer = setTimeout(() => {
@@ -1958,20 +2093,55 @@ function registerIpcHandlers() {
     if (!notebookWritable) return { success: false, error: localize('Your Notebook could not be read safely. The original file has been kept; check it before saving changes.') };
     if (!validNotebook(value)) return { success: false, error: localize('Invalid notebook data or maximum size exceeded.') };
     try {
+      const collectionsChanged = JSON.stringify(notebook.collections || []) !== JSON.stringify(value.collections || []);
+      const profileChanged = JSON.stringify(notebook.profile || {}) !== JSON.stringify(value.profile || {});
+      const tasksChanged = JSON.stringify(notebook.todos || []) !== JSON.stringify(value.todos || []) ||
+        JSON.stringify(notebook.lists || []) !== JSON.stringify(value.lists || []);
       await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(value, null, 2));
       notebook = value;
-      return { success: true };
+      const collectionsBackupQueued = collectionsChanged ? scheduleAutoCollectionsBackup() : false;
+      if (profileChanged) scheduleAutoSettingsBackup();
+      return { success: true, collectionsBackupQueued, tasksChanged };
     } catch (error) { return { success: false, error: localize('Could not save your Notebook on this computer. Your changes are still here; check the data folder and try again.') }; }
   });
-  ipcMain.handle('speech-diagnostics', async () => ({ environment: await speechEnvironment(),
-    audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
-      execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
-        app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
-      { windowsHide: true, timeout: 15000, maxBuffer: 32768 }, (error, stdout) => {
-        try { resolve(error ? { error: error.message } : JSON.parse(stdout)); }
-        catch (_) { resolve({ error: 'Audio defaults could not be read.' }); }
-      });
-    }), capabilities: speech?.capabilities(), headsetButton: headsetButton?.status() ?? null, events: diagnosticEvents, logPath: diagnosticsFile }));
+  async function collectSpeechDiagnostics() {
+    const model = speechModelFor(CortanaI18n.current()) || ENGLISH_MODEL;
+    return {
+      environment: await speechEnvironment(),
+      audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
+        execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
+          app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
+        { windowsHide: true, timeout: 15000, maxBuffer: 32768 }, (error, stdout) => {
+          try { resolve(error ? { error: error.message } : JSON.parse(stdout)); }
+          catch (_) { resolve({ error: 'Audio defaults could not be read.' }); }
+        });
+      }),
+      capabilities: speech?.capabilities(),
+      localSpeech: {
+        language: CortanaI18n.current(),
+        recognitionEngine: settings.recognitionEngine,
+        recognitionMode: settings.recognitionMode,
+        modelId: model.id,
+        modelAvailable: modelAvailable(speechModelDirectory(model), model.files),
+        wakeModelAvailable: modelAvailable(wakeModelDirectory(app.isPackaged, process.resourcesPath), WAKE_FILES),
+        hasCustomInputDevice: Boolean(settings.speechInputDeviceId),
+      },
+      headsetButton: headsetButton?.status() ?? null,
+      events: diagnosticEvents,
+      logPath: diagnosticsFile,
+    };
+  }
+  ipcMain.handle('speech-diagnostics', async () => collectSpeechDiagnostics());
+  ipcMain.handle('copy-speech-diagnostics', async (event) => {
+    if (!trustedSender(event)) return { success: false, error: localize('Diagnostics can only be copied from Cortana.') };
+    try {
+      const text = JSON.stringify(await collectSpeechDiagnostics(), null, 2);
+      await clipboard.writeText(text);
+      return { success: true, bytes: Buffer.byteLength(text, 'utf8') };
+    } catch (_) {
+      return { success: false, error: localize('Could not copy speech diagnostics. Try again.') };
+    }
+  });
   ipcMain.handle('headset-rfcomm-setup', async (event, action) => {
     if (!trustedSender(event)) return { success: false, error: localize('Setup failed.') };
     const confirm = async (message, detail, button) => (await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender) || undefined, {
@@ -2080,8 +2250,10 @@ function registerIpcHandlers() {
         !['assistantHotkey', 'classicWidth', 'classicHeight', 'customActions', 'headsetFallbackTrigger', 'interfaceRelease', 'openAtLogin', 'recognitionEngineSelected', 'speechModelDir'].includes(key) &&
         typeof value === typeof DEFAULT_SETTINGS[key] && validateSettingValue(key, value));
   }
-  async function setSettings(patch) {
+  async function setSettings(patch, { skipRelaunch = false } = {}) {
     if (!validSettingsPatch(patch)) return { success: false, error: localize('That setting could not be saved. Check the value and try again.') };
+    const prevMovable = settings.isMovable;
+    const prevLanguage = settings.language;
     const result = await saveSettings(Object.hasOwn(patch, 'recognitionEngine')
       ? { ...patch, recognitionEngineSelected: true } : patch);
     if (!result.success) return result;
@@ -2097,15 +2269,25 @@ function registerIpcHandlers() {
     if (Object.hasOwn(patch, 'heyCortana')) await speech.setWake(patch.heyCortana).catch(error => logSpeech('wake-toggle-failed', errorDetails(error)));
     if (Object.hasOwn(patch, 'headsetAssistantButton')) headsetButton?.setEnabled(patch.headsetAssistantButton);
     if (Object.hasOwn(patch, 'headsetRfcommHfp')) headsetButton?.setRfcomm(!diagnosticSmoke && patch.headsetRfcommHfp);
-    if (Object.hasOwn(patch, 'language')) loadTranslations();
-    if (Object.hasOwn(patch, 'isMovable') || Object.hasOwn(patch, 'language')) {
+    const languageChanged = Object.hasOwn(patch, 'language') && patch.language !== prevLanguage;
+    const movableChanged = Object.hasOwn(patch, 'isMovable') && patch.isMovable !== prevMovable;
+    if (languageChanged) loadTranslations();
+    if (!skipRelaunch && (movableChanged || languageChanged)) {
       relaunch();
       app.quit();
     }
-    return speechWarning ? { ...result, speechWarning } : result;
+    return speechWarning ? { ...result, speechWarning, needsRelaunch: movableChanged || languageChanged } : { ...result, needsRelaunch: movableChanged || languageChanged };
   }
-  ipcMain.handle('set-settings', (_event, patch) => setSettings(patch));
-  ipcMain.handle('set-setting', (_event, { key, value } = {}) => setSettings({ [key]: value }));
+  ipcMain.handle('set-settings', async (_event, patch) => {
+    const res = await setSettings(patch);
+    if (res?.success) scheduleAutoSettingsBackup();
+    return res;
+  });
+  ipcMain.handle('set-setting', async (_event, { key, value } = {}) => {
+    const res = await setSettings({ [key]: value });
+    if (res?.success) scheduleAutoSettingsBackup();
+    return res;
+  });
 
   let classicResizeDrag = null;
   ipcMain.handle('resize-classic-window', async (event, request = {}) => {
@@ -2768,11 +2950,11 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     } catch { return { success: false }; }
   });
 
-  ipcMain.handle('copy-update-release', () => {
+  ipcMain.handle('copy-update-release', async () => {
     const url = updater.releaseUrl;
     if (!url) return false;
-    require('electron').clipboard.writeText(url);
-    return true;
+    try { await clipboard.writeText(url); return true; }
+    catch { return false; }
   });
 
   ipcMain.handle("eva-voice-status", async () => {
@@ -3216,11 +3398,206 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
     }
   });
 
-  ipcMain.handle("create-calendar-event", async (event, { title, dateTime }) => {
+  ipcMain.handle('get-accounts-status', async () => {
+    return accountManager ? accountManager.getPublicStatus() : { encryptionAvailable: false, primary: null, providers: {} };
+  });
+  ipcMain.handle('connect-account', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Account sign-in is unavailable.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : '';
+    const features = payload?.features && typeof payload.features === 'object' ? payload.features : undefined;
+    const result = await accountManager.connect(provider, features);
+    if (result.success || result.returnedFromBrowser) {
+      try { showWindow({ preserveView: true }); } catch (_) {}
+    }
+    if (result.success && result.status?.providers?.google?.features?.collectionsBackup) {
+      const colSync = await syncCollectionsWithDrive().catch(() => ({ changed: false }));
+      if (colSync.changed) {
+        return { ...result, status: accountManager.getPublicStatus(), notebook };
+      }
+      return { ...result, status: accountManager.getPublicStatus() };
+    }
+    return result;
+  });
+  ipcMain.handle('cancel-account-connect', event => {
+    if (!trustedSender(event)) return { success: false };
+    accountManager?.cancelConnect();
+    return { success: true };
+  });
+  ipcMain.handle('disconnect-account', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Could not disconnect account.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : '';
+    clearTimeout(autoSettingsBackupTimer);
+    autoSettingsBackupTimer = null;
+    await flushPendingCollectionsBackup().catch(() => {});
+    return accountManager.disconnect(provider);
+  });
+  ipcMain.handle('update-account-features', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Could not update account sync options.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : '';
+    const features = payload?.features && typeof payload.features === 'object' ? payload.features : {};
+    const prevCollectionsBackup = Boolean(accountManager.getPublicStatus()?.providers?.google?.features?.collectionsBackup);
+    const result = await accountManager.updateFeatures(provider, features);
+    if (result.success && !prevCollectionsBackup && result.status?.providers?.google?.features?.collectionsBackup) {
+      const colSync = await syncCollectionsWithDrive().catch(() => ({ changed: false }));
+      return { ...result, status: accountManager.getPublicStatus(), notebook: colSync.changed ? notebook : undefined };
+    }
+    return result;
+  });
+  ipcMain.handle('sync-accounts', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Account sync is unavailable.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : undefined;
+    const result = await accountManager.syncNow({
+      provider,
+      getNotebook: () => notebook,
+      saveNotebook: async (candidate) => {
+        if (!notebookWritable) return;
+        if (!validNotebook(candidate)) return;
+        await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(candidate, null, 2));
+        notebook = candidate;
+      },
+    });
+    await flushPendingCollectionsBackup().catch(() => {});
+    return { ...result, status: accountManager.getPublicStatus(), notebook: result.localTodosChanged ? notebook : undefined };
+  });
+  ipcMain.handle('backup-settings-cloud', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Cloud settings backup is unavailable.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : 'google';
+    const google = accountManager.getPublicStatus()?.providers?.google;
+    if (!google?.connected) return { success: false, error: localize('Google account is not connected.') };
+    if (!google.features?.cloudBackup && !google.features?.collectionsBackup) {
+      return { success: false, error: localize('Turn on settings or collections backup first.') };
+    }
+    let lastResult = { success: true, status: accountManager.getPublicStatus() };
+    let backedUpSettings = false;
+    let backedUpCollections = false;
+    if (google.features?.cloudBackup) {
+      const backupPayload = buildCloudBackup(settings, notebook, { appVersion: app.getVersion() });
+      lastResult = await accountManager.uploadSettingsBackup(provider, backupPayload);
+      if (!lastResult.success) return lastResult;
+      backedUpSettings = true;
+    }
+    if (google.features?.collectionsBackup) {
+      clearTimeout(autoCollectionsBackupTimer);
+      autoCollectionsBackupTimer = null;
+      const colPayload = buildCollectionsBackup(notebook, { appVersion: app.getVersion() });
+      lastResult = await accountManager.uploadCollectionsBackup(provider, colPayload);
+      if (!lastResult.success) return lastResult;
+      backedUpCollections = true;
+    }
+    return { ...lastResult, backedUpSettings, backedUpCollections };
+  });
+  ipcMain.handle('restore-settings-cloud', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Cloud settings restore is unavailable.') };
+    const provider = typeof payload?.provider === 'string' ? payload.provider : 'google';
+    const google = accountManager.getPublicStatus()?.providers?.google;
+    if (!google?.connected) return { success: false, error: localize('Google account is not connected.') };
+    if (!google.features?.cloudBackup && !google.features?.collectionsBackup) {
+      return { success: false, error: localize('Turn on settings or collections backup first.') };
+    }
+
+    let restoredSettings = false;
+    let restoredCollections = false;
+    let restoredAt = null;
+    let restoredKeys = [];
+    let lastNotFoundError = '';
+    let needsLanguageRelaunch = false;
+
+    if (google.features?.cloudBackup) {
+      const download = await accountManager.downloadSettingsBackup(provider);
+      if (download.success) {
+        const sanitized = sanitizeRestoredBackup(download.backup);
+        if (!sanitized.valid) return { success: false, error: sanitized.error };
+        const saved = await setSettings(sanitized.settingsPatch, { skipRelaunch: true });
+        if (!saved.success) return saved;
+        needsLanguageRelaunch = Boolean(saved.needsRelaunch);
+        restoredSettings = true;
+        restoredAt = sanitized.updatedAt || restoredAt;
+        restoredKeys = Object.keys(sanitized.settingsPatch);
+        if (notebookWritable && Object.keys(sanitized.profilePatch).length > 0) {
+          const nextNotebook = {
+            ...notebook,
+            profile: { ...(notebook.profile || { name: '', home: '', work: '', weatherCity: '' }), ...sanitized.profilePatch },
+          };
+          if (validNotebook(nextNotebook)) {
+            await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(nextNotebook, null, 2));
+            notebook = nextNotebook;
+          }
+        }
+      } else if (download.notFound) {
+        lastNotFoundError = download.error;
+      } else {
+        return download;
+      }
+    }
+
+    if (google.features?.collectionsBackup) {
+      const colDownload = await accountManager.downloadCollectionsBackup(provider);
+      if (colDownload.success) {
+        const sanitizedCols = sanitizeRestoredCollections(colDownload.backup);
+        if (!sanitizedCols.valid) return { success: false, error: sanitizedCols.error };
+        if (notebookWritable) {
+          const merged = mergeCollections(notebook.collections || [], sanitizedCols.collections);
+          const nextNotebook = { ...notebook, collections: merged.collections };
+          if (validNotebook(nextNotebook)) {
+            await atomicWriteFile(NOTEBOOK_FILE, JSON.stringify(nextNotebook, null, 2));
+            notebook = nextNotebook;
+            restoredCollections = true;
+            restoredAt = sanitizedCols.updatedAt || restoredAt;
+          }
+        }
+      } else if (colDownload.notFound) {
+        if (!lastNotFoundError) lastNotFoundError = colDownload.error;
+      } else {
+        return colDownload;
+      }
+    }
+
+    if (!restoredSettings && !restoredCollections) {
+      return { success: false, notFound: true, error: lastNotFoundError || localize('No backup was found in Google Drive yet.') };
+    }
+    if (needsLanguageRelaunch) {
+      setTimeout(() => { relaunch(); app.quit(); }, 400);
+    }
+    return {
+      success: true,
+      restoredAt,
+      restoredSettings,
+      restoredCollections,
+      needsLanguageRelaunch,
+      settings,
+      notebook,
+      restoredKeys,
+    };
+  });
+  ipcMain.handle('get-calendar-events', async (_event, payload) => {
+    if (!accountManager) return { success: true, connected: false, events: [], dueTasks: [] };
+    const days = Number.isInteger(payload?.days) ? payload.days : 7;
+    const refresh = payload?.refresh !== false;
+    return accountManager.getCalendarEvents({ days, refresh });
+  });
+
+  ipcMain.handle('delete-calendar-event', async (event, payload) => {
+    if (!trustedSender(event) || !accountManager) return { success: false, error: localize('Google Calendar is unavailable.') };
+    const eventId = typeof payload?.eventId === 'string' ? payload.eventId.trim() : '';
+    if (!eventId || eventId.length > 256 || /[\\/]/.test(eventId) || hasControlChars(eventId)) {
+      return { success: false, error: localize('Invalid calendar event.') };
+    }
+    return accountManager.deleteCalendarEvent({ eventId });
+  });
+
+  ipcMain.handle("create-calendar-event", async (event, { title, dateTime, localOnly = false }) => {
     try {
       const startDate = new Date(dateTime);
       if (!Number.isFinite(startDate.getTime())) {
         return { success: false, error: localize('Invalid date/time.') };
+      }
+      if (!localOnly && typeof accountManager !== 'undefined' && accountManager) {
+        const cloud = await accountManager.createCalendarEvent({ title, dateTime: startDate.toISOString() });
+        if (cloud.handled) {
+          return cloud.success
+            ? { success: true, provider: cloud.provider, eventId: cloud.eventId }
+            : { success: false, error: cloud.error || localize('Could not add that event to Google Calendar. Check your connection and try again.') };
+        }
       }
       const endDate = new Date(startDate.getTime() + 60 * 60000);
       const pad = (n) => n.toString().padStart(2, "0");
@@ -3261,12 +3638,14 @@ function createWindow() {
   if (!isLinux && settings.useWindowsAccent) {
     try { initialColor = normalizeAccentColor(systemPreferences.getAccentColor()) || initialColor; } catch (_) {}
   }
+  const primaryAccount = accountManager?.getPublicStatus()?.primary;
   const presentation = { useSidebarAccent: settings.useSidebarAccent, orbSkin: settings.orbSkin, themeColor: initialColor, useWindowsAccent: settings.useWindowsAccent,
     firstRunComplete: settings.firstRunComplete,
     evaPresent: process.platform === 'win32' && evaPresent(evaRoot),
     isMovable: settings.isMovable, idleGreetingMode: settings.idleGreetingMode,
     specificIdleGreeting: settings.specificIdleGreeting, customIdleGreeting: settings.customIdleGreeting,
-    name: notebook.profile?.name || '' };
+    name: notebook.profile?.name || '',
+    accountFirstName: primaryAccount?.firstName || '' };
   const winOptions = {
     width: winWidth,
     height: winHeight,
@@ -3339,7 +3718,7 @@ function createWindow() {
 
   const handleBlur = () => {
     recordingAssistantShortcut = false;
-    if (isSettingsVisible || settings.isMovable || pendingClockRequests) {
+    if (isSettingsVisible || settings.isMovable || pendingClockRequests || accountManager?.isConnecting?.()) {
       return;
     }
     if (!mainWindow || mainWindow.isDestroyed()) {

@@ -73,7 +73,10 @@ const probes = [
   ['volume-down', 'volume down'], ['media-play', 'play'], ['media-next', 'next track'], ['media-previous', 'previous track'],
   ['now-playing', 'what song is playing'], ['media-stop', 'stop'], ['lock', 'lock computer'], ['shutdown', 'shut down computer'], ['shutdown:confirm', 'yes, shut down'],
   ['restart', 'restart computer'], ['restart:confirm', 'yes, restart'], ['sign-out', 'sign out'],
-  ['convert-temperature', '100 c to f'], ['convert-unit', '5 km to miles'], ['calendar-event', 'schedule meeting for 3 pm'],
+  ['convert-temperature', '100 c to f'], ['convert-unit', '5 km to miles'],
+  ['calendar-upcoming', 'show my calendar'], ['google-sync', 'sync my google account'], ['google-backup', 'back up my settings'],
+  ['calendar-event', 'schedule meeting for 3 pm'],
+  ['calendar-delete', 'remove calendar event dentist'],
   ['open-app', 'open notepad'], ['wikipedia', 'who is Ada Lovelace'], ['how-are-you', 'how are you'], ['thanks', 'thanks'],
   ['goodbye', 'bye'], ['hello-world', 'hello world'], ['hello', 'hello'],
 ];

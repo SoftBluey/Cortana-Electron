@@ -19,8 +19,8 @@
           <button id="notebook-btn" aria-label="Notebook" aria-controls="notebook-sidebar" aria-expanded="false"><span class="rail-icon">&#xE82D;</span><span class="rail-label">Notebook</span></button>
           <button id="navigation-collections" title="Collections" aria-label="Collections" aria-controls="notebook-sidebar"><span class="rail-icon">&#xE8F1;</span><span class="rail-label">Collections</span></button>
           <div class="navigation-bottom">
-            <button id="navigation-about" aria-label="About me"><span class="rail-icon">&#xE77B;</span><span class="rail-label">About me</span></button>
-            <button id="settings-btn" title="Settings" aria-label="Settings"><span class="rail-icon">&#xE713;</span><span class="rail-label">Settings</span><img id="settings-btn-icon" alt="" hidden /></button>
+            <button id="navigation-about" aria-label="About me"><span class="rail-icon" id="navigation-about-icon">&#xE77B;</span><span class="rail-avatar-wrap" id="navigation-about-avatar-wrap" hidden><img id="navigation-about-avatar" class="rail-avatar" alt="" hidden /><span id="navigation-about-initials" class="rail-avatar-initials" aria-hidden="true" hidden></span></span><span class="rail-label" id="navigation-about-label">About me</span></button>
+            <button id="settings-btn" title="Settings" aria-label="Settings"><span class="rail-icon">&#xE713;</span><span class="rail-label">Settings</span></button>
             <button id="navigation-feedback" aria-label="Feedback"><span class="rail-icon">&#xE939;</span><span class="rail-label">Feedback</span></button>
           </div>
         </nav>
@@ -62,19 +62,27 @@
                 <option value="system">System (offline)</option>
               </select>
               <p>Edge sends reply text to Microsoft. System voices work offline.</p>
-              <label><input type="checkbox" id="tour-cues"> Listening sounds</label>
+              <div class="setting-item">
+                <label for="tour-cues">Listening sounds</label>
+                <label class="toggle-switch"><input type="checkbox" id="tour-cues" /><span class="slider"></span></label>
+              </div>
               <p>Use the microphone or type. Choose a microphone and set up hands-free listening in Voice settings.</p>
-              <label><input type="checkbox" id="tour-ring"> Keep alerts ringing</label>
+              <div class="setting-item">
+                <label for="tour-ring">Keep alerts ringing</label>
+                <label class="toggle-switch"><input type="checkbox" id="tour-ring" /><span class="slider"></span></label>
+              </div>
               <p>Leave me running in the tray for timers and reminders. Say “snooze for 10 minutes” when an alert rings.</p>
             </div>
             <div class="first-run-scroll tour-options" id="tour-try" hidden>
-              <label><input type="checkbox" id="tour-suggestions"> Show command suggestions on Home</label>
-              <p>Try a question here. You can also ask me by voice later.</p>
+              <div class="setting-item">
+                <label for="tour-suggestions">Show command suggestions on Home</label>
+                <label class="toggle-switch"><input type="checkbox" id="tour-suggestions" /><span class="slider"></span></label>
+              </div>
+              <p>Try a question here. You can also ask me by voice anytime.</p>
               <button type="button" id="tour-joke">Tell me a joke</button>
               <button type="button" id="tour-time">What time is it?</button>
               <p id="tour-answer" role="status"></p>
-              <p>Use the music note to see what’s playing. Save a recipe in Collections and choose Add reminder to try it later.</p>
-              <p>Type a name and choose Folders to narrow your search.</p>
+              <p>Try “what song is playing?”, save favorites in Collections, or type a name to search your apps and files.</p>
             </div>
             <form id="first-run-personal" class="first-run-scroll" hidden>
               <p class="first-run-introduction">These are optional. You can change them later in your Notebook and Settings.</p>
@@ -117,11 +125,11 @@
                 <div id="organizer" class="notebook-directory" role="tabpanel" aria-labelledby="organizer-tab">
                   <div>
                     <button data-page="todos"><span class="directory-icon">&#xE73A;</span><span>Lists &amp; tasks<small>Keep track of groceries and to-dos</small></span><span class="directory-arrow">&#xE76C;</span></button>
-                    <button id="quick-task" class="quick-add">＋ Add to your To Do list</button>
+                    <button id="quick-task" class="quick-add"><span class="quick-add-icon" aria-hidden="true">&#xE710;</span><span>Add to your To Do list</span></button>
                   </div>
                   <div>
                     <button data-page="reminders"><span class="directory-icon">&#xE787;</span><span>Reminders<small>See what's coming up</small></span><span class="directory-arrow">&#xE76C;</span></button>
-                    <button id="quick-reminder" class="quick-add">＋ Create a reminder</button>
+                    <button id="quick-reminder" class="quick-add"><span class="quick-add-icon" aria-hidden="true">&#xE710;</span><span>Create a reminder</span></button>
                   </div>
                   <button data-page="collections"><span class="directory-icon">&#xE8F1;</span>Collections<span class="directory-arrow">&#xE76C;</span></button>
                   <button data-page="notes"><span class="directory-icon">&#xE70B;</span>Notes<span class="directory-arrow">&#xE76C;</span></button>
@@ -144,6 +152,16 @@
               <div id="notebook-about" class="notebook-page" hidden>
                 <h2>What should I call you?</h2><p>Your name labels your day summary and personalizes reminder notifications. You can ask “what’s my name?” or say “call me Bluey”. It stays on this computer.</p>
                 <label for="notebook-name">Your name or nickname</label><input id="notebook-name" type="text" maxlength="80" autocomplete="off" />
+                <div class="about-accounts-section" id="about-accounts-section">
+                  <h2>Google account</h2>
+                  <p id="about-accounts-note" class="about-accounts-note">Optional. I work locally without signing in.</p>
+                  <p id="about-accounts-status" class="about-accounts-status" role="status" aria-live="polite"></p>
+                  <div id="about-accounts-list" class="about-accounts-list"></div>
+                  <p class="about-accounts-privacy">
+                    <button type="button" id="about-privacy-link" class="about-link-button">Privacy Policy</button>
+                    <span id="about-backup-exclusion-note" hidden>API keys and custom actions are never backed up.</span>
+                  </p>
+                </div>
               </div>
               <div id="notebook-todos" class="notebook-page" hidden>
                 <div class="notebook-list-heading">
@@ -157,7 +175,7 @@
                 </form>
                 <div id="todo-list"></div>
                 <form id="list-form"><label for="list-name">Create a list</label><div class="todo-input-row"><input id="list-name" type="text" maxlength="80" placeholder="Name your list" required /><button type="submit">Create</button></div></form>
-                <p class="list-command-help">Try “add milk to my shopping list”. Your lists stay on this computer.</p>
+                <p id="todo-storage-note" class="list-command-help">Try “add milk to my shopping list”. Your lists stay on this computer.</p>
               </div>
               <div id="notebook-collections" class="notebook-page" hidden>
                 <div id="collection-overview">
@@ -166,7 +184,7 @@
                   <div id="collection-cards"></div>
                   <div id="collection-starters"></div>
                   <form id="collection-form"><label for="collection-name">Create a collection</label><div class="todo-input-row"><input id="collection-name" type="text" maxlength="80" placeholder="Recipes, books, places..." required /><button type="submit">Create</button></div></form>
-                  <p class="list-command-help">Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections stay on this computer.</p>
+                  <p id="collection-storage-note" class="list-command-help">Try “create a recipes collection”, then “save banana bread to my recipes collection”. Your collections stay on this computer.</p>
                 </div>
                 <div id="collection-detail" hidden>
                   <div class="notebook-list-heading">
@@ -261,7 +279,7 @@
               <p id="settings-save-error" class="setting-warning" role="status" hidden></p>
               <div class="settings-main-content">
                 <div class="settings-section">
-                  <h2>Personalisation</h2>
+                  <h2>Personalization</h2>
                   <div class="setting-item">
                     <label for="orb-skin">Orb skin</label>
                     <select id="orb-skin">
@@ -277,7 +295,7 @@
                     </label>
                   </div>
                   <div class="setting-item">
-                    <label for="theme-color-picker">Theme Colour</label>
+                    <label for="theme-color-picker">Theme color</label>
                     <input
                       type="color"
                       id="theme-color-picker"
@@ -285,14 +303,14 @@
                     />
                   </div>
                   <div class="setting-item">
-                    <label for="use-accent-toggle">Use Windows accent colour</label>
+                    <label for="use-accent-toggle">Use Windows accent color</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="use-accent-toggle" />
                       <span class="slider"></span>
                     </label>
                   </div>
                   <div class="setting-item">
-                    <label for="sidebar-accent">Use accent colour on the sidebar</label>
+                    <label for="sidebar-accent">Use accent color on the sidebar</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="sidebar-accent" />
                       <span class="slider"></span>
@@ -312,7 +330,7 @@
                     </select>
                   </div>
                   <div class="setting-item">
-                    <label for="time-format-select">Time Format</label>
+                    <label for="time-format-select">Time format</label>
                     <select id="time-format-select">
                       <option value="auto">Automatic</option>
                       <option value="12">12-hour (AM/PM)</option>
@@ -320,7 +338,7 @@
                     </select>
                   </div>
                   <div class="setting-item">
-                    <label for="idle-greeting-mode-select">Idle Greeting</label>
+                    <label for="idle-greeting-mode-select">Idle greeting</label>
                     <select id="idle-greeting-mode-select">
                       <option value="random">Standard</option>
                       <option value="specific">Choose a greeting</option>
@@ -338,7 +356,7 @@
                   </div>
                   <div id="custom-greeting-container" class="setting-sub-item">
                     <div class="setting-item">
-                      <label for="custom-greeting-input">Custom Text</label>
+                      <label for="custom-greeting-input">Custom text</label>
                       <input
                         type="text"
                         id="custom-greeting-input"
@@ -350,20 +368,15 @@
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-voice">Voice</h2>
-                  <div id="online-speech-warning"
-                       aria-live="polite"
-                       style="display:none; align-items:flex-start; gap:8px; padding:10px 12px;
-                              background:rgba(232,168,56,0.12); border:1px solid rgba(232,168,56,0.4);
-                              border-radius:0; margin-bottom:12px;">
-                    <span style="font-size:15px; line-height:1.2;">⚠️</span>
-                    <div style="font-size:12px; line-height:1.5; color:var(--text-color, #fff); opacity:0.9;">
+                  <div id="online-speech-warning" class="settings-inline-warning" aria-live="polite" style="display:none">
+                    <span class="inline-warning-icon" aria-hidden="true">&#xE7BA;</span>
+                    <div class="inline-warning-body">
                       <strong>Online Speech Recognition is off.</strong><br>
-                      Online dictation needs this Windows setting. Open Windows Settings &gt; Privacy &gt; Speech
-                      (Privacy &amp; security on Windows 11), or choose Built-in commands below for limited offline recognition.
+                      Enable it in Windows Settings &gt; Privacy &gt; Speech, or choose Local speech or Built-in commands below.
                     </div>
                   </div>
 
-                  <p class="setting-hint" data-linux="Local speech works offline and lets you choose a microphone below.">Local speech works offline and lets you choose a microphone below. Windows recognition uses the default microphone in Windows Sound settings.</p>
+                  <p class="setting-hint" data-linux="Local speech works offline and lets you choose a microphone below.">Local speech works offline with a selectable microphone. Windows recognition uses your default Windows microphone.</p>
                   <div class="setting-item">
                     <label for="recognition-mode-select">Speech recognition</label>
                     <select id="recognition-mode-select">
@@ -373,9 +386,9 @@
                     </select>
                   </div>
                   <p id="windows-speech-language-hint" class="setting-hint" hidden></p>
-                  <p id="windows-mic-hint" class="setting-hint" hidden>Microphone selection is only available with Local speech (offline). Switch Speech recognition to Local speech (offline) above to choose a specific microphone.</p>
+                  <p id="windows-mic-hint" class="setting-hint" hidden>Microphone selection requires Local speech (offline).</p>
                   <div id="local-speech-settings" hidden>
-                    <p class="setting-hint" data-linux="Local speech processes microphone audio on this computer. Commands can still use online services. Use the microphone button or assistant shortcut, or enable local wake listening below.">Local speech uses sherpa-onnx on this computer, without Windows online speech recognition. Use the microphone button or assistant shortcut, or enable local wake listening below.</p>
+                    <p class="setting-hint" data-linux="Processes microphone audio on this computer without Windows online speech recognition.">Processes microphone audio on this computer without Windows online speech recognition.</p>
                     <div class="setting-item">
                       <label for="speech-input-select">Microphone</label>
                       <select id="speech-input-select"><option value="" data-linux="System default">Windows default</option></select>
@@ -395,56 +408,59 @@
                         <button id="speech-model-reset-folder-button" class="settings-button" type="button" hidden>Use default</button>
                       </div>
                     </div>
-                    <p class="setting-hint">To keep a Bluetooth reply from cutting out, Cortana may keep the microphone open while she speaks. She discards the audio.</p>
+                    <p class="setting-hint">Bluetooth replies may keep the mic open briefly to avoid audio dropouts; that audio is discarded.</p>
                   </div>
                   <div class="setting-item">
                     <label for="listening-sounds-toggle">Listening sounds</label>
                     <label class="toggle-switch"><input type="checkbox" id="listening-sounds-toggle" /><span class="slider"></span></label>
                   </div>
                   <div class="setting-item">
-                    <label for="hey-cortana-toggle">"Hey Cortana" wake word</label>
+                    <label for="hey-cortana-toggle">“Hey Cortana” wake word</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="hey-cortana-toggle" />
                       <span class="slider"></span>
                     </label>
                   </div>
                   <p id="hey-cortana-status" class="setting-hint" role="status">Wake listening is off.</p>
-                  <p class="setting-hint">Wake listening keeps the microphone open while enabled. A Bluetooth headset may stay in hands-free audio mode. Leave it off to listen only after pressing the microphone button or shortcut.</p>
+                  <p class="setting-hint">Keeps the microphone open while enabled, which may keep Bluetooth headsets in hands-free mode.</p>
                   <div class="setting-item">
                     <label for="headset-button-toggle">Headset assistant button</label>
                     <label class="toggle-switch"><input type="checkbox" id="headset-button-toggle" /><span class="slider"></span></label>
                   </div>
-                  <div class="setting-item">
-                    <label for="headset-fallback-select">Headset fallback button</label>
-                    <select id="headset-fallback-select" aria-describedby="headset-button-status">
-                      <option value="">Off (use Assistant shortcut)</option>
-                      <option value="MediaStop">Media Stop</option>
-                      <option value="MediaPlayPause">Media Play/Pause</option>
-                      <option value="MediaNextTrack">Next Track</option>
-                      <option value="MediaPreviousTrack">Previous Track</option>
-                      <option value="F13">F13</option>
-                      <option value="F14">F14</option>
-                      <option value="F15">F15</option>
-                      <option value="F16">F16</option>
-                    </select>
-                  </div>
-                  <div id="headset-rfcomm-container">
-                    <div class="setting-item">
-                      <label for="headset-rfcomm-toggle">Direct Bluetooth RFCOMM listener</label>
-                      <label class="toggle-switch"><input type="checkbox" id="headset-rfcomm-toggle" /><span class="slider"></span></label>
-                    </div>
-                    <p class="setting-hint" data-linux="For a separate microphone only. Requires Python 3 and a free BlueZ hands-free profile.">Keeps the headset mic working when Cortana runs as Administrator (ETW). Otherwise, turn off Handsfree Telephony and use a separate microphone.</p>
-                  </div>
-                  <details class="setting-hint">
-                    <summary>How the RFCOMM listener works</summary>
-                    <p data-linux="Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA). Why: PipeWire’s bluez5 backend owns the hands-free profile (UUID 0000111f) when hfp_ag is enabled and doesn’t implement voice recognition. Install Python 3, use a separate microphone and choose Set up to let Cortana configure WirePlumber. If PipeWire still owns the profile, Cortana shows “in use”. To restore the headset microphone, choose Undo setup. Cortana turns off the listener, removes its configuration file and restarts WirePlumber. If you created a separate override, remove it first. On Wayland, bind cortana-electron --listen in your compositor for global triggers.">Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA) that Windows never passes to apps. Why: when Handsfree Telephony is enabled, Windows’ built-in driver (bthhfenum.sys) owns the hands-free profile and swallows the button press. When Cortana runs as Administrator, it passively listens to Windows Bluetooth ETW traces so Handsfree Telephony and the headset mic keep working. Without Administrator privileges, open the headset’s Bluetooth device properties, go to the Services tab, uncheck Handsfree Telephony, turn this on, and use a separate microphone with A2DP stereo playback.</p>
-                  </details>
-                  <button type="button" id="headset-etw-setup" class="settings-button" hidden>Install background helper (one-time admin)</button>
-                  <button type="button" id="headset-rfcomm-setup" class="settings-button" data-linux="Set up (free hands-free profile)">Open Handsfree Telephony settings</button>
-                  <button type="button" id="headset-rfcomm-revert" class="settings-button" data-linux="Undo setup (restore headset mic)" hidden>Remove background helper</button>
-                  <p id="headset-rfcomm-setup-status" class="setting-hint" role="status"></p>
                   <p id="headset-button-status" class="setting-hint" role="status"></p>
-                  <p class="setting-hint" data-linux="If the button doesn’t work, assign cortana-electron --listen to a desktop shortcut.">If Windows keeps the button press, choose a fallback button or use your Assistant keyboard shortcut.</p>
+                  <details id="headset-advanced" class="settings-subsection">
+                    <summary>Advanced headset button setup</summary>
+                    <div class="setting-item">
+                      <label for="headset-fallback-select">Headset fallback button</label>
+                      <select id="headset-fallback-select" aria-describedby="headset-button-status">
+                        <option value="">Off (use Assistant shortcut)</option>
+                        <option value="MediaStop">Media Stop</option>
+                        <option value="MediaPlayPause">Media Play/Pause</option>
+                        <option value="MediaNextTrack">Next Track</option>
+                        <option value="MediaPreviousTrack">Previous Track</option>
+                        <option value="F13">F13</option>
+                        <option value="F14">F14</option>
+                        <option value="F15">F15</option>
+                        <option value="F16">F16</option>
+                      </select>
+                    </div>
+                    <div id="headset-rfcomm-container">
+                      <div class="setting-item">
+                        <label for="headset-rfcomm-toggle">Direct Bluetooth RFCOMM listener</label>
+                        <label class="toggle-switch"><input type="checkbox" id="headset-rfcomm-toggle" /><span class="slider"></span></label>
+                      </div>
+                      <p class="setting-hint" data-linux="For a separate microphone only. Requires Python 3 and a free BlueZ hands-free profile.">Listens passively via ETW when run as Administrator, or requires turning off Handsfree Telephony with a separate mic.</p>
+                    </div>
+                    <details class="setting-hint">
+                      <summary>How the RFCOMM listener works</summary>
+                      <p data-linux="Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA). Why: PipeWire’s bluez5 backend owns the hands-free profile (UUID 0000111f) when hfp_ag is enabled and doesn’t implement voice recognition. Install Python 3, use a separate microphone and choose Set up to let Cortana configure WirePlumber. If PipeWire still owns the profile, Cortana shows “in use”. To restore the headset microphone, choose Undo setup. Cortana turns off the listener, removes its configuration file and restarts WirePlumber. If you created a separate override, remove it first. On Wayland, bind cortana-electron --listen in your compositor for global triggers.">Some headsets send the assistant button as a Bluetooth hands-free command (AT+BVRA) that Windows never passes to apps. Why: when Handsfree Telephony is enabled, Windows’ built-in driver (bthhfenum.sys) owns the hands-free profile and swallows the button press. When Cortana runs as Administrator, it passively listens to Windows Bluetooth ETW traces so Handsfree Telephony and the headset mic keep working. Without Administrator privileges, open the headset’s Bluetooth device properties, go to the Services tab, uncheck Handsfree Telephony, turn this on, and use a separate microphone with A2DP stereo playback.</p>
+                    </details>
+                    <button type="button" id="headset-etw-setup" class="settings-button" hidden>Install background helper (one-time admin)</button>
+                    <button type="button" id="headset-rfcomm-setup" class="settings-button" data-linux="Set up (free hands-free profile)">Open Handsfree Telephony settings</button>
+                    <button type="button" id="headset-rfcomm-revert" class="settings-button" data-linux="Undo setup (restore headset mic)" hidden>Remove background helper</button>
+                    <p id="headset-rfcomm-setup-status" class="setting-hint" role="status"></p>
+                    <p class="setting-hint" data-linux="If the button doesn’t work, assign cortana-electron --listen to a desktop shortcut.">If Windows keeps the button press, choose a fallback button or use your Assistant keyboard shortcut.</p>
+                  </details>
                   <div class="setting-item">
                     <label for="tts-engine-select">Spoken replies</label>
                     <select id="tts-engine-select">
@@ -464,29 +480,11 @@
                     Cortana's default voice (Microsoft Zira) is not
                     available.
                   </p>
-                  <div
-                    id="eva-voice-container"
-                    class="setting-item setting-column"
-                    style="
-                      display: none;
-                      flex-direction: column;
-                      align-items: flex-start;
-                      gap: 8px;
-                    "
-                  >
-                    <label>Cortana Eva Voice</label>
-                    <p
-                      id="eva-voice-status"
-                      style="font-size: 12px; color: #a2a2a2; margin: 0"
-                    ></p>
-                    <div style="display: flex; gap: 8px; width: 100%">
-                      <button
-                        id="preview-eva-voice-btn"
-                        class="settings-button"
-                        style="margin-top: 0"
-                      >
-                        Preview Eva
-                      </button>
+                  <div id="eva-voice-container" class="setting-item setting-column eva-voice-container" style="display:none">
+                    <label>Cortana Eva voice</label>
+                    <p id="eva-voice-status" class="setting-hint eva-voice-status"></p>
+                    <div class="eva-voice-actions">
+                      <button id="preview-eva-voice-btn" class="settings-button">Preview Eva</button>
                     </div>
                   </div>
                   <div class="setting-item">
@@ -496,7 +494,7 @@
                     </select>
                   </div>
                   <button id="refresh-speakers" class="settings-button" type="button">Refresh speakers</button>
-                  <p id="speaker-hint" class="setting-hint">Plays Cortana's replies, sound effects, reminders and timers through this device.</p>
+                  <p id="speaker-hint" class="setting-hint">Plays replies, sounds, reminders and timers through this device.</p>
                   <p id="speaker-status" class="setting-hint" role="status" hidden></p>
                   <div class="setting-item">
                     <label for="listening-speaker-select">Speaker while listening</label>
@@ -504,10 +502,10 @@
                       <option value="">Automatic (match speaker)</option>
                     </select>
                   </div>
-                  <p id="listening-speaker-hint" class="setting-hint">Choose where to hear Cortana when your headset switches to hands-free audio.</p>
+                  <p id="listening-speaker-hint" class="setting-hint">Choose where to hear replies when your headset switches to hands-free audio.</p>
                   <p id="listening-speaker-status" class="setting-hint" role="status" hidden></p>
                   <div class="setting-item">
-                    <label for="pitch-slider">Speech Pitch</label>
+                    <label for="pitch-slider">Speech pitch</label>
                     <input
                       type="range"
                       id="pitch-slider"
@@ -518,7 +516,7 @@
                     />
                   </div>
                   <div class="setting-item">
-                    <label for="rate-slider">Speech Speed</label>
+                    <label for="rate-slider">Speech speed</label>
                     <input
                       type="range"
                       id="rate-slider"
@@ -538,7 +536,7 @@
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p id="windows-clock-hint" class="setting-hint">Works with Windows 11 Clock and notifications in English. Turn this off or end an English request with "in Cortana" to keep alarms and timers in Cortana.</p>
+                  <p id="windows-clock-hint" class="setting-hint">Works with English Windows 11 Clock. End a request with “in Cortana” to keep it here.</p>
                   <div class="setting-item">
                     <label for="ring-until-dismissed">Keep alerts ringing</label>
                     <label class="toggle-switch">
@@ -546,9 +544,9 @@
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p id="ring-until-dismissed-hint" class="setting-hint">Repeat the sound for new reminders and timers until you dismiss or snooze them.</p>
+                  <p id="ring-until-dismissed-hint" class="setting-hint">Repeat alert sounds until you dismiss or snooze them.</p>
                   <div class="setting-item">
-                    <label for="reminder-sound-setting">Reminder Sound</label>
+                    <label for="reminder-sound-setting">Reminder sound</label>
                     <div class="sound-setting-container">
                       <input
                         type="text"
@@ -574,24 +572,24 @@
                   </div>
                   <p class="setting-hint">Used for searches opened in your browser. Results inside Cortana come from DuckDuckGo.</p>
                   <div class="setting-item">
-                    <label for="everything-toggle">Everything Search</label>
+                    <label for="everything-toggle">Everything search</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="everything-toggle" />
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p id="everything-hint" class="setting-hint">File searches can use Everything by voidtools. Enable its HTTP server in Tools &gt; Options &gt; HTTP Server and keep access limited to this computer. Set Cortana's port to match that server.</p>
+                  <p id="everything-hint" class="setting-hint">File searches can use Everything by voidtools. Enable its HTTP server on this computer and match the port below.</p>
                   <div id="everything-port-container" class="setting-sub-item" style="display:none">
                     <div class="setting-item">
-                      <label for="everything-port-input">HTTP Port</label>
+                      <label for="everything-port-input">HTTP port</label>
                       <input type="number" id="everything-port-input" class="settings-text-input" value="80" min="1" max="65535" />
                     </div>
-                    <p class="setting-warning" id="everything-warning" aria-live="polite" style="display:block; color: #a2a2a2; border: none;">
+                    <p class="setting-hint" id="everything-warning" aria-live="polite">
                       Requires Everything with HTTP server enabled (Tools &gt; Options &gt; HTTP Server).
                     </p>
                   </div>
                   <div class="setting-item"><label for="weather-city-input">Weather city</label><input id="weather-city-input" class="settings-text-input" maxlength="120" placeholder="e.g., Chicago" aria-describedby="weather-city-hint" /></div>
-                  <p id="weather-city-hint" class="setting-hint">Say “my weather”, “what’s the weather?” or “air quality” to use this city. You can still ask for another city, like “weather in London”. Leave this empty and Cortana will ask which city to check.</p>
+                  <p id="weather-city-hint" class="setting-hint">Used for “my weather” and “air quality”. Leave empty to be asked each time.</p>
                   <div class="setting-item">
                     <label for="weather-units-select">Weather units</label>
                     <select id="weather-units-select">
@@ -602,7 +600,7 @@
                 </div>
                 <div class="settings-section">
                   <h2 tabindex="-1" id="skill-ai">AI</h2>
-                  <p class="setting-hint">Optional answers from your chosen provider when a built-in command does not match. Online providers receive those questions; local providers need their server running. Built-in commands still work with this off.</p>
+                  <p class="setting-hint">Optional replies when a built-in command doesn’t match. Built-in commands always work with this off.</p>
                   <div class="setting-item">
                     <label for="ai-toggle">Use AI replies</label>
                     <label class="toggle-switch">
@@ -630,7 +628,7 @@
                       </select>
                     </div>
                     <div class="setting-item">
-                      <label for="openai-api-key-input">API Key</label>
+                      <label for="openai-api-key-input">API key</label>
                       <input
                         type="password"
                         id="openai-api-key-input"
@@ -657,7 +655,7 @@
                       />
                     </div>
                     <div id="ai-custom-fields" style="display:none">
-                      <div class="setting-item setting-column" style="flex-direction: column; align-items: stretch;">
+                      <div class="setting-item setting-column">
                         <label for="ai-system-prompt-input">Instructions for AI replies</label>
                         <textarea
                           id="ai-system-prompt-input"
@@ -670,8 +668,8 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <h2 tabindex="-1" id="skill-custom">Custom Actions</h2>
-                  <p class="setting-hint">Create custom phrases that run one or more steps in order, including apps, websites, built-in commands and waits.</p>
+                  <h2 tabindex="-1" id="skill-custom">Custom actions</h2>
+                  <p class="setting-hint">Create phrases that run apps, websites, built-in commands or waits in order.</p>
                   <input
                     type="search"
                     id="custom-actions-search"
@@ -682,7 +680,7 @@
                   />
                   <div id="custom-actions-list" class="reminder-list"></div>
                   <button id="add-custom-action-btn" class="settings-button">
-                    Add New Action
+                    Add new action
                   </button>
                 </div>
                 <div class="settings-section">
@@ -694,23 +692,23 @@
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p class="setting-hint" data-linux="Starts Cortana in the notification area when you sign in. You can change this here or in your desktop's autostart settings.">Starts Cortana in the notification area when you sign in. You can change this here or in Windows Startup apps.</p>
+                  <p class="setting-hint" data-linux="Starts Cortana in the notification area when you sign in. You can change this here or in your desktop's autostart settings.">Starts in the notification area when you sign in.</p>
                   <p id="startup-warning" class="setting-warning">
                     Open Cortana yourself to receive reminders when startup is off.
                   </p>
                   <div class="setting-item">
-                    <label for="movable-toggle">Movable Window</label>
+                    <label for="movable-toggle">Movable window</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="movable-toggle" />
                       <span class="slider"></span>
                     </label>
                   </div>
-                  <p class="setting-hint">Movable Window restarts Cortana to switch between a movable window and the classic docked panel.</p>
+                  <p class="setting-hint">Restarts to switch between a movable window and the classic docked panel.</p>
                   <div class="setting-item">
                     <label for="close-to-tray-toggle">Keep running when dismissed</label>
                     <label class="toggle-switch"><input type="checkbox" id="close-to-tray-toggle" /><span class="slider"></span></label>
                   </div>
-                  <p class="setting-warning" style="display:block">When this is off, dismissing Cortana quits the app. Reminders, timers and the assistant shortcut stop working until you open it again.</p>
+                  <p class="setting-hint">When off, dismissing quits the app and pauses reminders and timers.</p>
                   <div class="setting-item setting-column assistant-shortcut">
                     <span id="assistant-hotkey-label">Assistant keyboard shortcut</span>
                     <div class="assistant-shortcut-buttons">
@@ -723,7 +721,7 @@
                     <label for="hotkey-listen-toggle">Shortcut starts listening</label>
                     <label class="toggle-switch"><input type="checkbox" id="hotkey-listen-toggle" /><span class="slider"></span></label>
                   </div>
-                  <p class="setting-warning" style="display:block">Select the shortcut button and press your keys together. You can map a headset or keyboard button to the same shortcut in its device software.</p>
+                  <p class="setting-hint">Select Record shortcut and press your keys together.</p>
                 </div>
                 <div class="settings-section">
                   <h2>About</h2>
@@ -754,7 +752,7 @@
                     <span id="speech-recognition-status">Idle</span>
                   </div>
                   <button id="copy-speech-diagnostics" class="settings-button">Copy speech diagnostics</button>
-                  <p id="speech-diagnostics-status" role="status" class="setting-warning" style="display:block"></p>
+                  <p id="speech-diagnostics-status" role="status" class="setting-hint"></p>
                 </details>
                 <div class="settings-section">
                   <h2>Advanced</h2>
@@ -762,10 +760,10 @@
                     Reset spoken replies
                   </button>
                   <button id="reset-reminder-sound-btn" class="settings-button">
-                    Reset Reminder Sound
+                    Reset reminder sound
                   </button>
                   <button id="reset-theme-btn" class="settings-button">
-                    Reset Theme
+                    Reset theme
                   </button>
                   <button id="reset-all-btn" class="settings-button danger">
                     Reset settings, reminders and custom actions
@@ -776,7 +774,7 @@
                 </div>
               </div>
               <div id="custom-action-form-container">
-                <p id="custom-action-form-title" class="reminder-title">Custom Action</p>
+                <p id="custom-action-form-title" class="reminder-title">Custom action</p>
                 <div class="reminder-form">
                   <label
                     for="custom-action-trigger-input"
@@ -855,17 +853,16 @@
                       />
                     </div>
                   </div>
-                  <label class="reminder-label-gray" style="margin-top: 12px"
+                  <label class="reminder-label-gray custom-action-steps-label"
                     >Cortana will...</label
                   >
                   <div id="action-sequence-list"></div>
                   <button
                     id="add-action-to-sequence-btn"
                     type="button"
-                    class="settings-button"
-                    style="margin-top: 5px"
+                    class="settings-button custom-action-add-step-btn"
                   >
-                    Add Step
+                    Add step
                   </button>
                   <p id="action-sequence-warning" class="setting-warning"></p>
                   <div class="reminder-actions">
@@ -910,6 +907,39 @@
               <button id="update-copy" type="button" hidden>Copy update link</button>
             </div>
             <p id="update-hint" role="status" hidden></p>
+          </div>
+        </section>
+        <section id="confirm-alert" role="alertdialog" aria-labelledby="confirm-alert-title" aria-describedby="confirm-alert-label" hidden>
+          <span class="warning-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <path d="M12 3 2.5 20h19L12 3Z"/>
+              <path d="M12 9.5v5M12 17.5h.01"/>
+            </svg>
+          </span>
+          <div class="alert-content">
+            <p id="confirm-alert-title"></p>
+            <p id="confirm-alert-label"></p>
+            <div class="alert-actions">
+              <button id="confirm-ok-btn" type="button"></button>
+              <button id="confirm-cancel-btn" type="button">Cancel</button>
+            </div>
+          </div>
+        </section>
+        <section id="unsaved-alert" role="alertdialog" aria-labelledby="unsaved-alert-title" aria-describedby="unsaved-alert-label" hidden>
+          <span class="warning-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <path d="M12 3 2.5 20h19L12 3Z"/>
+              <path d="M12 9.5v5M12 17.5h.01"/>
+            </svg>
+          </span>
+          <div class="alert-content">
+            <p id="unsaved-alert-title">Unsaved changes</p>
+            <p id="unsaved-alert-label">Save your Google account sync changes before leaving?</p>
+            <div class="alert-actions">
+              <button id="unsaved-save-btn" type="button">Save</button>
+              <button id="unsaved-discard-btn" type="button">Discard</button>
+              <button id="unsaved-cancel-btn" type="button">Cancel</button>
+            </div>
           </div>
         </section>
         <section id="cortana-alert" aria-label="Cortana alert" hidden>
