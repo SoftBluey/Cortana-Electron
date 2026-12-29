@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, clipboard } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const presentationArgument = process.argv.find(value => value.startsWith('--cortana-presentation='));
@@ -16,7 +16,6 @@ if (resources) {
 const api = { assetRoot, presentation, translations, platform: process.platform,
  decodeAnimation: (filename, maxHeight = 400) => { if (typeof filename !== 'string' || !/^[\w -]+\.gif$/i.test(filename)) throw new Error('Invalid animation asset'); if (!Number.isInteger(maxHeight) || maxHeight < 1 || maxHeight > 822) throw new Error('Invalid animation size'); return ipcRenderer.invoke('decode-animation', filename, maxHeight); },
  fileUrl: filename => pathToFileURL(filename).href,
- copyDiagnostics: value => { if (typeof value !== 'string' || value.length > 100000) throw new Error('Invalid diagnostic text'); clipboard.writeText(value); },
 };
 api.actOnAlert = request => ipcRenderer.invoke('act-on-alert', request);
 api.alertChimeFinished = id => ipcRenderer.send('alert-chime-finished', id);
@@ -72,6 +71,7 @@ api.setSettings = (...args) => ipcRenderer.invoke('set-settings',...args);
 api.setStartup = (...args) => ipcRenderer.invoke('set-startup',...args);
 api.showOpenDialog = (...args) => ipcRenderer.invoke('show-open-dialog',...args);
 api.speechDiagnostics = (...args) => ipcRenderer.invoke('speech-diagnostics',...args);
+api.copySpeechDiagnostics = () => ipcRenderer.invoke('copy-speech-diagnostics');
 api.startTimer = (...args) => ipcRenderer.invoke('start-timer',...args);
 api.synthesizeEdgeTts = (...args) => ipcRenderer.invoke('synthesize-edge-tts',...args);
 api.synthesizeWindowsTts = request => ipcRenderer.invoke('synthesize-windows-tts', request);

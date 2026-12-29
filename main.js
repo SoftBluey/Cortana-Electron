@@ -2,6 +2,7 @@ const path = require("path");
 const {
   app,
   BrowserWindow,
+  clipboard,
   screen,
   ipcMain,
   shell,
@@ -1963,15 +1964,44 @@ function registerIpcHandlers() {
       return { success: true };
     } catch (error) { return { success: false, error: localize('Could not save your Notebook on this computer. Your changes are still here; check the data folder and try again.') }; }
   });
-  ipcMain.handle('speech-diagnostics', async () => ({ environment: await speechEnvironment(),
-    audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
-      execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
-        app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
-      { windowsHide: true, timeout: 15000, maxBuffer: 32768 }, (error, stdout) => {
-        try { resolve(error ? { error: error.message } : JSON.parse(stdout)); }
-        catch (_) { resolve({ error: 'Audio defaults could not be read.' }); }
-      });
-    }), capabilities: speech?.capabilities(), headsetButton: headsetButton?.status() ?? null, events: diagnosticEvents, logPath: diagnosticsFile }));
+  async function collectSpeechDiagnostics() {
+    const model = speechModelFor(CortanaI18n.current()) || ENGLISH_MODEL;
+    return {
+      environment: await speechEnvironment(),
+      audioDefaults: isLinux ? await linux.audioDefaults() : await new Promise(resolve => {
+        execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
+          app.isPackaged ? path.join(process.resourcesPath, 'speech.ps1') : path.join(__dirname, 'speech.ps1'), '-Inventory'],
+        { windowsHide: true, timeout: 15000, maxBuffer: 32768 }, (error, stdout) => {
+          try { resolve(error ? { error: error.message } : JSON.parse(stdout)); }
+          catch (_) { resolve({ error: 'Audio defaults could not be read.' }); }
+        });
+      }),
+      capabilities: speech?.capabilities(),
+      localSpeech: {
+        language: CortanaI18n.current(),
+        recognitionEngine: settings.recognitionEngine,
+        recognitionMode: settings.recognitionMode,
+        modelId: model.id,
+        modelAvailable: modelAvailable(speechModelDirectory(model), model.files),
+        wakeModelAvailable: modelAvailable(wakeModelDirectory(app.isPackaged, process.resourcesPath), WAKE_FILES),
+        hasCustomInputDevice: Boolean(settings.speechInputDeviceId),
+      },
+      headsetButton: headsetButton?.status() ?? null,
+      events: diagnosticEvents,
+      logPath: diagnosticsFile,
+    };
+  }
+  ipcMain.handle('speech-diagnostics', async () => collectSpeechDiagnostics());
+  ipcMain.handle('copy-speech-diagnostics', async (event) => {
+    if (!trustedSender(event)) return { success: false, error: localize('Diagnostics can only be copied from Cortana.') };
+    try {
+      const text = JSON.stringify(await collectSpeechDiagnostics(), null, 2);
+      await clipboard.writeText(text);
+      return { success: true, bytes: Buffer.byteLength(text, 'utf8') };
+    } catch (_) {
+      return { success: false, error: localize('Could not copy speech diagnostics. Try again.') };
+    }
+  });
   ipcMain.handle('headset-rfcomm-setup', async (event, action) => {
     if (!trustedSender(event)) return { success: false, error: localize('Setup failed.') };
     const confirm = async (message, detail, button) => (await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender) || undefined, {
@@ -2768,11 +2798,11 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
     } catch { return { success: false }; }
   });
 
-  ipcMain.handle('copy-update-release', () => {
+  ipcMain.handle('copy-update-release', async () => {
     const url = updater.releaseUrl;
     if (!url) return false;
-    require('electron').clipboard.writeText(url);
-    return true;
+    try { await clipboard.writeText(url); return true; }
+    catch { return false; }
   });
 
   ipcMain.handle("eva-voice-status", async () => {
