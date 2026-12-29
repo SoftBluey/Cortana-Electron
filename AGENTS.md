@@ -66,6 +66,7 @@ for a feature. Keep platform limitations current in the README.
 | `speech.ps1`, `media.ps1` | Read-only audio endpoint inventory and default playback-device volume/mute control. Recognition runs through the local worker or WinRT. |
 | `synthesize-speech.ps1` | Renders an installed Windows voice to a temporary WAV for playback through a selected speaker. |
 | `assets/` | Original GIF illustrations, icons and audio cues used by development and packaged builds. Treat these as source assets. |
+| `website/` | Static site for `cortana.blueysoft.com` (homepage, `/privacy`, `/terms`). Excluded from Electron installers (`!website/**` in `package.json`) and auto-deployed from `main`. |
 | `build/installer.nsh` | NSIS hook for the installed launch target and the managed Start Menu shortcut during upgrades. |
 | `package.json`, `package-lock.json`, `winapp.yaml`, `Package.appxmanifest` | Runtime/dependencies, Electron Builder packaging and Windows binding/identity inputs. |
 | `test/`, `scripts/` | Node unit/regression tests, syntax checks, real Electron workflow checks, packaging prerequisites and optional native diagnostics. |
@@ -362,9 +363,16 @@ current when the work directly affects them. Keep a record of build provenance
 and distribute matching project source and applicable source or relinking
 companions with the release packages.
 
-When settings or online integrations change, check PRIVACY.md against the
-data actually sent, its destination and defaults. Preserve the packaged
-privacy notice.
+When settings or online integrations change, check PRIVACY.md and
+`website/privacy/index.html` against the data actually sent, its destination and
+defaults. Preserve the packaged privacy notice.
+
+Keep `website/` current during releases and major feature changes: although the
+homepage fetches the latest release tag and Windows Setup link from GitHub
+automatically, routinely verify and update any fallback versioning, feature
+descriptions, platform support, screenshots, or legal/privacy copy on
+`website/` whenever anything becomes outdated. Keep `website/` excluded from
+packaged Electron builds.
 
 Begin legal or licensing audits only when explicitly requested. Report newly
 discovered material concerns to the maintainer and keep existing uncertainties

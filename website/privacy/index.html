@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Cortana Electron</title>
+  <meta name="description" content="Privacy Policy for Cortana Electron, including local-first data storage, optional online features, and Google/Microsoft account linking disclosures." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <img class="brand-orb" src="/assets/cortana-ring-crimson.png" alt="" aria-hidden="true" />
+        <span>Cortana Electron</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Home</a>
+        <a href="/privacy" aria-current="page">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://github.com/SoftBluey/Cortana-Electron" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="prose">
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: December 28, 2026 · Applies to Cortana Electron and cortana.blueysoft.com</p>
+
+    <div class="callout">
+      <strong>Local-first by design:</strong> Cortana Electron runs directly on your computer. BlueySoft does not operate a backend server that collects, stores, sells, or shares your personal data, voice recordings, Notebook entries, calendar events, tasks, or account tokens.
+    </div>
+
+    <h2>1. Data Stored Locally on Your Computer</h2>
+    <p>
+      Your preferences, Notebook profile, notes, tasks, named lists, collections, reminders, timers, custom actions, and local speech diagnostics are stored in Electron’s application data folder on your PC. Built-in assistant commands, timers, reminders, and local speech recognition work without signing in to any account.
+    </p>
+    <ul>
+      <li><strong>Local speech (default on x64):</strong> Microphone audio is processed locally on your device using sherpa-onnx. Audio and transcripts are never uploaded by local speech recognition.</li>
+      <li><strong>Eva on Windows &amp; Windows Clock:</strong> Bundled US English Eva recordings and local SAPI synthesis run offline without registering a system voice. Optional Windows Clock integration uses local UI Automation on your PC.</li>
+      <li><strong>Diagnostics:</strong> Speech diagnostics copied via Settings are designed to omit recognized speech transcripts and API keys.</li>
+    </ul>
+
+    <h2>2. Optional Online Features</h2>
+    <p>Certain optional features contact third-party services directly from your computer when you use them:</p>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>Data Sent &amp; Destination</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Spoken replies (Edge TTS)</td>
+          <td>Reply text and selected voice options are sent to Microsoft Edge speech synthesis unless you switch to offline Windows/System voices.</td>
+        </tr>
+        <tr>
+          <td>Search &amp; Suggestions</td>
+          <td>Embedded search queries go to DuckDuckGo; unfinished search suggestions can go to Google; browser searches go to your selected search engine.</td>
+        </tr>
+        <tr>
+          <td>Weather, Air Quality, Wikipedia &amp; File Search</td>
+          <td>Requested city name/coordinates go to Open-Meteo; article lookups go to Wikipedia. Optional Everything file search connects only to localhost on your PC.</td>
+        </tr>
+        <tr>
+          <td>Now Playing (Music)</td>
+          <td>Reads local media session info from your computer. On Linux, if a player supplies an HTTPS album art URL, displaying the artwork contacts that host.</td>
+        </tr>
+        <tr>
+          <td>Optional AI Replies</td>
+          <td>Off by default. When enabled, queries and your configured system prompt go only to the OpenAI-compatible or local endpoint you configure.</td>
+        </tr>
+        <tr>
+          <td>Updates &amp; Language Models</td>
+          <td>Update checks contact GitHub Releases. Optional non-English speech models are downloaded only when you explicitly click download (from Hugging Face and GitHub).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Optional Connected Accounts (Google &amp; Microsoft)</h2>
+    <p>
+      Cortana Electron offers completely optional, opt-in sign-in for Google and Microsoft accounts inside <strong>About me</strong>. You can ignore account linking entirely and use Cortana Electron offline/locally. Before signing in, you choose exactly which capabilities to enable, and Cortana Electron requests only the scopes needed for the options you select:
+    </p>
+    <ul>
+      <li><strong>Profile display:</strong> Basic profile name and avatar (<code>openid</code>, <code>profile</code> for Google; <code>User.Read</code> for Microsoft) to show your first name and profile icon in the About me sidebar button.</li>
+      <li><strong>Calendar sync:</strong> Read and create calendar events (<code>https://www.googleapis.com/auth/calendar.events</code> for Google; <code>Calendars.ReadWrite</code> for Microsoft) for agenda questions, My day, and calendar conditions.</li>
+      <li><strong>Tasks &amp; Reminders sync:</strong> Read and update tasks/lists (<code>https://www.googleapis.com/auth/tasks</code> for Google; <code>Tasks.ReadWrite</code> for Microsoft) to sync Notebook tasks and lists.</li>
+      <li><strong>Cloud settings backup:</strong> Store an allowlisted backup of portable Cortana Electron preferences inside your own private app-only folder (<code>https://www.googleapis.com/auth/drive.appdata</code> on Google Drive; <code>Files.ReadWrite.AppFolder</code> on OneDrive). Cortana Electron cannot view or access other files in your Drive or OneDrive, and API keys or device-specific IDs are never included in cloud backups.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Google API Services User Data Policy (Limited Use):</strong> Cortana Electron’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is accessed solely to provide user-requested assistant features on your device, is never transferred to BlueySoft or third-party servers, is never used for advertising, and is never used to train generalized AI or machine learning models.
+    </div>
+
+    <h2>4. Token Security, Retention &amp; Revoking Access</h2>
+    <ul>
+      <li><strong>Storage:</strong> OAuth access and refresh tokens are encrypted locally on your computer using your operating system’s native credential encryption (Electron <code>safeStorage</code> / Windows DPAPI / Linux Secret Service) and are never written in plaintext or sent to BlueySoft.</li>
+      <li><strong>Retention:</strong> Cached profile metadata and tokens remain on your PC only while you stay signed in.</li>
+      <li><strong>Disconnecting &amp; Deletion:</strong> Click <strong>Sign out</strong> in Cortana Electron’s <strong>About me</strong> page at any time to clear stored tokens and cached profile images locally. You can also revoke Cortana Electron’s access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Permissions</a> or <a href="https://account.live.com/consent/Manage" target="_blank" rel="noopener">Microsoft Account Permissions</a>.</li>
+    </ul>
+
+    <h2>5. This Website (cortana.blueysoft.com)</h2>
+    <p>
+      This static website does not use advertising trackers, cookies, or analytics scripts. When your browser loads the homepage, it may make a direct public request to the GitHub API to display the latest release version and download link. Traffic is routed through Cloudflare for HTTPS delivery.
+    </p>
+
+    <h2>6. Contact</h2>
+    <p>
+      For privacy questions, data concerns, or intellectual property inquiries, email <a href="mailto:support@blueysoft.com">support@blueysoft.com</a>, open an issue on <a href="https://github.com/SoftBluey/Cortana-Electron/issues" target="_blank" rel="noopener">GitHub</a>, or reach BlueySoft privately through the <a href="https://discord.gg/PenwDkZNtb" target="_blank" rel="noopener">DobiNet community Discord</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Cortana Electron · GPL-3.0 · BlueySoft</span>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="https://github.com/SoftBluey/Cortana-Electron" target="_blank" rel="noopener">GitHub</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
