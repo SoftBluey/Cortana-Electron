@@ -78,7 +78,6 @@ const appRoot = window.cortana.assetRoot;
 
 const cortanaIcon = path.join(appRoot, 'cortana.png');
 const searchIconPng = path.join(appRoot, 'search.png');
-const settingsIconPng = path.join(appRoot, 'settings.png');
 const closeIconPng = path.join(appRoot, 'Close.png');
 const bingPng = path.join(appRoot, 'bing.png');
 const documentPng = path.join(appRoot, 'document.png');
@@ -1340,10 +1339,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     reminderCancelBtn = document.getElementById('reminder-cancel-btn');
 
     settingsContainer = document.getElementById('settings-container');
-    for (const toggle of settingsContainer.querySelectorAll('.toggle-switch')) {
+    for (const toggle of document.querySelectorAll('.toggle-switch')) {
         toggle.dataset.on = localize('On');
         toggle.dataset.off = localize('Off');
-        toggle.querySelector('input').setAttribute('role', 'switch');
+        toggle.querySelector('input')?.setAttribute('role', 'switch');
     }
     settingsBtn = document.getElementById('settings-btn');
     settingsBackBtn = document.getElementById('settings-back-btn');
@@ -1439,7 +1438,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     aiModelItem = document.getElementById('ai-model-item');
     aiApiUrlItem = document.getElementById('ai-api-url-item');
 
-    document.getElementById('settings-btn-icon').src = settingsIconPng;
     document.getElementById('close-btn-icon').src = closeIconPng;
     searchIcon.src = cortanaIcon;
 
@@ -1607,7 +1605,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         ++assistantRequestGeneration;
         setAlertListening(true);
         firstRun?.suspend();
-        document.getElementById('speech-feedback').hidden = true;
+        void hideAlertPanel(document.getElementById('speech-feedback'));
         cancelSpeechOutput();
         clearTimeout(finishSpeakingTimeout);
         finishSpeakingTimeout = null;
@@ -1681,7 +1679,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const query = speechFinal.trim();
         if (query && (document.body.classList.contains('slim-mode') || wakeExpansion)) {
             resultsDisplay.replaceChildren();
-            webLinkContainer.style.display = 'none';
+            hideWebLink();
             if (!await expandWakeWindow() || generation !== speechUiGeneration ||
                 requestGeneration !== assistantRequestGeneration) return;
         }
@@ -1795,13 +1793,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('speech-feedback-message').textContent = localAdvice[error?.code] || (/timed out|no speech|without a final utterance/i.test(message || '')
             ? localize("I couldn't hear a complete request. Try again or type your question.")
             : localize('Speech recognition is unavailable right now. Try again or type your question.'));
-        document.getElementById('speech-feedback').hidden = false;
-        document.getElementById('speech-feedback').dataset.settingsTarget = downloadable ? 'local-speech-model-status' : 'recognition-mode-select';
+        const speechFeedback = document.getElementById('speech-feedback');
+        speechFeedback.dataset.settingsTarget = downloadable ? 'local-speech-model-status' : 'recognition-mode-select';
+        showAlertPanel(speechFeedback);
     });
-    document.getElementById('speech-feedback-dismiss').onclick = () => { document.getElementById('speech-feedback').hidden = true; };
+    document.getElementById('speech-feedback-dismiss').onclick = () => { void hideAlertPanel(document.getElementById('speech-feedback')); };
     document.getElementById('speech-feedback-settings').onclick = async () => {
-        const target = document.getElementById('speech-feedback').dataset.settingsTarget || 'recognition-mode-select';
-        document.getElementById('speech-feedback').hidden = true;
+        const speechFeedback = document.getElementById('speech-feedback');
+        const target = speechFeedback.dataset.settingsTarget || 'recognition-mode-select';
+        void hideAlertPanel(speechFeedback, true);
         await showSettingsUI();
         document.getElementById(target).scrollIntoView({ block: 'center' });
         document.getElementById(target).focus();
@@ -2196,8 +2196,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (initialGreeting.isConnected && !isBusy && animationContainer.className === 'idle' && greetingPreferences() !== initialGreetingPreferences)
         renderHomeGreeting(initialGreeting);
 
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     searchBar.disabled = false;
     searchBar.placeholder = localize('Type here to search');
     isBusy = false;
@@ -2556,13 +2555,13 @@ async function loadApplicationIcon(icon, name) {
 
 function getIconChar(type) {
     switch (type) {
-        case 'cortana': return '\uD83D\uDD0D';
-        case 'app': return '\u25A3';
+        case 'cortana': return '\uE721';
+        case 'app': return '\uE74C';
         case 'folder': return '\uE8D5';
         case 'setting': return '\uE713';
-        case 'file': return '\uD83D\uDCC4';
-        case 'web': return '\uD83C\uDF10';
-        default: return '\u25CF';
+        case 'file': return '\uE7C3';
+        case 'web': return '\uE774';
+        default: return '\uE73B';
     }
 }
 
@@ -3156,6 +3155,7 @@ async function showSettingsUI() {
 }
 
 function closeSettings(silent = false, { switching = false, immediate = silent } = {}) {
+    resolvePendingConfirm(false);
     if (!settingsContainer.classList.contains('visible')) {
         if (immediate) hidePane(settingsContainer, true);
         return;
@@ -3498,8 +3498,7 @@ function testCustomAction(item) {
     isBusy = true;
     setStateActive();
     clearTimeout(blurCleanupTimer);
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     resultsDisplay.innerHTML = '';
     playCue(requestSound);
     void runCustomAction(item);
@@ -3535,7 +3534,7 @@ function renderCustomActions() {
         visibleItems.forEach(({ item, index }) => {
             const isDisabled = item.enabled === false;
             const itemContainer = document.createElement('div');
-            itemContainer.className = 'custom-action-list-item fade-in-item' + (isDisabled ? ' is-disabled' : '');
+            itemContainer.className = 'custom-action-list-item' + (isDisabled ? ' is-disabled' : '');
 
             const textContainer = document.createElement('div');
             textContainer.className = 'custom-action-text-container';
@@ -3548,35 +3547,26 @@ function renderCustomActions() {
             triggerSpan.textContent = item.trigger;
             headerLine.appendChild(triggerSpan);
 
+            const summaryParts = [item.actions.map(describeActionStep).join(' → ')];
             if (Array.isArray(item.aliases) && item.aliases.length > 0) {
-                const aliasBadge = document.createElement('span');
-                aliasBadge.className = 'custom-action-badge';
-                aliasBadge.textContent = `+${item.aliases.length}`;
-                aliasBadge.title = item.aliases.join(', ');
-                headerLine.appendChild(aliasBadge);
+                summaryParts.push(plural('+{count} alias', '+{count} aliases', item.aliases.length));
             }
             if (item.matchMode === 'exact') {
-                const exactBadge = document.createElement('span');
-                exactBadge.className = 'custom-action-badge';
-                exactBadge.textContent = localize('Exact');
-                headerLine.appendChild(exactBadge);
+                summaryParts.push(localize('Exact match'));
             }
             if (item.condition) {
-                const condBadge = document.createElement('span');
-                condBadge.className = 'custom-action-badge';
-                condBadge.textContent = localize('If');
-                headerLine.appendChild(condBadge);
+                summaryParts.push(localize('Conditional'));
             }
             if (isDisabled) {
-                const disabledBadge = document.createElement('span');
-                disabledBadge.className = 'custom-action-badge';
-                disabledBadge.textContent = localize('Off');
-                headerLine.appendChild(disabledBadge);
+                summaryParts.push(localize('Off'));
             }
 
             const summarySpan = document.createElement('span');
             summarySpan.className = 'custom-action-summary';
-            summarySpan.textContent = item.actions.map(describeActionStep).join(' → ');
+            summarySpan.textContent = summaryParts.join(' · ');
+            if (Array.isArray(item.aliases) && item.aliases.length > 0) {
+                summarySpan.title = item.aliases.join(', ');
+            }
 
             const actionsContainer = document.createElement('div');
             actionsContainer.className = 'custom-action-item-actions';
@@ -3681,7 +3671,7 @@ function showCustomActionForm(options = {}) {
 
     if (data) {
         editingActionIndex = index;
-        if (customActionFormTitle) customActionFormTitle.textContent = localize('Edit Custom Action');
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('Edit custom action');
         customActionTriggerInput.value = data.trigger || '';
         if (customActionAliasesInput) customActionAliasesInput.value = Array.isArray(data.aliases) ? data.aliases.join(', ') : '';
         if (customActionMatchMode) customActionMatchMode.value = data.matchMode === 'exact' ? 'exact' : 'phrase';
@@ -3690,7 +3680,7 @@ function showCustomActionForm(options = {}) {
         renderActionSequenceUI(data.actions || []);
     } else {
         editingActionIndex = null;
-        if (customActionFormTitle) customActionFormTitle.textContent = localize('New Custom Action');
+        if (customActionFormTitle) customActionFormTitle.textContent = localize('New custom action');
         customActionTriggerInput.value = '';
         if (customActionAliasesInput) customActionAliasesInput.value = '';
         if (customActionMatchMode) customActionMatchMode.value = 'phrase';
@@ -3698,6 +3688,7 @@ function showCustomActionForm(options = {}) {
         applyConditionToForm(null, '');
         renderActionSequenceUI([{ type: 'speak', value: '' }]);
     }
+    contentMotion(customActionFormContainer);
     validateAndApplyActionFormState();
     customActionTriggerInput.focus();
 }
@@ -3928,12 +3919,15 @@ function onResetThemeColors() {
 }
 
 async function onResetAllSettings() {
-    const confirmation = confirm(
-        localize('Reset settings, reminders and custom actions?') + '\n\n' +
-        (isLinux ? localize('This resets settings and startup, removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.') :
-            localize('This restores settings to their defaults (including Start with Windows), removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.')) + '\n\n' +
-        (isLinux ? localize('This cannot be undone.') : localize('Your notes, tasks, About me details and installed Windows voices will be kept. This cannot be undone.'))
-    );
+    const confirmation = await showConfirmAlert({
+        title: localize('Reset settings, reminders and custom actions?'),
+        message: (isLinux
+            ? localize('This resets settings and startup, removes all reminders and custom actions, and restarts Cortana. Saved timers and your Notebook are kept.')
+            : localize('This restores settings to their defaults, removes all reminders and custom actions, and restarts Cortana. Saved timers, your Notebook and installed voices are kept.'))
+            + ' ' + localize('This cannot be undone.'),
+        confirmLabel: localize('Reset'),
+        danger: true,
+    });
     if (!confirmation) return;
     resetAllBtn.disabled = true;
     const result = await ipcRenderer.invoke('reset-all-settings').catch(() => ({ success: false, error: localize('Could not complete the reset. Try again.') }));
@@ -4303,7 +4297,7 @@ function cancelSpeechOutput({ keepReplyHold = false } = {}) {
 async function speak(text, onSpeechEndCallback, evaPrompt) {
     cancelSpeechOutput({ keepReplyHold: true });
     const feedback = document.getElementById('speech-feedback');
-    if (feedback.dataset.settingsTarget === 'tts-engine-select') feedback.hidden = true;
+    if (feedback.dataset.settingsTarget === 'tts-engine-select') void hideAlertPanel(feedback, true);
     const generation = outputGeneration;
     let completed = false;
     const finish = (played = false) => {
@@ -4381,7 +4375,7 @@ function showSpeechOutputError(message) {
     const feedback = document.getElementById('speech-feedback');
     feedback.dataset.settingsTarget = 'tts-engine-select';
     document.getElementById('speech-feedback-message').textContent = message;
-    feedback.hidden = false;
+    showAlertPanel(feedback);
 }
 
 async function speakSystem(text, finish, generation = outputGeneration, evaPrompt) {
@@ -4562,8 +4556,7 @@ function setStateIdle({ refreshGreeting = false } = {}) {
         }
     }
     
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
 
     searchBar.disabled = false;
     searchBar.placeholder = localize('Type here to search');
@@ -4597,7 +4590,7 @@ function getSearchUrl(query) {
 async function performWebSearch(query) {
     const generation = ++assistantRequestGeneration;
     if (!navigator.onLine) {
-        displayAndSpeak(localize('Web search needs an internet connection. You can still open apps and folders, calculate, set reminders and timers, and use your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
+        displayAndSpeak(localize('I need an internet connection to search the web. You can still open apps, set reminders and timers, or check your Notebook.'), onActionFinished, { evaPrompt: 'offline' });
         return;
     }
     searchResultsActive = true;
@@ -4686,6 +4679,14 @@ function hideSearchResults() {
     setStateIdle();
 }
 
+function hideWebLink() {
+    if (!webLinkContainer) return;
+    webLinkContainer.classList.remove('visible');
+    webLinkContainer.style.display = '';
+    webLinkContainer.style.opacity = '';
+    webLinkContainer.style.animation = '';
+}
+
 function showWebLink() {
     const webLinkSpan = webLink.querySelector('span');
 
@@ -4706,12 +4707,12 @@ function showWebLink() {
         webLinkSpan.textContent = localize('See more results on {engine}', { engine: 'Ecosia' });
     }
 
-
-    webLinkContainer.style.display = 'block';
-    setTimeout(() => {
-        webLinkContainer.style.animation = 'fadeIn 0.5s forwards';
-        webLinkContainer.style.opacity = '1';
-    }, 200);
+    webLinkContainer.style.display = '';
+    webLinkContainer.style.opacity = '';
+    webLinkContainer.style.animation = '';
+    webLinkContainer.classList.remove('visible');
+    void webLinkContainer.offsetWidth;
+    webLinkContainer.classList.add('visible');
 }
 
 function isNonEmptyString(value) {
@@ -5186,6 +5187,7 @@ function showReminderUI(options = {}) {
     setStateActive();
     anim.goToState(AnimationState.IDLE);
     reminderContainer.classList.add('visible');
+    contentMotion(reminderContainer);
 
     reminderTextInput.value = initialText;
     reminderTimeInput.value = initialTime;
@@ -5696,7 +5698,7 @@ async function handleListCommand(query) {
     renderTodos();
     displayAndSpeak(result.message,onActionFinished,{},!result.success);
     if(result.listId) {
-      const button=document.createElement('button');button.className='settings-button';button.textContent=localize('Open list');button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
+      const button=document.createElement('button');button.className='choice-button neutral';button.textContent=localize('Open list');button.onclick=()=>openNotebook('todos');resultsDisplay.append(button);
     }
 }
 async function handleCollectionCommand(query) {
@@ -5708,7 +5710,7 @@ async function handleCollectionCommand(query) {
     renderCollections();
     displayAndSpeak(result.message, onActionFinished, {}, !result.success);
     if (result.collectionId || command.action === 'open') {
-        const button = document.createElement('button'); button.className = 'settings-button'; button.textContent = result.collectionId ? localize('Open collection') : localize('Open collections');
+        const button = document.createElement('button'); button.className = 'choice-button neutral'; button.textContent = result.collectionId ? localize('Open collection') : localize('Open collections');
         button.onclick = () => openNotebook('collections'); resultsDisplay.append(button);
     }
 }
@@ -5863,7 +5865,7 @@ const priorityCommands = [
                 return;
             }
             if (request?.unsupportedPeriod) {
-                displayAndSpeak(localize("I can check the weather for now, tonight, tomorrow, this weekend or a day in the coming week, but not for past days, a time of day, a range of days or further ahead. Try “weather tomorrow” or “weather in Chicago on Friday”."), onActionFinished, {}, false);
+                displayAndSpeak(localize("I can check the weather up to a week ahead. Try “weather tomorrow” or “weather in Chicago on Friday”."), onActionFinished, {}, false);
                 return;
             }
             const location = request?.location === null ? notebookData.profile?.weatherCity?.trim() : request?.location;
@@ -6807,8 +6809,7 @@ let assistantRequestGeneration = 0;
 function processQuery(query) {
     if (handleAlertQuery(query)) return;
     ++assistantRequestGeneration;
-    webLinkContainer.style.display = 'none';
-    webLinkContainer.style.opacity = '0';
+    hideWebLink();
     resultsDisplay.innerHTML = '';
     const customAction = CortanaCustomActions.matchCustomAction(customActions, query);
     if (customAction && customAction.actions.length > 0) {
@@ -7149,12 +7150,8 @@ function createActionItemUI(action, index, isLastItem) {
 
     if (action.type === 'run_command') {
         const runCommandWarning = document.createElement('span');
-        runCommandWarning.className = 'run-command-warning';
-        runCommandWarning.style.color = '#e8a838';
-        runCommandWarning.style.fontSize = '11px';
-        runCommandWarning.style.display = 'block';
-        runCommandWarning.style.marginTop = '2px';
-        runCommandWarning.textContent = '⚠ ' + localize('This command will run with your user account permissions.');
+        runCommandWarning.className = 'action-step-warning';
+        runCommandWarning.textContent = localize('This command will run with your user account permissions.');
         body.appendChild(runCommandWarning);
     }
 
@@ -7336,7 +7333,7 @@ async function actOnAlert(command) {
         }
     } catch (_) {
         if (activeAlert?.id === id) {
-            error.textContent = localize('Cortana could not update this alert. Try again.');
+            error.textContent = localize("I couldn't update this alert. Try again.");
             error.hidden = false;
         }
     } finally {
@@ -7392,7 +7389,7 @@ function validateAndApplyActionFormState() {
             if (check.valid && step.type === 'cortana_command' && typeof matchBuiltIn === 'function') {
                 const { matchedSkill, matchedCommand } = matchBuiltIn(step.value);
                 if (!matchedSkill && !matchedCommand) {
-                    hintText = localize("Cortana doesn't recognize this built-in command yet. Try phrasing like \"mute\" or \"set timer for 25 minutes\".");
+                    hintText = localize("I don't recognize this built-in command yet. Try phrasing like “mute” or “set timer for 25 minutes”.");
                 }
             }
             hintEl.textContent = hintText;
@@ -7930,6 +7927,7 @@ function openNotebook(page = 'overview') {
     clearTimeout(blurCleanupTimer);
 }
 function closeNotebook({ immediate = false, switching = false } = {}) {
+    resolvePendingConfirm(false);
     ++collectionView;
     const sidebar = document.getElementById('notebook-sidebar');
     if (!sidebar || !sidebar.classList.contains('visible')) {
@@ -7955,6 +7953,41 @@ function closeNotebook({ immediate = false, switching = false } = {}) {
     refreshVisualActivity();
     if (!switching && firstRunNeeded) void openFirstRun({ resume: true });
 }
+let pendingConfirmResolve = null;
+let pendingConfirmFocus = null;
+
+function resolvePendingConfirm(accepted = false, immediate = false) {
+    const resolve = pendingConfirmResolve;
+    if (!resolve) return;
+    pendingConfirmResolve = null;
+    const focusTarget = pendingConfirmFocus;
+    pendingConfirmFocus = null;
+    const alertEl = document.getElementById('confirm-alert');
+    if (alertEl) void hideAlertPanel(alertEl, immediate);
+    if (focusTarget && focusTarget.isConnected && !focusTarget.closest('[inert]')) {
+        focusTarget.focus({ preventScroll: true });
+    }
+    resolve(Boolean(accepted));
+}
+
+function showConfirmAlert({ title, message, confirmLabel, danger = false }) {
+    resolvePendingConfirm(false, true);
+    const alertEl = document.getElementById('confirm-alert');
+    if (!alertEl) return Promise.resolve(false);
+    document.getElementById('confirm-alert-title').textContent = title;
+    document.getElementById('confirm-alert-label').textContent = message;
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+    okBtn.textContent = confirmLabel || localize('OK');
+    okBtn.classList.toggle('danger', Boolean(danger));
+    pendingConfirmFocus = document.activeElement;
+    showAlertPanel(alertEl);
+    cancelBtn.focus({ preventScroll: true });
+    return new Promise(resolve => {
+        pendingConfirmResolve = resolve;
+    });
+}
+
 async function setupNotebookAndSystemControls() {
     notebookData = await ipcRenderer.invoke('get-notebook');
     notebookData.profile = { name: '', home: '', work: '', weatherCity: '', ...notebookData.profile };
@@ -8018,11 +8051,13 @@ async function setupNotebookAndSystemControls() {
     const tabs = [...document.querySelectorAll('.notebook-tabs button')];
     for (const tab of tabs) {
         tab.onclick = () => {
+            const changed = tab.getAttribute('aria-selected') !== 'true';
             for (const item of tabs) {
                 item.setAttribute('aria-selected', String(item === tab));
                 item.tabIndex = item === tab ? 0 : -1;
                 document.getElementById(item.getAttribute('aria-controls')).hidden = item !== tab;
             }
+            if (changed) contentMotion(document.getElementById(tab.getAttribute('aria-controls')));
         };
         tab.onkeydown = event => {
             if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
@@ -8073,7 +8108,7 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('notebook-list-select').onchange=event=>{selectedListId=event.target.value;renderTodos();};
     document.getElementById('list-form').onsubmit=async event=>{event.preventDefault();const input=document.getElementById('list-name');const result=CortanaLists.apply(notebookData,{action:'create',name:input.value},()=>crypto.randomUUID());if(result.success){selectedListId=result.listId;input.value='';renderTodos();await persistNotebook();}else document.getElementById('notebook-save-status').textContent=result.message;};
-    document.getElementById('delete-list').onclick=()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!confirm(plural('Delete your {name} list and its {count} item?', 'Delete your {name} list and its {count} items?', list.items.length, { name: list.name })))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
+    document.getElementById('delete-list').onclick=async()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!await showConfirmAlert({title:localize('Delete list?'),message:plural('Delete your {name} list and its {count} item?','Delete your {name} list and its {count} items?',list.items.length,{name:list.name}),confirmLabel:localize('Delete'),danger:true}))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
     const notes = document.getElementById('notebook-notes-text'); notes.value = notebookData.notes;
     notes.oninput = () => { notebookData.notes = notes.value; persistNotebook(); };
     for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => { selectedCollectionId = null; selectNotebookPage(tab.dataset.page); };
@@ -8123,7 +8158,12 @@ async function setupNotebookAndSystemControls() {
     };
     document.getElementById('delete-collection').onclick = async () => {
         const collection = notebookData.collections?.find(entry => entry.id === selectedCollectionId);
-        if (!collection || !confirm(plural('Delete your {name} collection and its {count} item?', 'Delete your {name} collection and its {count} items?', collection.items.length, { name: collection.name }))) return;
+        if (!collection || !await showConfirmAlert({
+            title: localize('Delete collection?'),
+            message: plural('Delete your {name} collection and its {count} item?', 'Delete your {name} collection and its {count} items?', collection.items.length, { name: collection.name }),
+            confirmLabel: localize('Delete'),
+            danger: true,
+        })) return;
         if (await editCollection((current, data) => {
             data.collections = data.collections.filter(item => item !== current);
             return { success: true, changed: true };
@@ -8144,9 +8184,13 @@ async function setupNotebookAndSystemControls() {
             showSavedToast();
         } else { const message = localize('Could not save your weather city. Your entry is still here; try again.'); settingSaveErrors.set('weatherCity', message); showSettingsError(message); }
     };
+    document.getElementById('confirm-ok-btn').onclick = () => resolvePendingConfirm(true);
+    document.getElementById('confirm-cancel-btn').onclick = () => resolvePendingConfirm(false);
     document.getElementById('notebook-add-reminder').onclick = () => { closeNotebook(); showReminderUI(); };
     document.addEventListener('keydown', event => {
         const sidebar = document.getElementById('notebook-sidebar');
+        const confirmAlert = document.getElementById('confirm-alert');
+        if (confirmAlert && !confirmAlert.hidden && event.key === 'Escape') { event.preventDefault(); resolvePendingConfirm(false); return; }
         if (event.key === 'Escape' && document.getElementById('cortana-navigation').classList.contains('expanded')) { event.preventDefault(); collapseNavigation(); return; }
         if (settingsContainer.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); customActionFormContainer.classList.contains('visible') ? hideCustomActionForm() : closeSettings(); return; }
         if (sidebar.classList.contains('visible') && event.key === 'Escape') { event.preventDefault(); notebookBack(); }
@@ -8167,9 +8211,20 @@ async function setupNotebookAndSystemControls() {
     }
     setupAssistantShortcutCapture();
     document.getElementById('copy-speech-diagnostics').onclick = async () => {
-        const data = await ipcRenderer.invoke('speech-diagnostics');
-        window.cortana.copyDiagnostics(JSON.stringify(data, null, 2));
-        document.getElementById('speech-diagnostics-status').textContent = localize('Copied environment, speech stages and error codes. No API keys or recognized speech are included.');
+        const button = document.getElementById('copy-speech-diagnostics');
+        const status = document.getElementById('speech-diagnostics-status');
+        button.disabled = true;
+        status.textContent = localize('Copying speech diagnostics...');
+        try {
+            const result = await ipcRenderer.invoke('copy-speech-diagnostics');
+            status.textContent = result?.success
+                ? localize('Copied environment, speech stages and error codes. No API keys or recognized speech are included.')
+                : (result?.error || localize('Could not copy speech diagnostics. Try again.'));
+        } catch (_) {
+            status.textContent = localize('Could not copy speech diagnostics. Try again.');
+        } finally {
+            button.disabled = false;
+        }
     };
     document.getElementById('recognition-mode-select').onchange = async event => {
         const generation = ++speechSettingsRevision;

@@ -659,7 +659,9 @@ app.whenReady().then(async () => {
           const visible = !feedback.hidden && feedback.textContent.includes('Speech recognition is unavailable') && !feedback.textContent.includes(message) && rectangle.height > 50 &&
             rectangle.top >= 0 && rectangle.bottom <= innerHeight && rectangle.left >= container.left && rectangle.right <= container.right + 1 && feedback.scrollWidth <= feedback.clientWidth;
           document.getElementById('speech-feedback-dismiss').click();
-          const dismissed = feedback.hidden;
+          const exiting = feedback.inert && (feedback.hidden || feedback.classList.contains('alert-exiting'));
+          await new Promise(resolve => setTimeout(resolve, 250));
+          const dismissed = exiting && feedback.hidden;
           feedback.hidden = false; document.getElementById('speech-feedback-settings').click();
           for(let i=0; i<60 && document.activeElement.id !== 'recognition-mode-select'; i++)
             await new Promise(resolve=>setTimeout(resolve,50));

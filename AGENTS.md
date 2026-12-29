@@ -170,6 +170,26 @@ extending them. Do not point persistence tests at someone's normal profile.
   from replacement; corrupt settings require a successful backup before recovery
   writes. Failed reminder edits/deletions must retain their previous schedule,
   and failed saves must leave user drafts available to retry.
+
+### UI, motion and copy standards
+
+- Reuse existing Windows 10 (1607) controls and tokens instead of inventing one-off
+  widgets: `.toggle-switch` (with `role="switch"`, `data-on`/`data-off`, and
+  `.slider`) for boolean settings, unified flat `0px` `<select>` elements using
+  `--select-arrow-svg`, flat `#1a1a1a`/`#343434` buttons, `#171717` for dark panes
+  (reserving `#000` for the orb stage), Segoe MDL2 / Cortana Icons instead of
+  color emoji or CJK symbols, and `#confirm-alert` instead of `window.confirm()`.
+  Keep styles in `style.css` rather than inline `style="..."` patches.
+- Route pane and overlay transitions through `contentMotion()` and bottom banners
+  through `showAlertPanel()` / `hideAlertPanel()`. Never tear down and recreate
+  interactive controls (`replaceChildren()` / `innerHTML`) on toggle or filter
+  changes — patch state in place so CSS transitions and keyboard focus survive.
+- Avoid badge soup, translucent card chrome, and driver/library jargon in primary
+  UI. Keep Settings hints concise (one sentence focused on user impact) and tuck
+  advanced hardware setup behind collapsed `<details>`. Use Sentence case and US
+  English for UI labels, first person (“I/me”) in conversational replies and
+  onboarding, and regenerate `locales/en.json` with `node scripts/extract-strings.cjs`
+  (plus sync `locales/*.json`) whenever user-facing strings change.
 - Keep old Notebook Tasks/profile fields and saved preferences compatible.
   First-run completion is a versioned migration marker, not just a boolean.
   Finish/skip must survive restarts and preference resets. Do not tie showing the
@@ -195,7 +215,9 @@ The main process owns privileged operations. Keep `nodeIntegration: false`,
 `contextIsolation: true`, the Content Security Policy and navigation restrictions.
 The window currently uses `sandbox: false`; do not describe it as fully sandboxed.
 Expose only named capabilities through `preload.js` and update `lib/ui-bridge.js`
-alongside them. Validate inputs in the main process as well as the UI. Treat web,
+alongside them. Electron 45 only exposes `clipboard` in the main process, so do
+not import `clipboard` in `preload.js`; write to the clipboard through a
+validated IPC handler in `main.js`. Validate inputs in the main process as well as the UI. Treat web,
 AI and search content as untrusted text; preserve URL/path/command validation and
 do not expose a generic IPC or shell execution bridge to remote content.
 

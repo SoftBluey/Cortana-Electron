@@ -19,7 +19,7 @@ function fixture() {
     executeAssistantSkill: ({context}) => calls.push(['skill', context.location || context.expression || context.kind]),
     executeActionSequence: save('custom'), customActions: [], performWebSearch: save('web'),
     isLinux: true, useWindowsClock: true, handleAlertQuery: () => false, assistantRequestGeneration: 0, aiEnabled: false,
-    webLinkContainer: {style:{}}, resultsDisplay: {}, isBusy: false,
+    webLinkContainer: {style:{}}, hideWebLink() {}, resultsDisplay: {}, isBusy: false,
   });
   vm.runInContext([
     between('function matchCalculation(', 'async function executeAssistantSkill('),
