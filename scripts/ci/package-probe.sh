@@ -12,18 +12,26 @@ for ((i=0; i<100; i++)); do
   sleep .1
 done
 export DISPLAY=":$(cat "$XDG_RUNTIME_DIR/display")"
+wait_pactl() {
+  local i
+  for ((i=0; i<100; i++)); do
+    if "$@" 2>/dev/null; then return 0; fi
+    sleep .1
+  done
+  "$@"
+}
 if command -v pulseaudio >/dev/null; then
   pulseaudio -n --daemonize=yes --exit-idle-time=-1 --load=module-native-protocol-unix
 else
   pipewire >"$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
   wireplumber >"$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
   pipewire-pulse >"$XDG_RUNTIME_DIR/pulse.log" 2>&1 &
-  for ((i=0; i<100; i++)); do pactl info >/dev/null 2>&1 && break; sleep .1; done
+  wait_pactl pactl info >/dev/null
 fi
-pactl load-module module-null-sink sink_name=cortana_ci
-pactl set-default-sink cortana_ci
-pactl load-module module-remap-source master=cortana_ci.monitor source_name=cortana_virtual_mic
-pactl set-default-source cortana_virtual_mic
+wait_pactl pactl load-module module-null-sink sink_name=cortana_ci
+wait_pactl pactl set-default-sink cortana_ci
+wait_pactl pactl load-module module-remap-source master=cortana_ci.monitor source_name=cortana_virtual_mic
+wait_pactl pactl set-default-source cortana_virtual_mic
 probe() {
   local label=$1 backend=$2
   shift 2
