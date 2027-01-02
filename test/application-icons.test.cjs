@@ -20,7 +20,10 @@ test('app icons accept indexed names only and share pending lookups until the ne
   assert.equal(icons.get(apps, 'Editor'), pending);
   assert.equal(await pending, 'image');
   assert.equal(requests, 1);
-  icons.clear();
+  icons.prune(new Set(['editor.lnk']));
+  assert.equal(await icons.get(apps, 'Editor'), 'image');
+  assert.equal(requests, 1);
+  icons.prune(new Set(['other.lnk']));
   assert.equal(await icons.get(apps, 'Editor'), null);
   assert.equal(requests, 2);
 });

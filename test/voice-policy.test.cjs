@@ -49,8 +49,10 @@ test('outside English the shipped default voices follow the app language; chosen
   try {
     assert.equal(resolveVoice(voices, 'Microsoft Zira'), voices[2]);
     assert.equal(resolveVoice(voices, voices[0].name), voices[2]);
+    assert.equal(resolveVoice(voices, 'Microsoft Eva Mobile'), voices[2]);
     assert.equal(resolveVoice(voices, 'Microsoft David'), voices[1]);
     assert.equal(languageVoice(voices.slice(0, 2), 'Microsoft Zira'), null);
+    assert.equal(languageVoice(voices.slice(0, 2), 'Microsoft Eva Mobile'), null);
     assert.equal(edgeVoice('en-US-JennyNeural'), 'de-DE-TanjaNeural');
     assert.equal(edgeVoice('en-GB-RyanNeural'), 'en-GB-RyanNeural');
   } finally { CortanaI18n.use({}, 'en'); }

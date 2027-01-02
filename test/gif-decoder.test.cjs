@@ -41,3 +41,14 @@ test('disposing the worker rejects a pending decode instead of leaving it hung',
   const rejected = assert.rejects(pending, /closed/);
   await loader.dispose(); await rejected;
 });
+test('idle animation worker reclaims memory and respawns cleanly on next decode', async () => {
+  const loader = createAnimationLoader({ idleMs: 40 });
+  try {
+    const first = await loader.decode(asset('circle_static.gif'), 200);
+    assert.equal(first.frames.length, 1);
+    await new Promise(resolve => setTimeout(resolve, 90));
+    const second = await loader.decode(asset('circle_static.gif'), 200);
+    assert.equal(second.frames.length, 1);
+    assert.equal(Buffer.compare(first.frames[0].data, second.frames[0].data), 0);
+  } finally { await loader.dispose(); }
+});

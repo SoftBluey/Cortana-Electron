@@ -621,6 +621,7 @@ body:not(.slim-mode) #app-container:has(.mic-btn.listening) #listening-greeting 
     align-items: flex-start;
     min-height: var(--field-size);
     position: relative;
+    z-index: 2;
 }
 
 #search-icon {
@@ -1900,10 +1901,24 @@ body.movable-mode #drag-bar {
 }
 
 #reminder-time-input { font-size: 16px; min-width: 0; }
+.alert-overlay-stack {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    padding-top: 24px;
+    overflow: hidden;
+    pointer-events: none;
+}
 #confirm-alert, #update-alert, #cortana-alert, #cortana-alert-confirmation, #speech-feedback {
-    border-top: 1px solid #383838;
+    pointer-events: auto;
+    border-top: 1px solid #3c3c3c;
     background: #1c1c1c;
     color: white;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
     overflow-wrap: anywhere;
     animation: alertEntrance var(--motion-enter) var(--motion-ease) both;
 }
@@ -1913,14 +1928,17 @@ body.movable-mode #drag-bar {
     margin: 0;
 }
 #confirm-alert, #update-alert, #cortana-alert {
-    max-height: min(176px, 45vh);
-    padding: 12px 12px 8px 0;
-    overflow-y: auto;
+    max-height: calc(100vh - var(--search-height, 40px) - 48px);
+    padding: clamp(10px, 2.2vh, 16px) clamp(14px, 3.5vw, 20px) clamp(12px, 2.2vh, 16px) 0;
+    overflow: hidden;
+}
+body.slim-mode :is(#confirm-alert, #update-alert, #cortana-alert, #speech-feedback) {
+    max-height: calc(100vh - var(--search-height, 40px));
 }
 #cortana-alert-confirmation {
     align-items: center;
-    min-height: 36px;
-    padding-right: 12px;
+    min-height: 40px;
+    padding: 8px 16px 8px 0;
     font-size: 13px;
 }
 @keyframes alertEntrance {
@@ -1947,45 +1965,87 @@ body:is(.slim-mode, .first-run-visible) #update-alert,
 .warning-icon { text-align: center; padding-top: 2px; color: #e8a838; }
 :root:not(.linux) .warning-icon::before { content: "\E7BA"; font: 21px/1 var(--cortana-icon-font); }
 :root:not(.linux) .warning-icon svg { display: none; }
-#update-alert { max-height: min(208px, 45vh); }
 #update-hint { margin-top: 6px; font-size: 13px; }
 .alert-clock {
-    padding-top: 4px;
+    padding-top: 3px;
     text-align: center;
     font: 20px/1 var(--cortana-icon-font), 'Segoe UI Symbol';
     color: var(--primary-color);
 }
 #cortana-alert-confirmation .alert-clock { padding: 0; font-size: 16px; }
+.alert-content { min-width: 0; }
 .alert-content p { margin: 0; }
-#confirm-alert-title, #update-title, #cortana-alert-title { color: var(--text-color); font: 350 20px/1.2 var(--cortana-text-font); }
+#confirm-alert-title, #update-title, #cortana-alert-title { color: var(--text-color); font: 400 clamp(16px, 3vh, 20px)/1.25 var(--cortana-text-font); }
 .linux #confirm-alert-title, .linux #update-title, .linux #cortana-alert-title, .linux .alert-actions button { font-family: var(--cortana-text-font); }
-#confirm-alert-label, #update-label, #cortana-alert-label { margin-top: 4px; font-size: 14px; line-height: 1.3; }
+#confirm-alert-label, #update-label, #cortana-alert-label { margin-top: clamp(4px, 0.9vh, 6px); font-size: clamp(12.5px, 2.2vh, 14px); line-height: 1.38; }
 #cortana-alert-queue { margin-top: 4px; color: #bcbcbc; font-size: 12px; }
-.alert-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.alert-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(8px, 1.8vh, 12px); }
 .alert-actions button {
     min-height: 32px;
     padding: 4px 14px;
-    border: 0;
+    border: 2px solid transparent;
+    border-radius: 0;
     background: #343434;
     color: inherit;
-    font: 13px var(--cortana-text-font);
+    font: 14px/1.3 var(--cortana-text-font);
     cursor: pointer;
-    transition: background-color 120ms linear;
+    transition: background-color 120ms linear, border-color 120ms linear;
     -webkit-app-region: no-drag;
 }
 .alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open) { background: var(--primary-color); color: var(--primary-text-color); }
 .alert-actions #confirm-ok-btn.danger { background: #c0392b; color: white; }
-.alert-actions button:hover { background: #464646; }
-.alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open):hover { background: color-mix(in srgb, var(--primary-color), white 15%); }
-.alert-actions #confirm-ok-btn.danger:hover { background: #e74c3c; }
-.alert-actions button:active, .alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open):active { background: #505050; }
+.alert-actions button:hover { background: #343434; border-color: rgba(255, 255, 255, 0.45); }
+.alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open):hover { background: color-mix(in srgb, var(--primary-color), white 12%); border-color: rgba(255, 255, 255, 0.45); }
+.alert-actions #confirm-ok-btn.danger:hover { background: #e74c3c; border-color: rgba(255, 255, 255, 0.45); }
+.alert-actions button:active, .alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open):active { background: #505050; border-color: transparent; }
+.alert-actions #confirm-ok-btn.danger:active { background: #a93226; border-color: transparent; }
 .alert-actions :is(#alert-dismiss, #update-install, #confirm-ok-btn, .linux #update-open):focus-visible { outline-color: var(--primary-text-color); }
 .alert-actions button:disabled { opacity: .6; cursor: default; }
 #cortana-alert-error { margin-top: 8px; font-size: 13px; }
-#speech-feedback { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 2px solid var(--primary-color); background: #242424; color: white; font-size: 13px; line-height: 1.5; max-height: 180px; overflow-y: auto; }
+#speech-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: clamp(10px, 2vh, 14px) clamp(14px, 3.5vw, 20px);
+    border-top: 2px solid var(--primary-color);
+    background: #1f1f1f;
+    color: white;
+    font-size: clamp(12.5px, 2.1vh, 13.5px);
+    line-height: 1.45;
+    max-height: calc(100vh - var(--search-height, 40px) - 48px);
+    overflow: hidden;
+}
 #speech-feedback-message { flex: 1 1 100%; overflow-wrap: anywhere; }
-#speech-feedback button { background: #333; border: 1px solid #777; color: white; padding: 5px 8px; cursor: pointer; }
-#speech-feedback-dismiss { margin-left: auto; font-family: var(--cortana-icon-font); }
+#speech-feedback button {
+    min-height: 32px;
+    padding: 4px 12px;
+    background: #343434;
+    border: 2px solid transparent;
+    border-radius: 0;
+    color: white;
+    font: 13px var(--cortana-text-font);
+    cursor: pointer;
+    transition: background-color 120ms linear, border-color 120ms linear;
+}
+#speech-feedback button:hover { background: #343434; border-color: rgba(255, 255, 255, 0.45); }
+#speech-feedback button:active { background: #505050; border-color: transparent; }
+#speech-feedback #speech-feedback-dismiss { min-width: 32px; padding: 4px 8px; margin-left: auto; font-family: var(--cortana-icon-font); font-size: 13px; }
+
+/* Compact fallback when an alert's text would otherwise exceed a short window. */
+:is(#confirm-alert, #update-alert, #cortana-alert).alert-compact { padding: 8px 12px 10px 0; }
+#speech-feedback.alert-compact { padding: 8px 12px; gap: 6px; font-size: 12.5px; line-height: 1.35; }
+.alert-compact :is(#confirm-alert-title, #update-title, #cortana-alert-title) { font-size: 15px; line-height: 1.2; }
+.alert-compact :is(#confirm-alert-label, #update-label, #cortana-alert-label) { margin-top: 3px; font-size: 12.5px; line-height: 1.3; }
+.alert-compact .alert-actions { margin-top: 6px; gap: 6px; }
+.alert-compact .alert-actions button,
+#speech-feedback.alert-compact button { min-height: 28px; padding: 3px 10px; font-size: 13px; }
+.alert-clamped :is(#confirm-alert-label, #update-label, #cortana-alert-label, #speech-feedback-message) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--alert-body-lines, 4);
+    overflow: hidden;
+}
 /* Classic Cortana Notebook, sharing the existing flat Windows controls. */
 [hidden] { display: none !important; }
 button:focus-visible, [role="button"]:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
@@ -2175,6 +2235,120 @@ body.movable-mode #app-container.wake-expanding {
 .setting-hint { font-size: 12px; color: #a2a2a2; line-height: 1.5; margin: 4px 0 12px; }
 .settings-content .setting-item.setting-column > textarea.settings-text-input { flex: 0 0 auto; width: 100%; min-height: 96px; }
 #settings-save-error { margin: 8px 16px; }
+
+/* Windows 10 1607 Cortana Settings pane typography, spacing, and flat UWP controls. */
+#settings-container .settings-header { height: 48px; }
+#settings-back-btn { height: 48px; line-height: 48px; }
+#settings-container .settings-header h1 { font-size: 20px; font-weight: 400; }
+#custom-action-form-container { top: 48px; height: calc(100% - 48px); }
+#settings-container .settings-section h2 {
+    color: #ffffff;
+    font: 600 15px/20px var(--cortana-text-font);
+    margin: 24px 0 4px;
+}
+#settings-container .settings-section:first-child h2 { margin-top: 8px; }
+#settings-container .settings-section :is(.setting-hint, .setting-warning) {
+    color: #a2a2a2;
+    font: 13px/18px var(--cortana-text-font);
+    margin: 6px 0 12px;
+}
+#settings-container .settings-content .setting-item { padding: 10px 0 4px; }
+#settings-container .settings-content .setting-item:has(> .toggle-switch, > input[type=color]) {
+    gap: 7px;
+    padding: 12px 0 4px;
+}
+#settings-container .settings-content select {
+    border: 2px solid #888;
+    padding: 4px 30px 5px 10px;
+    min-height: 32px;
+    font-size: 14px;
+}
+#settings-container .settings-content .settings-text-input {
+    border: 2px solid #888;
+    padding: 4px 10px 5px;
+    min-height: 32px;
+    font-size: 14px;
+}
+#settings-container .settings-content textarea.settings-text-input {
+    padding: 6px 10px;
+    min-height: 96px;
+}
+#settings-container .settings-content select:hover,
+#settings-container .settings-content .settings-text-input:hover {
+    background-color: #242424;
+    border-color: #aaa;
+}
+#settings-container .settings-content select:focus,
+#settings-container .settings-content .settings-text-input:focus {
+    border-color: var(--primary-color);
+}
+#settings-container .settings-button {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 5px 14px;
+    background-color: #343434;
+    border: 2px solid transparent;
+    color: white;
+    font-size: 14px;
+    line-height: 1.35;
+    margin-top: 10px;
+    border-radius: 0;
+}
+#settings-container .settings-button:hover {
+    background-color: #343434;
+    border-color: rgba(255, 255, 255, 0.45);
+}
+#settings-container .settings-button:active {
+    background-color: #505050;
+    border-color: transparent;
+}
+#settings-container .settings-button.danger {
+    background-color: #c0392b;
+    border-color: transparent;
+}
+#settings-container .settings-button.danger:hover {
+    background-color: #e74c3c;
+    border-color: rgba(255, 255, 255, 0.45);
+}
+#settings-container .settings-button.danger:active {
+    background-color: #a93226;
+    border-color: transparent;
+}
+#settings-container :is(#install-update, .linux #update-button) {
+    background-color: var(--primary-color);
+    color: var(--primary-text-color);
+    border-color: transparent;
+}
+#settings-container :is(#install-update, .linux #update-button):hover {
+    background-color: var(--primary-color);
+    border-color: rgba(255, 255, 255, 0.45);
+    filter: brightness(1.08);
+}
+#settings-container :is(.eva-voice-actions, .speech-model-location-actions, .assistant-shortcut-buttons) .settings-button {
+    margin: 0;
+    min-height: 32px;
+}
+#settings-container .sound-setting-container .metro-style-button {
+    min-height: 32px;
+    padding: 4px 12px;
+    background-color: #343434;
+    border: 2px solid transparent;
+}
+#settings-container .sound-setting-container .metro-style-button:hover {
+    background-color: #343434;
+    border-color: rgba(255, 255, 255, 0.45);
+}
+#settings-container .sound-setting-container .metro-style-button:active {
+    background-color: #505050;
+    border-color: transparent;
+}
+@media not (forced-colors: active) {
+    :is(#settings-container, #first-run-panel) .slider:before { background: #ccc; }
+    :is(#settings-container, #first-run-panel) .toggle-switch:hover input:enabled:not(:checked) + .slider:before { background: white; }
+    :is(#settings-container, #first-run-panel) input:checked + .slider:before { background: var(--primary-text-color); }
+}
 #reminder-save-error:not([hidden]), #notebook-reminder-error:not([hidden]), #settings-save-error:not([hidden]) { display: block; }
 #notebook-reminder-error, #reminder-save-error { border-bottom: 0; }
 
@@ -2231,18 +2405,21 @@ body.first-run-visible #close-btn { z-index:40; }
 .first-run-card canvas { width:100%; max-width:266px; height:auto; aspect-ratio:298 / 204; display:block; margin:0 auto 14px; }
 .first-run-card p, #first-run-personal p { font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
 .first-run-card p { padding:0 12px; }
-#first-run-panel .first-run-example { margin-top:8px; color:#aaa; font-size:13px; line-height:1.5; }
+#first-run-panel .first-run-example { margin-top:6px; color:#a2a2a2; font-size:13px; line-height:18px; }
 #first-run-personal { padding:20px 16px; }
 .first-run-introduction { margin-bottom:20px; }
 #first-run-personal label { display:block; font-size:15px; margin:16px 0 6px; }
-#first-run-personal input { width:100%; border:1px solid #888; border-radius:0; padding:8px; background:#171717; color:white; font-size:15px; }
+#first-run-personal input { width:100%; border:2px solid #888; border-radius:0; min-height:32px; padding:4px 10px 5px; background:#171717; color:white; font-size:14px; outline:none; }
+#first-run-personal input:hover { background:#242424; border-color:#aaa; }
 .first-run-voice { border-top:1px solid #333; margin-top:24px; padding-top:16px; }
 .first-run-voice canvas { display:block; max-width:100%; width:240px; height:auto; aspect-ratio:320 / 174; margin:0 auto 16px; }
-.first-run-actions { flex:0 0 auto; display:flex; gap:4px; padding:10px 12px; background:#171717; border-top:1px solid #333; }
-.first-run-actions button { flex:1; min-width:0; height:34px; border:1px solid #555; border-radius:0; background:#1a1a1a; color:white; font-size:15px; cursor:pointer; }
-#first-run-next { background:var(--primary-color); color:var(--first-run-button-text, white); border-color:var(--primary-color); }
-.first-run-actions button:hover { background:#2e2e2e; }
-#first-run-next:hover { background:var(--primary-color); filter:brightness(1.12); }
+.first-run-actions { flex:0 0 auto; display:flex; gap:8px; padding:10px 12px; background:#171717; border-top:1px solid #333; }
+.first-run-actions button { flex:1; min-width:0; height:34px; border:2px solid transparent; border-radius:0; background:#343434; color:white; font-size:14px; cursor:pointer; transition:border-color 120ms linear; }
+#first-run-next { background:var(--primary-color); color:var(--first-run-button-text, white); border-color:transparent; }
+.first-run-actions button:hover { background:#343434; border-color:rgba(255, 255, 255, 0.45); }
+.first-run-actions button:active { background:#505050; border-color:transparent; }
+#first-run-next:hover { background:var(--primary-color); border-color:rgba(255, 255, 255, 0.45); filter:brightness(1.08); }
+#first-run-next:active { background:var(--primary-color); border-color:transparent; filter:brightness(0.95); }
 #first-run-panel :focus-visible { outline:2px solid var(--text-color); outline-offset:-2px; }
 #first-run-personal input:focus { border-color:var(--primary-color); }
 .first-run-actions button:disabled { opacity:.5; cursor:default; }
@@ -2309,13 +2486,33 @@ body.slim-mode #music-note { display:none; }
 .track-controls button:disabled { opacity:.5; }
 
 .tour-options { padding: 16px 18px; font-size: 15px; }
-.tour-options .setting-item { flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 0 2px; }
+.tour-options .setting-item { flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px 0 4px; }
 .tour-options .setting-item > label:first-child { line-height: 20px; }
 .tour-options > label { display: block; margin: 8px 0 6px; }
-.tour-options p { color: #ccc; font-size: 14px; line-height: 1.45; margin: 6px 0 18px; }
-.tour-options select { width: 100%; margin-bottom: 4px; }
-.tour-options button { background: #1a1a1a; color: white; padding: 6px 12px; border: 1px solid #555; border-radius: 0; font: inherit; width: 100%; margin-bottom: 6px; cursor: pointer; }
-.tour-options button:hover { background: #2e2e2e; }
+#tour-voice-picker { margin-top: 10px; }
+#tour-voice-picker > label { display: block; margin: 0 0 6px; }
+.tour-options p { color: #a2a2a2; font-size: 13px; line-height: 18px; margin: 6px 0 16px; }
+.tour-options #tour-answer { color: white; font-size: 14px; line-height: 1.45; }
+.tour-options #tour-answer:empty { display: none; }
+.tour-options select { width: 100%; margin-bottom: 4px; border: 2px solid #888; padding: 4px 30px 5px 10px; min-height: 32px; font-size: 14px; }
+.tour-options select:hover { background-color: #242424; border-color: #aaa; }
+.tour-options button {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 5px 14px;
+    margin: 0 8px 8px 0;
+    background: #343434;
+    color: white;
+    border: 2px solid transparent;
+    border-radius: 0;
+    font: 14px/1.35 var(--cortana-text-font);
+    cursor: pointer;
+    transition: background-color 120ms linear, border-color 120ms linear;
+}
+.tour-options button:hover { background: #343434; border-color: rgba(255, 255, 255, 0.45); }
+.tour-options button:active { background: #505050; border-color: transparent; }
 #tour-answer:not(:empty) { color: var(--text-color); font-size: 17px; }
 
 .item-reminders { font-size: 13px; margin-top: 6px; }
@@ -2425,6 +2622,13 @@ body:not(.movable-mode):not(.slim-mode) .classic-resize-handle {
     }
     #first-run-panel .first-run-actions {
         padding-inline: max(12px, calc((100% - 560px) / 2));
+    }
+    :is(#confirm-alert, #update-alert, #cortana-alert, #cortana-alert-confirmation) {
+        padding-left: max(0px, calc((100% - 640px) / 2));
+        padding-right: max(20px, calc((100% - 640px) / 2));
+    }
+    #speech-feedback {
+        padding-inline: max(16px, calc((100% - 640px) / 2));
     }
 }
 @media (min-width: 640px) {
