@@ -45,9 +45,9 @@ To verify a download, compare its SHA-256 with the entry for the same filename i
 
 **Listening.** Choose your microphone in **Settings → Voice**. Local speech works offline and keeps the audio on your computer. If you’d like to talk to Cortana hands-free, turn on **Hey Cortana**. Say her name and wait for the little listening window before you ask your question. Wake listening is off by default. If you choose Windows online dictation, Microsoft may receive your speech.
 
-**Spoken replies.** By default, Cortana sends the text of her replies to Microsoft’s Edge voice service to read aloud. If you’d rather use an offline voice like Zira, choose **Windows (offline)** under **Spoken replies**. The list depends on which voices you have installed. You can also pick a **Speaker** for replies, chimes and alerts.
+**Spoken replies.** On Windows, Cortana defaults to **Windows (offline)** with **Microsoft Eva Mobile** so spoken replies work offline out of the box (falling back to installed Windows voices like Zira if Eva isn’t present or outside English). You can switch to **Edge (online)** under **Spoken replies** (the default on Linux) if you prefer Microsoft’s Edge neural voices, which send reply text to Microsoft. You can also pick a **Speaker** for replies, chimes and alerts.
 
-**Eva on Windows.** With English selected, open **Settings → Voice → Preview Eva** to hear the time without changing your voice settings. To use Eva for replies, choose **Windows (offline)** and **Microsoft Eva Mobile**. Leave **Speech Pitch** at **1** to hear her original recordings mixed with newly spoken details. Try “What time is it?” or “Set a reminder”. Other pitches use regular Eva synthesis. The Windows build includes the English voice and recordings, so you don’t need a separate Eva installer.
+**Eva on Windows.** With English selected, Eva is selected by default on Windows and **Settings → Voice → Preview Eva** lets you test her voice at any time. Leave **Speech Pitch** at **1** to hear her original recordings mixed with newly spoken details. Try “What time is it?” or “Set a reminder”. Other pitches use regular Eva synthesis. The Windows build includes the English voice and recordings, so you don’t need a separate Eva installer.
 
 ### Make her your own
 

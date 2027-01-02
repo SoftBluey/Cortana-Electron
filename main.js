@@ -26,7 +26,6 @@ const appImage = isLinux && app.isPackaged ? require('./lib/linux').appImagePath
 const CortanaI18n = require('./lib/i18n');
 const CortanaCustomActions = require('./lib/custom-actions');
 const { isEva } = require('./lib/voice-policy');
-const { renderEva } = require('./lib/eva-audio');
 const { localize, plural } = CortanaI18n;
 // The language comes from the saved setting, or the system languages when it is 'auto'.
 const LOCALES_FOLDER = path.join(__dirname, 'locales');
@@ -100,8 +99,7 @@ const animations = require('./lib/animation-loader').createAnimationLoader();
 app.on('will-quit', () => animations.dispose());
 const fs = require("fs/promises");
 const fssync = require("fs");
-const cityTimezones = require("city-timezones");
-const { EdgeTTS } = require('./lib/edge-tts');
+let _cityTimezones = null;
 const os = require("os");
 const { SpeechController, errorDetails } = require('./lib/speech-controller');
 const localSpeechModule = require('./lib/local-speech');
@@ -178,6 +176,7 @@ async function detectBluetoothHfpInput({ inputDeviceId = '', inputLabel = '', in
         );
       });
       if (typeof result === 'boolean') {
+        if (bluetoothInputCache.size >= 64) bluetoothInputCache.delete(bluetoothInputCache.keys().next().value);
         bluetoothInputCache.set(guid, result);
         return result;
       }
@@ -189,6 +188,7 @@ let recordingAssistantShortcut = false;
 let notebook = { notes: '', todos: [], introduced: false };
 let NOTEBOOK_FILE;
 let diagnosticsFile;
+let diagnosticsSize = null;
 let diagnosticWrite = Promise.resolve();
 const diagnosticEvents = [];
 let settingsWritable = true;
@@ -223,11 +223,20 @@ function logSpeech(stage, details = {}) {
   if (diagnosticEvents.length > 100) diagnosticEvents.shift();
   if (diagnosticSmoke || process.argv.includes('--speech-debug')) console.log('[speech]', stage, details);
   if (diagnosticsFile) {
+    const line = JSON.stringify(record) + '\n';
+    const lineBytes = Buffer.byteLength(line, 'utf8');
     diagnosticWrite = diagnosticWrite.then(async () => {
       try {
-        const stat = await fs.stat(diagnosticsFile).catch(() => null);
-        if (stat?.size > 1024 * 1024) await fs.rename(diagnosticsFile, diagnosticsFile + '.previous').catch(() => {});
-        await fs.appendFile(diagnosticsFile, JSON.stringify(record) + '\n');
+        if (diagnosticsSize === null) {
+          const stat = await fs.stat(diagnosticsFile).catch(() => null);
+          diagnosticsSize = stat?.size || 0;
+        }
+        if (diagnosticsSize > 1024 * 1024) {
+          await fs.rename(diagnosticsFile, diagnosticsFile + '.previous').catch(() => {});
+          diagnosticsSize = 0;
+        }
+        await fs.appendFile(diagnosticsFile, line);
+        diagnosticsSize += lineBytes;
       } catch (error) { console.error('Could not write speech diagnostics:', error.message); }
     });
   }
@@ -357,6 +366,9 @@ let systemSuspended = false;
 let lastHiddenTime = 0;
 
 let applicationCache = new Map();
+let applicationPathSet = new Set();
+let applicationSearchIndex = [];
+let appScanInFlight = null;
 let steamRootsCache = [];
 const { isSteamGameUri, steamAppIdFromUri, scanSteamGames, findSteamGameIcon } = require('./lib/steam-apps');
 const { applicationIcons, windowsIcon, linuxIcon } = require('./lib/application-icons');
@@ -372,6 +384,10 @@ let reminders = [];
 
 let timers;
 
+const { evaPresent, loadClips, verifyModel } = require('./lib/eva-bank');
+const evaRoot = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice', 'eva');
+const defaultWindowsEva = process.platform === 'win32' && evaPresent(evaRoot);
+
 const DEFAULT_SETTINGS = {
   interfaceRelease: 8,
   firstRunComplete: false,
@@ -380,7 +396,7 @@ const DEFAULT_SETTINGS = {
   useSidebarAccent: false,
   useListeningLetters: false,
   openAtLogin: true,
-  preferredVoice: "Microsoft Zira",
+  preferredVoice: defaultWindowsEva ? "Microsoft Eva Mobile" : "Microsoft Zira",
   speakerDeviceId: "",
   speakerDeviceLabel: "",
   listeningSpeakerDeviceId: "",
@@ -401,7 +417,7 @@ const DEFAULT_SETTINGS = {
   reminderSound: "notify.wav",
   ringUntilDismissed: false,
   useWindowsClock: true,
-  ttsEngine: "edge",
+  ttsEngine: process.platform === 'win32' ? "system" : "edge",
   edgeVoice: "en-US-JennyNeural",
   timeFormat: "auto",
   weatherUnits: "metric",
@@ -473,9 +489,7 @@ function normalizeAccentColor(raw) {
   return '#' + hex.substring(0, 6);
 }
 
-const { evaPresent, loadClips, verifyModel } = require('./lib/eva-bank');
 const { createEvaHost } = require('./lib/eva-host');
-const evaRoot = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice', 'eva');
 const evaScript = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'synthesize-speech.ps1');
 const evaHost = process.platform === 'win32' ? createEvaHost({ script: evaScript }) : null;
 const evaClips = (parts, signal) => loadClips(parts, signal, path.join(evaRoot, 'recordings'));
@@ -966,8 +980,10 @@ async function loadSettings() {
   const loadedSettings = migrateFirstRunSettings(migrateInterfaceSettings(validationResult.data));
   settings = { ...restoreDefaults(), ...migrateRecognitionSettings(loadedSettings, DEFAULT_SETTINGS.recognitionEngine) };
 
-  // Ensure defaults are applied for any missing keys
-  await saveSettings();
+  // Avoid an unnecessary atomic disk write on startup when nothing changed.
+  if (JSON.stringify(settings, null, 2) !== data.replace(/\r\n/g, '\n').trim()) {
+    await saveSettings();
+  }
 }
 
 function restoreDefaults() {
@@ -1012,16 +1028,18 @@ if (gotTheLock) {
   NOTEBOOK_FILE = path.join(app.getPath('userData'), 'notebook.json');
   diagnosticsFile = path.join(app.getPath('userData'), 'speech-diagnostics.jsonl');
   speechEnvironment().then(details => logSpeech('environment', details));
-  try {
-    const saved = JSON.parse(await fs.readFile(NOTEBOOK_FILE, 'utf8'));
-    if (validNotebook(saved)) notebook = saved;
-    else { notebookWritable = false; console.error('Invalid notebook data; original file retained.'); }
-  } catch (error) { if (error.code !== 'ENOENT') { notebookWritable = false; console.error('Notebook could not be loaded; original file retained:', error.message); } }
-  
   assetsPath = app.isPackaged
     ? path.join(process.resourcesPath, "assets")
     : path.join(__dirname, "assets");
   iconPath = path.join(assetsPath, isLinux ? "cortana-linux.png" : "icon.ico");
+
+  const notebookLoad = fs.readFile(NOTEBOOK_FILE, 'utf8').then(raw => {
+    const saved = JSON.parse(raw);
+    if (validNotebook(saved)) notebook = saved;
+    else { notebookWritable = false; console.error('Invalid notebook data; original file retained.'); }
+  }).catch(error => {
+    if (error.code !== 'ENOENT') { notebookWritable = false; console.error('Notebook could not be loaded; original file retained:', error.message); }
+  });
 
   await loadSettings();
   loadTranslations();
@@ -1032,8 +1050,7 @@ if (gotTheLock) {
       offerAlert('timer', label, 'notify.wav');
       sendRendererAlert('timer-fired', { id, label, loop: settings.ringUntilDismissed });
     }});
-  await timers.load();
-  await loadReminders();
+  await Promise.all([notebookLoad, timers.load(), loadReminders()]);
 
   powerMonitor.on('resume', async () => {
     timers.resume();
@@ -1070,8 +1087,6 @@ if (gotTheLock) {
     }
   });
 
-  scanApplications();
-
   appScanInterval = setInterval(() => {
     scanApplications();
   }, 30 * 60 * 1000); // rescan every 30 minutes
@@ -1083,7 +1098,12 @@ if (gotTheLock) {
   const startupStatus = startup.reconcile(settingsWritable ? settings.openAtLogin : null);
   if (startupStatus.error) console.error('Startup registration failed:', startupStatus.error);
 
-  onlineSpeechEnabled = await checkOnlineSpeechEnabled();
+  checkOnlineSpeechEnabled().then(enabled => {
+    onlineSpeechEnabled = enabled;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('online-speech-status', { enabled: onlineSpeechEnabled });
+    }
+  }).catch(() => {});
 
   const bindingsPath = app.isPackaged ? path.join(__dirname, '.winapp', 'bindings') : '#winapp/bindings';
   speech = new SpeechController({
@@ -1301,7 +1321,7 @@ if (gotTheLock) {
     speechModelDownload?.controller.abort();
     reminders.forEach(clearReminderTimeout);
     timers?.stop();
-    if (!speech.shuttingDown) {
+    if (speech && !speech.shuttingDown) {
       event.preventDefault();
       speech.shutdown().catch(error => logSpeech('shutdown-failed', errorDetails(error)))
         .finally(async () => {
@@ -1333,6 +1353,7 @@ if (gotTheLock) {
     log: logSpeech,
   });
   createWindow();
+  setImmediate(() => { if (!app.isQuitting) void scanApplications(); });
   if (diagnosticSmoke) require('./lib/diagnostic-smoke').run({ app, window: mainWindow, speech });
 
   const hotkeyResult = registerAssistantHotkey(settings.assistantHotkey);
@@ -1451,14 +1472,14 @@ function showWindow({ wake = false } = {}) {
   }
 }
 
-async function findApplicationsIn(folder) {
-  let results = [];
+async function findApplicationsIn(folder, results = []) {
   try {
     const files = await fs.readdir(folder, { withFileTypes: true });
+    const subdirs = [];
     for (const file of files) {
       const fullPath = path.join(folder, file.name);
       if (file.isDirectory()) {
-        results = results.concat(await findApplicationsIn(fullPath));
+        subdirs.push(fullPath);
       } else if (
         file.name.toLowerCase().endsWith(".lnk") ||
         file.name.toLowerCase().endsWith(".exe")
@@ -1469,58 +1490,73 @@ async function findApplicationsIn(folder) {
         });
       }
     }
+    if (subdirs.length) {
+      await Promise.all(subdirs.map(dir => findApplicationsIn(dir, results)));
+    }
   } catch (err) {
     console.error(`Failed to read application folder: ${folder}`, err);
   }
   return results;
 }
 
-async function scanApplications() {
-  appIcons.clear();
-  if (isLinux) {
-    applicationCache = await linux.scanApplications();
-  } else {
-    applicationCache.clear();
-    const startMenuFolders = [
-      path.join(
-        "C:",
-        "ProgramData",
-        "Microsoft",
-        "Windows",
-        "Start Menu",
-        "Programs"
-      ),
-      app.getPath("appData")
-        ? path.join(
-            app.getPath("appData"),
-            "Microsoft",
-            "Windows",
-            "Start Menu",
-            "Programs"
-          )
-        : null,
-    ].filter(Boolean);
+function scanApplications() {
+  if (appScanInFlight) return appScanInFlight;
+  appScanInFlight = (async () => {
+    let nextCache;
+    if (isLinux) {
+      nextCache = await linux.scanApplications();
+    } else {
+      nextCache = new Map();
+      const startMenuFolders = [
+        path.join(
+          "C:",
+          "ProgramData",
+          "Microsoft",
+          "Windows",
+          "Start Menu",
+          "Programs"
+        ),
+        app.getPath("appData")
+          ? path.join(
+              app.getPath("appData"),
+              "Microsoft",
+              "Windows",
+              "Start Menu",
+              "Programs"
+            )
+          : null,
+      ].filter(Boolean);
 
-    for (const folder of startMenuFolders) {
-      const appsInFolder = await findApplicationsIn(folder);
-      for (const appEntry of appsInFolder) {
-        if (!applicationCache.has(appEntry.name)) {
-          applicationCache.set(appEntry.name, appEntry.path);
+      const folderResults = await Promise.all(startMenuFolders.map(folder => findApplicationsIn(folder)));
+      for (const appsInFolder of folderResults) {
+        for (const appEntry of appsInFolder) {
+          if (!nextCache.has(appEntry.name)) {
+            nextCache.set(appEntry.name, appEntry.path);
+          }
         }
       }
     }
-  }
-  try {
-    const steam = await scanSteamGames();
-    steamRootsCache = steam.roots;
-    for (const [name, uri] of steam.games.entries()) {
-      if (!applicationCache.has(name)) applicationCache.set(name, uri);
+    try {
+      const steam = await scanSteamGames();
+      steamRootsCache = steam.roots;
+      for (const [name, uri] of steam.games.entries()) {
+        if (!nextCache.has(name)) nextCache.set(name, uri);
+      }
+    } catch (err) {
+      console.warn('Steam game scan failed:', err?.message || err);
     }
-  } catch (err) {
-    console.warn('Steam game scan failed:', err?.message || err);
-  }
-  console.log(`Scanned and cached ${applicationCache.size} applications.`);
-  lastAppScanTime = Date.now();
+    applicationCache = nextCache;
+    applicationPathSet = new Set(nextCache.values());
+    applicationSearchIndex = Array.from(nextCache.entries(), ([name, appPath]) => ({
+      name,
+      lower: name.toLowerCase(),
+      path: appPath,
+    }));
+    appIcons.prune(applicationPathSet);
+    console.log(`Scanned and cached ${applicationCache.size} applications.`);
+    lastAppScanTime = Date.now();
+  })().finally(() => { appScanInFlight = null; });
+  return appScanInFlight;
 }
 
 function fetchDuckDuckGoResults(query) {
@@ -1622,8 +1658,11 @@ function parseDuckDuckGoHTML(html) {
 // Desktop entries and discovered Steam games Cortana found are launched; anything else opens with its default app.
 // Resolves to an error message, or '' on success, like shell.openPath.
 async function openDesktopPath(target, { allowSteamUri = false } = {}) {
+  const isIndexed = value => typeof applicationPathSet !== 'undefined'
+    ? applicationPathSet.has(value)
+    : [...applicationCache.values()].includes(value);
   if (isSteamGameUri(target)) {
-    const allowed = allowSteamUri || [...applicationCache.values()].includes(target);
+    const allowed = allowSteamUri || isIndexed(target);
     if (!allowed) return 'Application could not be opened.';
     try {
       await shell.openExternal(target);
@@ -1633,7 +1672,7 @@ async function openDesktopPath(target, { allowSteamUri = false } = {}) {
     }
   }
   if (isLinux && path.extname(target).toLowerCase() === '.desktop') {
-    const discovered = [...applicationCache.values()].includes(target);
+    const discovered = isIndexed(target);
     return discovered && await linux.launchApplication(target) ? '' : 'Application could not be opened.';
   }
   return shell.openPath(target);
@@ -2244,9 +2283,9 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
     const queryLower = query.toLowerCase();
     const matchingApps = [];
 
-    for (const [name, appPath] of applicationCache.entries()) {
-      if (name.toLowerCase().includes(queryLower)) {
-        matchingApps.push({ name, path: appPath });
+    for (const entry of applicationSearchIndex) {
+      if (entry.lower.includes(queryLower)) {
+        matchingApps.push({ name: entry.name, path: entry.path });
       }
     }
     return matchingApps;
@@ -2257,16 +2296,14 @@ ipcMain.handle("set-custom-actions", async (event, actions) => {
   ipcMain.handle("search-applications", async (event, query) => {
     if (typeof query !== 'string' || !query.trim() || query.length > 256) return [];
     const queryLower = query.toLowerCase();
-    const matchingAppNames = [];
+    const exact = [], prefix = [], substr = [];
 
-    for (const [name] of applicationCache.entries()) {
-      if (name.toLowerCase().includes(queryLower)) {
-        matchingAppNames.push(name);
-
-      }
+    for (const entry of applicationSearchIndex) {
+      if (entry.lower === queryLower) exact.push(entry.name);
+      else if (entry.lower.startsWith(queryLower)) prefix.push(entry.name);
+      else if (entry.lower.includes(queryLower)) substr.push(entry.name);
     }
-    const rank = name => name.toLowerCase() === queryLower ? 0 : name.toLowerCase().startsWith(queryLower) ? 1 : 2;
-    return matchingAppNames.sort((a, b) => rank(a) - rank(b)).slice(0, 6);
+    return [...exact, ...prefix, ...substr].slice(0, 6);
   });
 
   let fileQuery = 0;
@@ -2852,6 +2889,7 @@ ipcMain.handle("show-open-dialog", async (event, operation) => {
       const cityName = parts[0];
       const regionFilters = parts.slice(1).map(region => regionAliases[region.toLowerCase()] || region);
 
+      const cityTimezones = _cityTimezones || (_cityTimezones = require("city-timezones"));
       const matches = cityTimezones.lookupViaCity(cityName);
       if (!matches || matches.length === 0) {
         throw new Error(`Could not find timezone for city: ${cityInput}`);
@@ -3001,6 +3039,7 @@ ipcMain.handle('synthesize-windows-tts', async (event, request) => {
     }
     if (eva && pitch === 1) {
       try {
+        const { renderEva } = require('./lib/eva-audio');
         reply = await renderEva(text, evaPrompt, async slot => {
           try {
             return await synthesizeEvaBuffer(slot);
@@ -3076,7 +3115,8 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
         ? `${rateVal > 0 ? '+' : ''}${rateVal}%`
         : "default";
 
-      const tts = new EdgeTTS({
+      const EdgeTTSClass = typeof EdgeTTS !== 'undefined' ? EdgeTTS : require('./lib/edge-tts').EdgeTTS;
+      const tts = new EdgeTTSClass({
         voice: voice,
         lang: voice.split("-").slice(0, 2).join("-"),
         outputFormat: "audio-24khz-96kbitrate-mono-mp3",
@@ -3193,26 +3233,46 @@ ipcMain.handle("synthesize-edge-tts", async (event, { text, voice, pitch, rate }
     try {
       const ua = `Cortana/${APP_VERSION} (https://github.com/SoftBluey/Cortana-Electron)`;
       const fetchJson = (url) => new Promise((resolve, reject) => {
+        let settled = false;
+        let deadline;
+        const finish = (cb, value) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(deadline);
+          cb(value);
+        };
         const req = https.get(url, { timeout: 8000, headers: { "User-Agent": ua } }, (res) => {
           // Validate HTTP status code - follow only redirects we expect
           if (res.statusCode !== 200 && res.statusCode !== 302) {
-            reject(new Error(`HTTP ${res.statusCode}`));
+            res.resume();
+            finish(reject, new Error(`HTTP ${res.statusCode}`));
             return;
           }
           let data = "";
+          let bytes = 0;
           res.setEncoding('utf8');
-          res.on("data", (chunk) => (data += chunk));
+          res.on("data", (chunk) => {
+            bytes += Buffer.byteLength(chunk, 'utf8');
+            if (bytes > 2 * 1024 * 1024) {
+              req.destroy();
+              finish(reject, new Error("Wikipedia response too large"));
+              return;
+            }
+            data += chunk;
+          });
+          res.on("error", err => finish(reject, err));
           res.on("end", () => {
             // Do not follow redirects automatically - let the caller handle
             if (res.statusCode === 302) {
-              reject(new Error('Wikipedia redirect received - unexpected response'));
+              finish(reject, new Error('Wikipedia redirect received - unexpected response'));
               return;
             }
-            try { resolve(JSON.parse(data)); } catch(e) { reject(new Error("Invalid JSON response")); }
+            try { finish(resolve, JSON.parse(data)); } catch(e) { finish(reject, new Error("Invalid JSON response")); }
           });
         });
-        req.on("error", reject);
-        req.setTimeout(8000, () => { req.destroy(); reject(new Error("Timeout")); });
+        req.on("error", err => finish(reject, err));
+        req.setTimeout(8000, () => { req.destroy(); finish(reject, new Error("Timeout")); });
+        deadline = setTimeout(() => { req.destroy(); finish(reject, new Error("Timeout")); }, 10000);
       });
 
       const searchData = await fetchJson(

@@ -58,9 +58,13 @@
             <div class="first-run-scroll tour-options" id="tour-voice" hidden>
               <label for="tour-replies">Spoken replies</label>
               <select id="tour-replies">
+                <option value="system" data-linux="System (offline)">Windows (offline)</option>
                 <option value="edge">Microsoft Edge Neural (online)</option>
-                <option value="system">System (offline)</option>
               </select>
+              <div id="tour-voice-picker" hidden>
+                <label for="tour-voice-select">Voice</label>
+                <select id="tour-voice-select"></select>
+              </div>
               <p>Edge sends reply text to Microsoft. System voices work offline.</p>
               <div class="setting-item">
                 <label for="tour-cues">Listening sounds</label>
@@ -455,7 +459,7 @@
                     <label for="tts-engine-select">Spoken replies</label>
                     <select id="tts-engine-select">
                       <option value="system" data-linux="System (offline)">Windows (offline)</option>
-                      <option value="edge" selected>Edge (online)</option>
+                      <option value="edge">Edge (online)</option>
                     </select>
                   </div>
                   <div class="setting-item" id="edge-voice-container" style="display:none">
@@ -879,6 +883,7 @@
         <p id="search-empty" role="status" hidden>No results found.</p>
         <div id="search-panel" class="search-panel" role="listbox" aria-label="Search suggestions" inert></div></div>
       <div class="search-container">
+        <div class="alert-overlay-stack">
         <section id="update-alert" aria-labelledby="update-title" hidden>
           <span class="update-icon" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -939,6 +944,7 @@
           <button id="speech-feedback-settings" type="button">Speech settings</button>
           <button id="speech-feedback-dismiss" type="button" aria-label="Dismiss speech message">&#xE711;</button>
         </div>
+        </div>
         <div class="search-input-wrapper">
           <img id="search-icon" alt="Cortana Icon" />
           <textarea
@@ -961,11 +967,6 @@
     <script src="lib/voice-policy.js"></script>
     <script src="lib/audio-device-policy.js"></script>
     <script src="lib/command-phrases.js"></script>
-    <script src="lib/commands/es.js"></script>
-    <script src="lib/commands/de.js"></script>
-    <script src="lib/commands/fr.js"></script>
-    <script src="lib/commands/nl.js"></script>
-    <script src="lib/commands/pl.js"></script>
     <script src="lib/command-language.js"></script>
     <script src="lib/easter-eggs.js"></script>
     <script src="lib/custom-actions.js"></script>

@@ -37,7 +37,7 @@ let availableVoices = [];
 let customActions = [];
 let currentVoice = null;
 let editingActionIndex = null;
-let preferredVoiceName = "Microsoft Zira";
+let preferredVoiceName = window.cortana?.platform === 'win32' ? "Microsoft Eva Mobile" : "Microsoft Zira";
 let listeningSounds = true;
 let currentSearchEngine = "bing";
 let isMovableMode = false;
@@ -45,7 +45,7 @@ let themeColor = "#0078d7";
 let useWindowsAccent = false;
 let pitch = 1;
 let rate = 1;
-let ttsEngine = "edge";
+let ttsEngine = window.cortana?.platform === 'win32' ? "system" : "edge";
 let edgeVoice = "en-US-JennyNeural";
 let edgeVoices = [];
 let timeFormat = "auto";
@@ -129,6 +129,9 @@ function refreshVisualActivity() {
         renderer.active = active;
         if (!active) { clearTimeout(renderer.timer); renderer.timer = null; renderer._nextFrameAt = null; }
         else if (renderer.running && !renderer.timer) renderer._tick();
+        else if (renderer.frames.length && renderer._lastColor === null) {
+            renderer._renderFrame(renderer._finishing ? renderer.frames.length - 1 : renderer.currentIndex % renderer.frames.length);
+        }
     }
     firstRun?.setActivity(visible);
 }
@@ -341,6 +344,11 @@ class GifRenderer {
     this.gifWidth = 0;
     this.gifHeight = 0;
     this._imageData = null;
+    this._rgbaBuffer = null;
+    this._rgba = null;
+    this._paletteKey = null;
+    this._paletteOpaque = null;
+    this._paletteRgb = null;
   }
 
   async load(filePath, height) {
@@ -354,8 +362,14 @@ class GifRenderer {
     if (this.canvas.width !== this.gifWidth || this.canvas.height !== this.gifHeight) {
       this.canvas.width = this.gifWidth; this.canvas.height = this.gifHeight;
       this._imageData = null;
+      this._rgbaBuffer = null;
+      this._rgba = null;
     }
     this._imageData ||= this.ctx.createImageData(this.gifWidth, this.gifHeight);
+    if (this._rgbaBuffer !== this._imageData.data.buffer) {
+      this._rgbaBuffer = this._imageData.data.buffer;
+      this._rgba = new Uint32Array(this._rgbaBuffer);
+    }
     this.currentIndex = 0;
     this.loops = 0;
   }
@@ -431,26 +445,58 @@ class GifRenderer {
     const imageData = this._imageData;
     const pxData = frame.data;
     const { r, g, b } = this.themeColor;
-    const colorKey = `${r},${g},${b},${!!this.lightSurface}`;
+    const lightSurface = !!this.lightSurface;
+    const colorKey = ((r << 16) | (g << 8) | b) | (lightSurface ? 0x1000000 : 0);
     if (this._lastFrame === pxData && this._lastColor === colorKey) return;
     if (this._paletteKey !== colorKey) {
-      this._palette = new Uint32Array(256);
+      const opaque = this._paletteOpaque || (this._paletteOpaque = new Uint32Array(256));
+      const rgb = this._paletteRgb || (this._paletteRgb = new Uint32Array(256));
+      opaque[0] = 0;
+      rgb[0] = 0;
       // On white, let the page show through the softer outer ring. Cap very pale
       // accents so even a white system colour leaves a visible silhouette.
-      const scale = this.lightSurface ? Math.min(1, 145 / getLuminance(r, g, b)) : 1;
+      const scale = lightSurface ? Math.min(1, 145 / getLuminance(r, g, b)) : 1;
       for (let value = 1; value < 256; value++) {
-        const intensity = this.lightSurface ? scale : value / 255;
-        this._palette[value] = (255 << 24) | (Math.round(b * intensity) << 16) |
-          (Math.round(g * intensity) << 8) | Math.round(r * intensity);
+        const intensity = lightSurface ? scale : value / 255;
+        const colorRgb = (Math.round(b * intensity) << 16) | (Math.round(g * intensity) << 8) | Math.round(r * intensity);
+        rgb[value] = colorRgb;
+        opaque[value] = (255 << 24) | colorRgb;
       }
       this._paletteKey = colorKey;
     }
-    const rgba = new Uint32Array(imageData.data.buffer);
-    for (let i = 0; i < pxData.length; i++) {
-      const value = pxData[i];
-      const coverage = frame.alpha?.[i] ?? 255;
-      const alpha = this.lightSurface ? Math.round(coverage * value / 255) : coverage;
-      rgba[i] = value ? (this._palette[value] & 0xffffff) | (alpha << 24) : 0;
+    if (this._rgbaBuffer !== imageData.data.buffer) {
+      this._rgbaBuffer = imageData.data.buffer;
+      this._rgba = new Uint32Array(this._rgbaBuffer);
+    }
+    const rgba = this._rgba;
+    const len = pxData.length;
+    const alphaArr = frame.alpha;
+    if (!lightSurface) {
+      if (!alphaArr) {
+        const opaque = this._paletteOpaque;
+        for (let i = 0; i < len; i++) {
+          rgba[i] = opaque[pxData[i]];
+        }
+      } else {
+        const rgb = this._paletteRgb;
+        for (let i = 0; i < len; i++) {
+          const value = pxData[i];
+          rgba[i] = value ? (rgb[value] | (alphaArr[i] << 24)) : 0;
+        }
+      }
+    } else {
+      const surfaceRgb = this._paletteRgb[1];
+      if (!alphaArr) {
+        for (let i = 0; i < len; i++) {
+          const value = pxData[i];
+          rgba[i] = value ? (surfaceRgb | (value << 24)) : 0;
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          const value = pxData[i];
+          rgba[i] = value ? (surfaceRgb | (Math.round(alphaArr[i] * value / 255) << 24)) : 0;
+        }
+      }
     }
     this.ctx.putImageData(imageData, 0, 0);
     this._lastFrame = pxData;
@@ -460,6 +506,10 @@ class GifRenderer {
   setThemeColor(hex) {
     this.themeColor = parseHexColor(hex);
     if (this.frames.length > 0) {
+      if (this.active === false) {
+        this._lastColor = null;
+        return;
+      }
       this._renderFrame(this._finishing ? this.frames.length - 1 : this.currentIndex % this.frames.length);
     }
   }
@@ -1297,6 +1347,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!fromPopup) return;
         updateHint.textContent = message;
         copyButton.hidden = updateHint.hidden = false;
+        fitAlertPanel(popup);
     }
     openButton.onclick = updateButton.onclick = async function() {
         if (opening || !offeredVersion) return;
@@ -1440,8 +1491,6 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('close-btn-icon').src = closeIconPng;
     searchIcon.src = cortanaIcon;
-
-    new Image().src = drumrollSound.src;
 
     document.getElementById('close-btn').addEventListener('click', () => {
         if (document.body.classList.contains('slim-mode') || wakeExpansion) {
@@ -1912,6 +1961,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     searchEngineSelect.addEventListener('change', onSearchEngineChanged);
 
     themeColorPicker.addEventListener('input', onThemeColorChanged, false);
+    themeColorPicker.addEventListener('change', flushDebouncedSettings);
     const skinPicker = document.getElementById('orb-skin');
     skinPicker.addEventListener('change', async () => {
         const skin = skinPicker.value;
@@ -1940,7 +1990,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
     movableToggle.addEventListener('change', onMovableToggleChanged);
     pitchSlider.addEventListener('input', onPitchChanged);
+    pitchSlider.addEventListener('change', flushDebouncedSettings);
     rateSlider.addEventListener('input', onRateChanged);
+    rateSlider.addEventListener('change', flushDebouncedSettings);
     document.getElementById('speaker-select').addEventListener('change', onSpeakerChanged);
     document.getElementById('listening-speaker-select').addEventListener('change', onListeningSpeakerChanged);
     document.getElementById('refresh-speakers').addEventListener('click', refreshSpeakerDevices);
@@ -1959,14 +2011,18 @@ window.addEventListener('DOMContentLoaded', async () => {
     
     aiToggle.addEventListener('change', onAIChanged);
     openaiApiKeyInput.addEventListener('input', onOpenAIKeyChanged);
+    openaiApiKeyInput.addEventListener('change', flushDebouncedSettings);
     aiModelInput.addEventListener('input', onAIModelChanged);
+    aiModelInput.addEventListener('change', flushDebouncedSettings);
     aiApiUrlInput.addEventListener('change', onAIApiUrlChanged);
     aiSystemPromptInput.addEventListener('input', onAISystemPromptChanged);
+    aiSystemPromptInput.addEventListener('change', flushDebouncedSettings);
     aiPresetSelect.addEventListener('change', onPresetChanged);
 
     idleGreetingModeSelect.addEventListener('change', onIdleGreetingModeChanged);
     specificGreetingSelect.addEventListener('change', onSpecificIdleGreetingChanged);
     customGreetingInput.addEventListener('input', onCustomIdleGreetingChanged);
+    customGreetingInput.addEventListener('change', flushDebouncedSettings);
 
     const everythingToggle = document.getElementById('everything-toggle');
     const everythingPortInput = document.getElementById('everything-port-input');
@@ -2182,7 +2238,16 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
 
     animationContainer.className = 'idle';
-    new ResizeObserver(([entry])=>document.getElementById('app-container').style.setProperty('--search-height', `${entry.target.getBoundingClientRect().height}px`)).observe(document.querySelector('.search-container'));
+    let lastSearchHeight = '';
+    new ResizeObserver(([entry]) => {
+        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        const value = `${height}px`;
+        if (value !== lastSearchHeight) {
+            lastSearchHeight = value;
+            appContainer.style.setProperty('--search-height', value);
+            scheduleFitVisibleAlerts();
+        }
+    }).observe(document.querySelector('.search-container'));
     // Returning users can see the initial panel once its handlers are wired.
     // A fresh profile waits for the tour to be ready before its first reveal.
     if (initialPresentation.firstRunComplete === true) window.cortana.rendererReady('paint');
@@ -2250,9 +2315,7 @@ async function onSearchInput(event) {
     if (!categories.suggestions) return;
     const web = await categories.suggestions;
     if (web.length && generation === searchPanelGeneration && searchBar.value.trim() === query) {
-        const index = selectedPanelIndex, top = searchPanel.scrollTop;
-        showSearchPanel([...groups, ...web]);
-        selectedPanelIndex = index; searchPanel.scrollTop = top; updatePanelSelection();
+        appendSearchPanelGroups(web, query);
     }
 }
 
@@ -2268,23 +2331,30 @@ async function generateCategorizedResults(query, filter = '', spoken = false) {
     const lowerQuery = query.toLowerCase();
 
     const customActionItems = [];
-    for (const a of customActions) {
-        if (!a.trigger) continue;
-        const triggerLower = a.trigger.toLowerCase();
-        const matches = lowerQuery === triggerLower || new RegExp(`\\b${triggerLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lowerQuery);
-        if (matches && a.actions.length > 0) {
+    if (customActions.length > 0) {
+        const hasMatcher = typeof CortanaCustomActions !== 'undefined';
+        const matched = hasMatcher ? CortanaCustomActions.matchCustomAction(customActions, query) : null;
+        const candidates = hasMatcher ? (matched ? [matched] : []) : customActions.filter(a => {
+            if (!a || a.enabled === false || !a.trigger || !Array.isArray(a.actions) || !a.actions.length) return false;
+            const triggerLower = a.trigger.toLowerCase();
+            return lowerQuery === triggerLower || new RegExp(`\\b${triggerLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lowerQuery);
+        });
+        for (const a of candidates) {
+            if (!a.actions?.length) continue;
             customActionItems.push({
                 type: 'cortana',
                 command: true, title: a.trigger,
                 subtitle: plural('{count} action', '{count} actions', a.actions.length),
                 icon: PANEL_ICONS.cortana,
                 action: () => {
+                    ++assistantRequestGeneration;
                     lastQuery = query;
                     isBusy = true;
                     setStateActive();
                     resultsDisplay.innerHTML = '';
                     playCue(requestSound);
-                    executeActionSequence(a.actions);
+                    if (a.condition) void runCustomAction(a);
+                    else executeActionSequence(a.actions);
                 }
             });
         }
@@ -2441,8 +2511,18 @@ function webResults(webSuggestions) {
     return categories;
 }
 
+let webSuggestionsTimer = null;
 function generateWebSuggestions(query) {
-    return navigator.onLine ? ipcRenderer.invoke('search-suggestions', query).catch(()=>[]) : Promise.resolve([]);
+    if (!navigator.onLine) return Promise.resolve([]);
+    const generation = searchPanelGeneration;
+    clearTimeout(webSuggestionsTimer);
+    return new Promise(resolve => {
+        webSuggestionsTimer = setTimeout(() => {
+            webSuggestionsTimer = null;
+            if (generation !== searchPanelGeneration) { resolve([]); return; }
+            ipcRenderer.invoke('search-suggestions', query).then(resolve, () => resolve([]));
+        }, 120);
+    });
 }
 
 function showSearchPanel(categories) {
@@ -2452,80 +2532,14 @@ function showSearchPanel(categories) {
     allPanelItems = [];
     searchPanel.innerHTML = ''; searchPanel.scrollTop = 0;
 
+    const target = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : searchPanel;
     let globalIndex = 0;
     categories.forEach((cat, ci) => {
-        const group = document.createElement('div');
-        group.setAttribute('role', 'group');
-        group.setAttribute('aria-labelledby', `search-category-${ci}`);
-        const header = document.createElement('div');
-        header.className = 'search-panel-category';
-        header.id = `search-category-${ci}`;
-        header.textContent = cat.name;
-        group.appendChild(header);
-        searchPanel.appendChild(group);
-
-        cat.items.forEach((item, ii) => {
-            const el = document.createElement('div');
-            el.className = 'search-panel-item';
-            el.dataset.index = globalIndex;
-            el.dataset.type = item.type;
-            el.title = [item.title, item.subtitle].filter(Boolean).join('\n');
-            el.id = `search-item-${globalIndex}`;
-            el.setAttribute('role', 'option');
-
-            const icon = document.createElement('div');
-            icon.className = 'search-panel-item-icon';
-            icon.setAttribute('aria-hidden', 'true');
-            if (item.icon === 'cortana' || item.icon === 'web') {
-                const img = document.createElement('img');
-                img.src = searchIconPng;
-                img.style.cssText = 'width:24px;height:24px;';
-                icon.appendChild(img);
-            } else if (item.icon === 'file') {
-                const img = document.createElement('img');
-                img.src = documentPng;
-                img.style.cssText = 'width:24px;height:24px;';
-                icon.appendChild(img);
-            } else {
-                icon.textContent = getIconChar(item.icon);
-                if (item.type === 'app') loadApplicationIcon(icon, item.title);
-            }
-
-            const content = document.createElement('div');
-            content.className = 'search-panel-item-content';
-
-            const title = document.createElement('div');
-            title.className = 'search-panel-item-title';
-            title.textContent = item.title;
-
-            const subtitle = document.createElement('div');
-            subtitle.className = 'search-panel-item-subtitle';
-            subtitle.textContent = item.subtitle;
-
-            content.appendChild(title);
-            content.appendChild(subtitle);
-            el.appendChild(icon);
-            el.appendChild(content);
-
-            el.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (searchBar.value.trim() !== query) {
-                    hideSearchPanel();
-                    return;
-                }
-                clearTimeout(blurCleanupTimer);
-                hideSearchPanel();
-                clearSearchBar();
-                item.action();
-                searchIcon.src = cortanaIcon;
-            });
-
-            allPanelItems.push({ el, action: item.action });
-            group.appendChild(el);
-            globalIndex++;
-        });
+        const built = buildSearchPanelGroup(cat, ci, globalIndex, query);
+        globalIndex = built.nextIndex;
+        target.appendChild(built.group);
     });
+    if (target !== searchPanel) searchPanel.appendChild(target);
 
     if (allPanelItems.length > 0 || query) {
         document.getElementById('search-panel-viewport').inert = false;
@@ -2539,9 +2553,120 @@ function showSearchPanel(categories) {
     }
 }
 
+function buildSearchPanelGroup(cat, groupIndex, startIndex, query) {
+    const group = document.createElement('div');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-labelledby', `search-category-${groupIndex}`);
+    const header = document.createElement('div');
+    header.className = 'search-panel-category';
+    header.id = `search-category-${groupIndex}`;
+    header.textContent = cat.name;
+    group.appendChild(header);
+
+    let globalIndex = startIndex;
+    cat.items.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'search-panel-item';
+        el.dataset.index = globalIndex;
+        el.dataset.type = item.type;
+        el.title = [item.title, item.subtitle].filter(Boolean).join('\n');
+        el.id = `search-item-${globalIndex}`;
+        el.setAttribute('role', 'option');
+
+        const icon = document.createElement('div');
+        icon.className = 'search-panel-item-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        if (item.icon === 'cortana' || item.icon === 'web') {
+            const img = document.createElement('img');
+            img.src = searchIconPng;
+            img.style.cssText = 'width:24px;height:24px;';
+            icon.appendChild(img);
+        } else if (item.icon === 'file') {
+            const img = document.createElement('img');
+            img.src = documentPng;
+            img.style.cssText = 'width:24px;height:24px;';
+            icon.appendChild(img);
+        } else {
+            icon.textContent = getIconChar(item.icon);
+            if (item.type === 'app') loadApplicationIcon(icon, item.title);
+        }
+
+        const content = document.createElement('div');
+        content.className = 'search-panel-item-content';
+
+        const title = document.createElement('div');
+        title.className = 'search-panel-item-title';
+        title.textContent = item.title;
+
+        const subtitle = document.createElement('div');
+        subtitle.className = 'search-panel-item-subtitle';
+        subtitle.textContent = item.subtitle;
+
+        content.appendChild(title);
+        content.appendChild(subtitle);
+        el.appendChild(icon);
+        el.appendChild(content);
+
+        el.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (searchBar.value.trim() !== query) {
+                hideSearchPanel();
+                return;
+            }
+            clearTimeout(blurCleanupTimer);
+            hideSearchPanel();
+            clearSearchBar();
+            item.action();
+            searchIcon.src = cortanaIcon;
+        });
+
+        allPanelItems.push({ el, action: item.action });
+        group.appendChild(el);
+        globalIndex++;
+    });
+    return { group, nextIndex: globalIndex };
+}
+
+function appendSearchPanelGroups(categories, query) {
+    if (!categories.length || !searchPanel.classList.contains('visible')) return;
+    const target = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : searchPanel;
+    let groupIndex = searchPanel.children.length;
+    let globalIndex = allPanelItems.length;
+    for (const cat of categories) {
+        const built = buildSearchPanelGroup(cat, groupIndex++, globalIndex, query);
+        globalIndex = built.nextIndex;
+        target.appendChild(built.group);
+    }
+    if (target !== searchPanel) searchPanel.appendChild(target);
+    if (selectedPanelIndex < 0 && allPanelItems.length) {
+        selectedPanelIndex = 0;
+        updatePanelSelection();
+    } else {
+        for (let i = globalIndex - categories.reduce((n, c) => n + c.items.length, 0); i < allPanelItems.length; i++) {
+            allPanelItems[i].el.setAttribute('aria-selected', 'false');
+        }
+    }
+}
+
+const appIconCache = new Map();
+const APP_ICON_CACHE_MAX = 128;
+const APP_ICON_CACHE_TTL_MS = 5 * 60 * 1000;
+
 async function loadApplicationIcon(icon, name) {
     try {
-        const src = await ipcRenderer.invoke('get-application-icon', name);
+        const now = Date.now();
+        const cached = appIconCache.get(name);
+        let src;
+        if (cached && now - cached.at < APP_ICON_CACHE_TTL_MS) {
+            src = cached.src;
+        } else {
+            src = await ipcRenderer.invoke('get-application-icon', name);
+            if (appIconCache.size >= APP_ICON_CACHE_MAX) {
+                appIconCache.delete(appIconCache.keys().next().value);
+            }
+            appIconCache.set(name, { src: src || '', at: Date.now() });
+        }
         if (!src || !icon.isConnected) return;
         const image = new Image();
         image.alt = '';
@@ -3155,6 +3280,7 @@ async function showSettingsUI() {
 }
 
 function closeSettings(silent = false, { switching = false, immediate = silent } = {}) {
+    flushDebouncedSettings();
     resolvePendingConfirm(false);
     if (!settingsContainer.classList.contains('visible')) {
         if (immediate) hidePane(settingsContainer, true);
@@ -3823,6 +3949,24 @@ async function saveSettingsPatch(patch) {
 
 function saveSetting(key, value) { return saveSettingsPatch({ [key]: value }); }
 
+let debouncedSettingsTimer = null;
+let debouncedSettingsPatch = null;
+function scheduleSettingsPatch(patch, delay = 200) {
+    debouncedSettingsPatch = debouncedSettingsPatch ? { ...debouncedSettingsPatch, ...patch } : { ...patch };
+    clearTimeout(debouncedSettingsTimer);
+    debouncedSettingsTimer = setTimeout(() => {
+        flushDebouncedSettings();
+    }, delay);
+}
+function flushDebouncedSettings() {
+    clearTimeout(debouncedSettingsTimer);
+    debouncedSettingsTimer = null;
+    if (!debouncedSettingsPatch) return;
+    const patch = debouncedSettingsPatch;
+    debouncedSettingsPatch = null;
+    void saveSettingsPatch(patch);
+}
+
 function applyThemeColor(color) {
     themeColor = color;
     document.documentElement.style.setProperty('--primary-color', color);
@@ -3858,36 +4002,37 @@ function onThemeColorChanged(event) {
     useAccentToggle.checked = false;
     useWindowsAccent = false;
     applyThemeColor(themeColor);
-    saveSettingsPatch({ useWindowsAccent: false, themeColor });
+    scheduleSettingsPatch({ useWindowsAccent: false, themeColor });
 }
 
 function onPitchChanged(event) {
     pitch = parseFloat(event.target.value);
-    saveSetting('pitch', pitch);
+    scheduleSettingsPatch({ pitch });
 }
 
 function onRateChanged(event) {
     rate = parseFloat(event.target.value);
-    saveSetting('rate', rate);
+    scheduleSettingsPatch({ rate });
 }
 
 function onResetVoiceSettings() {
-    ttsEngine = 'system';
-    ttsEngineSelect.value = 'system';
-
+    ttsEngine = isLinux ? 'edge' : 'system';
+    ttsEngineSelect.value = ttsEngine;
 
     edgeVoice = 'en-US-JennyNeural';
     edgeVoiceSelect.value = CortanaVoicePolicy.edgeVoice(edgeVoice);
 
     updateTtsEngineUI();
 
-    const defaultVoice = findDefaultVoice(availableVoices);
+    const evaDefault = !isLinux && CortanaI18n.current() === 'en' && evaVoiceAvailable
+        ? availableVoices.find(v => CortanaVoicePolicy.isEva(v))
+        : null;
+    const defaultVoice = evaDefault || findDefaultVoice(availableVoices);
 
     if (defaultVoice) {
         preferredVoiceName = defaultVoice.name;
         currentVoice = resolveVoice(availableVoices, preferredVoiceName);
         voiceSelect.value = currentVoice.name;
-
     }
 
     pitch = 1;
@@ -4122,21 +4267,22 @@ function updateAIProviderUI(provider) {
 }
 
 function onOpenAIKeyChanged() {
-    saveSetting('openaiApiKey', openaiApiKeyInput.value);
+    scheduleSettingsPatch({ openaiApiKey: openaiApiKeyInput.value }, 250);
 }
 
 function onAIModelChanged() {
-    saveSetting('aiModel', aiModelInput.value);
+    scheduleSettingsPatch({ aiModel: aiModelInput.value }, 250);
 }
 
 function onAIApiUrlChanged() {
     aiApiUrl = aiApiUrlInput.value;
     updateAIProviderUI(aiPresetSelect.value);
+    flushDebouncedSettings();
     saveSetting('aiApiUrl', aiApiUrlInput.value);
 }
 
 function onAISystemPromptChanged() {
-    saveSetting('aiSystemPrompt', aiSystemPromptInput.value);
+    scheduleSettingsPatch({ aiSystemPrompt: aiSystemPromptInput.value }, 250);
 }
 
 function updateAIUI() {
@@ -4156,7 +4302,7 @@ function onSpecificIdleGreetingChanged(event) {
 
 function onCustomIdleGreetingChanged(event) {
     customIdleGreeting = event.target.value;
-    saveSetting('customIdleGreeting', customIdleGreeting);
+    scheduleSettingsPatch({ customIdleGreeting }, 250);
 }
 
 function displayAndSpeak(text, callback, options = {}, isError = false) {
@@ -4264,6 +4410,7 @@ function setupTTS() {
         
         currentVoice = resolveVoice(availableVoices, preferredVoiceName);
         if (languageVoice) voiceSelect.value = languageVoice.name;
+        if (typeof firstRun !== 'undefined' && firstRun) firstRun.syncVoices?.();
     }
 
     window.speechSynthesis.onvoiceschanged = populateAndSetVoices;
@@ -5162,7 +5309,9 @@ function getDate() {
 }
 
 async function getAppVersion() {
+    const generation = assistantRequestGeneration;
     const version = await ipcRenderer.invoke('get-app-version');
+    if (generation !== assistantRequestGeneration) return;
     const responseText = localize("I'm running on version {version}.", { version });
     displayAndSpeak(responseText, onActionFinished, {}, false);
 }
@@ -5551,7 +5700,9 @@ function reminderSchedule(reminder) {
     return recurrence ? `${date} · ${recurrence}` : date;
 }
 async function showReminders() {
+    const generation = assistantRequestGeneration;
     const reminders = await ipcRenderer.invoke('get-reminders');
+    if (generation !== assistantRequestGeneration) return;
     resultsDisplay.innerHTML = '';
 
     let responseText;
@@ -6306,13 +6457,17 @@ const commands = [
                 displayAndSpeak(localize("There's no timer running."), onActionFinished, {}, false);
                 return;
             }
+            const generation = assistantRequestGeneration;
             ipcRenderer.invoke('get-timer-remaining', activeTimerId).then(({ remaining }) => {
+                if (generation !== assistantRequestGeneration) return;
                 const mins = Math.floor(remaining / 60000);
                 const secs = Math.floor((remaining % 60000) / 1000);
                 displayAndSpeak(
                     localize('{minutes} and {seconds} remaining.', { minutes: plural('{count} minute', '{count} minutes', mins), seconds: plural('{count} second', '{count} seconds', secs) }),
                     onActionFinished, {}, false
                 );
+            }).catch(() => {
+                if (generation === assistantRequestGeneration) displayAndSpeak(localize("There's no timer running."), onActionFinished, {}, false);
             });
         }
     },
@@ -6653,6 +6808,7 @@ function wouldCommandMatch(text) {
 }
 
 async function startTimer(value, unit, ms, name = '') {
+    const generation = typeof assistantRequestGeneration === 'number' ? assistantRequestGeneration : null;
     if (!Number.isFinite(ms) || !Number.isSafeInteger(ms) || ms <= 0) {
       displayAndSpeak(
         localize('Please choose a valid timer duration.'),
@@ -6677,6 +6833,7 @@ async function startTimer(value, unit, ms, name = '') {
     
     anim.goToState(AnimationState.THINKING);
     const result = await ipcRenderer.invoke('start-timer', { ms, label });
+    if (generation !== null && generation !== assistantRequestGeneration) return;
 
     if (!result.success) {
       displayAndSpeak(
@@ -6709,23 +6866,22 @@ async function startTimer(value, unit, ms, name = '') {
     timerDisplay.style.fontWeight = 'bold';
     resultsDisplay.appendChild(timerDisplay);
 
-    const updateDisplay = async () => {
+    const updateDisplay = () => {
       if (document.hidden || !windowVisible) return;
-      if (activeTimerId === null) return;
-      const { remaining, active } =
-        await ipcRenderer.invoke('get-timer-remaining', activeTimerId);
-      if (!active || remaining <= 0) {
+      if (activeTimerId === null || !timerEndTime) return;
+      const remaining = Math.max(0, timerEndTime - Date.now());
+      const display = document.getElementById('timer-display');
+      if (display) {
+        const mins = Math.floor(remaining / 60000);
+        const secs = Math.floor((remaining % 60000) / 1000);
+        display.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      }
+      if (remaining <= 0) {
         if (timerCountdownInterval) {
           clearInterval(timerCountdownInterval);
           timerCountdownInterval = null;
         }
-        return;
       }
-      const mins = Math.floor(remaining / 60000);
-      const secs = Math.floor((remaining % 60000) / 1000);
-      const display = document.getElementById('timer-display');
-      if (display) display.textContent =
-        `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
     updateDisplay();
@@ -7202,18 +7358,56 @@ let alertConfirmationTimeout = null;
 const alertPanelExits = new WeakMap();
 let alertPanelRevision = 0;
 
+let alertFitRaf = null;
+const ALERT_PANEL_IDS = ['confirm-alert', 'update-alert', 'cortana-alert', 'cortana-alert-confirmation', 'speech-feedback'];
+
+function fitAlertPanel(panel) {
+    if (!panel || panel.hidden) return;
+    panel.classList.remove('alert-compact', 'alert-clamped');
+    panel.style.removeProperty('--alert-body-lines');
+    const searchEl = document.querySelector('.search-container');
+    const searchHeight = searchEl ? searchEl.getBoundingClientRect().height : 40;
+    const topReserve = document.body.classList.contains('slim-mode') ? 0 : 52;
+    const available = Math.max(96, window.innerHeight - searchHeight - topReserve);
+    if (panel.scrollHeight <= available) return;
+    panel.classList.add('alert-compact');
+    if (panel.scrollHeight <= available) return;
+    const body = panel.querySelector('#confirm-alert-label, #update-label, #cortana-alert-label, #speech-feedback-message');
+    if (!body || body.hidden) return;
+    const lineHeight = parseFloat(getComputedStyle(body).lineHeight) || 17;
+    const nonBodyHeight = panel.scrollHeight - body.scrollHeight;
+    const allowedLines = Math.max(2, Math.floor((available - nonBodyHeight) / lineHeight));
+    panel.style.setProperty('--alert-body-lines', String(allowedLines));
+    panel.classList.add('alert-clamped');
+}
+
+function scheduleFitVisibleAlerts() {
+    if (alertFitRaf !== null) return;
+    alertFitRaf = requestAnimationFrame(() => {
+        alertFitRaf = null;
+        for (const id of ALERT_PANEL_IDS) {
+            const panel = document.getElementById(id);
+            if (panel && !panel.hidden) fitAlertPanel(panel);
+        }
+    });
+}
+
+window.addEventListener('resize', scheduleFitVisibleAlerts, { passive: true });
+
 function showAlertPanel(panel) {
     alertPanelExits.delete(panel);
     panel.classList.remove('alert-exiting');
     panel.hidden = false;
     panel.inert = false;
+    fitAlertPanel(panel);
 }
 
 function hideAlertPanel(panel, immediate = false) {
     const finish = () => {
         alertPanelExits.delete(panel);
         panel.hidden = true;
-        panel.classList.remove('alert-exiting');
+        panel.classList.remove('alert-exiting', 'alert-compact', 'alert-clamped');
+        panel.style.removeProperty('--alert-body-lines');
     };
     panel.inert = true;
     if (immediate || panel.hidden) { finish(); return; }
@@ -7300,6 +7494,7 @@ function renderAlert({ alert, waiting }) {
         const waitingText = waiting ? plural('{count} more alert', '{count} more alerts', waiting) : '';
         if (queue.textContent !== waitingText) queue.textContent = waitingText;
         queue.hidden = !waiting;
+        fitAlertPanel(panel);
     };
     const exit = previous && panel.dataset.alertId !== alert.id && hideAlertPanel(panel);
     if (exit) void exit.then(paint);
@@ -7319,7 +7514,7 @@ async function actOnAlert(command) {
     try {
         const result = await ipcRenderer.invoke('act-on-alert', { id, ...command });
         if (!result.success) {
-            if (activeAlert?.id === id) { error.textContent = result.error; error.hidden = false; }
+            if (activeAlert?.id === id) { error.textContent = result.error; error.hidden = false; fitAlertPanel(document.getElementById('cortana-alert')); }
             return;
         }
         await alertPanelExits.get(document.getElementById('cortana-alert'));
@@ -7335,6 +7530,7 @@ async function actOnAlert(command) {
         if (activeAlert?.id === id) {
             error.textContent = localize("I couldn't update this alert. Try again.");
             error.hidden = false;
+            fitAlertPanel(document.getElementById('cortana-alert'));
         }
     } finally {
         alertActionPending = false;
@@ -7480,9 +7676,13 @@ function setupFirstRun() {
         getTheme: () => themeColor,
         getOrbFile: () => anim.skin === 'miantuan' ? MIANTUAN_FILES.idle : ANIMATION_FILES.static,
         getProfile: () => notebookData.profile || {},
-        getOptions: () => ({ ttsEngine, listeningSounds,
+        getOptions: () => ({ ttsEngine, preferredVoice: preferredVoiceName, listeningSounds,
             ringUntilDismissed: document.getElementById('ring-until-dismissed').checked,
             showHomeSuggestions: document.getElementById('home-suggestions').checked }),
+        getVoices: () => {
+            if (availableVoices.length) return availableVoices;
+            return CortanaVoicePolicy.withEva(window.speechSynthesis.getVoices(), window.cortana?.platform, undefined, typeof evaVoiceAvailable === 'undefined' || evaVoiceAvailable);
+        },
         save: async (profile, patch) => {
             if (profile) {
                 const latest = await ipcRenderer.invoke('get-notebook');
@@ -7502,6 +7702,11 @@ function setupFirstRun() {
                 if ('showHomeSuggestions' in patch) applyHomeSuggestions(patch.showHomeSuggestions);
                 if ('listeningSounds' in patch) document.getElementById('listening-sounds-toggle').checked = listeningSounds = patch.listeningSounds;
                 if ('ringUntilDismissed' in patch) document.getElementById('ring-until-dismissed').checked = patch.ringUntilDismissed;
+                if (patch.preferredVoice) {
+                    preferredVoiceName = patch.preferredVoice;
+                    currentVoice = resolveVoice(availableVoices, preferredVoiceName);
+                    if (voiceSelect && availableVoices.some(v => v.name === preferredVoiceName)) voiceSelect.value = preferredVoiceName;
+                }
                 if (patch.ttsEngine) {
                     ttsEngineSelect.value = ttsEngine = patch.ttsEngine;
                     updateTtsEngineUI();
@@ -7521,7 +7726,11 @@ function setupFirstRun() {
         onFinished: () => { firstRunNeeded = false; setNavigationPage('home'); setStateIdle(); searchBar.focus({ preventScroll: true }); },
     });
     document.getElementById('first-run-replay').onclick = () => void openFirstRun();
-    window.addEventListener('beforeunload', () => firstRun.destroy());
+    window.addEventListener('beforeunload', () => {
+        flushDebouncedSettings();
+        flushDebouncedNotebook();
+        firstRun.destroy();
+    });
 }
 
 async function openFirstRun(options = {}) {
@@ -7650,7 +7859,23 @@ function queueNotebook(operation) {
     notebookWrites = result.catch(() => {});
     return result;
 }
+let notebookDebounceTimer = null;
+function schedulePersistNotebook(delay = 300) {
+    clearTimeout(notebookDebounceTimer);
+    notebookDebounceTimer = setTimeout(() => {
+        notebookDebounceTimer = null;
+        void persistNotebook();
+    }, delay);
+}
+function flushDebouncedNotebook() {
+    if (!notebookDebounceTimer) return;
+    clearTimeout(notebookDebounceTimer);
+    notebookDebounceTimer = null;
+    void persistNotebook();
+}
 function persistNotebook() {
+    clearTimeout(notebookDebounceTimer);
+    notebookDebounceTimer = null;
     return queueNotebook(() => writeNotebook(notebookData));
 }
 function updateCollections(change) {
@@ -7927,6 +8152,7 @@ function openNotebook(page = 'overview') {
     clearTimeout(blurCleanupTimer);
 }
 function closeNotebook({ immediate = false, switching = false } = {}) {
+    if (typeof flushDebouncedNotebook === 'function') flushDebouncedNotebook();
     resolvePendingConfirm(false);
     ++collectionView;
     const sidebar = document.getElementById('notebook-sidebar');
@@ -8110,7 +8336,8 @@ async function setupNotebookAndSystemControls() {
     document.getElementById('list-form').onsubmit=async event=>{event.preventDefault();const input=document.getElementById('list-name');const result=CortanaLists.apply(notebookData,{action:'create',name:input.value},()=>crypto.randomUUID());if(result.success){selectedListId=result.listId;input.value='';renderTodos();await persistNotebook();}else document.getElementById('notebook-save-status').textContent=result.message;};
     document.getElementById('delete-list').onclick=async()=>{const list=notebookData.lists?.find(list=>list.id===selectedListId);if(!list||!await showConfirmAlert({title:localize('Delete list?'),message:plural('Delete your {name} list and its {count} item?','Delete your {name} list and its {count} items?',list.items.length,{name:list.name}),confirmLabel:localize('Delete'),danger:true}))return;notebookData.lists=notebookData.lists.filter(item=>item!==list);selectedListId='tasks';renderTodos();persistNotebook();};
     const notes = document.getElementById('notebook-notes-text'); notes.value = notebookData.notes;
-    notes.oninput = () => { notebookData.notes = notes.value; persistNotebook(); };
+    notes.oninput = () => { notebookData.notes = notes.value; schedulePersistNotebook(); };
+    notes.onblur = () => flushDebouncedNotebook();
     for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => { selectedCollectionId = null; selectNotebookPage(tab.dataset.page); };
     document.getElementById('collection-form').onsubmit = async event => {
         event.preventDefault();
@@ -8171,7 +8398,8 @@ async function setupNotebookAndSystemControls() {
     };
     for (const [id, key] of [['notebook-name','name']]) {
         const input = document.getElementById(id); input.value = notebookData.profile[key];
-        input.oninput = () => { notebookData.profile[key] = input.value; persistNotebook(); };
+        input.oninput = () => { notebookData.profile[key] = input.value; schedulePersistNotebook(); };
+        input.onblur = () => flushDebouncedNotebook();
     }
     const weatherCityInput = document.getElementById('weather-city-input');
     weatherCityInput.value = notebookData.profile.weatherCity;
